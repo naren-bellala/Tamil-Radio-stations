@@ -10,8 +10,8 @@ android {
         applicationId = "com.example.mirchiradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 10
+        versionName = "1.9"
     }
     // The key every released APK has been signed with. Keep using it: an APK signed
     // with a different key won't install over the app already on the phone.
@@ -43,5 +43,6 @@ dependencies {
     val media3 = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-session:$media3")
+    implementation("androidx.palette:palette:1.0.0")
     testImplementation("junit:junit:4.13.2")
 }

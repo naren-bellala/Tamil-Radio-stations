@@ -39,7 +39,11 @@ import com.google.common.util.concurrent.MoreExecutors
  */
 class MainActivity : Activity() {
 
-    private val bg = Color.rgb(0x5A, 0x10, 0x10)
+    /** Background: a gradient from the artwork's main colour; fades on change. */
+    private var bgColors = StationColors.gradientFor(StationColors.DEFAULT)
+    private val bgDrawable = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, bgColors)
+    private var bgAnimator: android.animation.ValueAnimator? = null
+    private val colorCache = mutableMapOf<Int, Int>()
     private val dim = Color.rgb(0xC8, 0xA0, 0xA0)
 
     private lateinit var art: ImageView
@@ -110,7 +114,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(bg)
+            setTextColor(bgColors[0])
             background = GradientDrawable().apply { cornerRadius = 28 * dp; setColor(Color.WHITE) }
             elevation = 6 * dp
             isClickable = true
@@ -150,7 +154,7 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(bg)
+            background = bgDrawable
             addView(root)
         }
         // Android 15 draws apps edge to edge: keep content clear of the system bars.
@@ -284,11 +288,32 @@ class MainActivity : Activity() {
     private fun currentIndex(c: MediaController): Int =
         if (c.mediaItemCount == 0) -1 else Stations.indexOf(c.currentMediaItem?.mediaId)
 
+    /** Fades the background (and the Play/Stop text) to new gradient colours. */
+    private fun setBackground(to: IntArray, animate: Boolean) {
+        bgAnimator?.cancel()
+        val from = bgColors.copyOf()
+        val argb = android.animation.ArgbEvaluator()
+        fun apply(f: Float) {
+            bgColors = IntArray(to.size) { argb.evaluate(f, from[it], to[it]) as Int }
+            bgDrawable.colors = bgColors
+            playButton.setTextColor(bgColors[0])
+        }
+        if (!animate) { apply(1f); return }
+        bgAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 450
+            addUpdateListener { a -> apply(a.animatedValue as Float) }
+            start()
+        }
+    }
+
     private fun showArt(bytes: ByteArray?) {
         if (bytes == null || bytes.contentEquals(shownArt)) return
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let {
             art.setImageBitmap(it)
+            val first = shownArt == null
             shownArt = bytes
+            val rgb = colorCache.getOrPut(bytes.contentHashCode()) { StationColors.primaryOf(it) }
+            setBackground(StationColors.gradientFor(rgb), animate = !first)
         }
     }
 
