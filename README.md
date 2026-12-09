@@ -1,4 +1,4 @@
-# Tamil Radio
+# Tamil Radio Stations Application for Android auto and phones.
 
 A personal Android app for listening to Chennai FM stations on the phone and in
 **Android Auto**: Radio Mirchi 98.3, Suryan 93.5, Radio City 91.1, Big FM 92.7 and Hello FM 106.4.
