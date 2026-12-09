@@ -6,7 +6,7 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Plays in the background with notification and lock-screen controls.
 - Shows up in Android Auto as a media app; next/previous switches station; voice ("play Suryan FM").
 - Shows each station's logo, the current program and RJ (from a built-in weekly schedule) and the next show.
-- Phone screen: swipe the artwork to change station, a grid of station logos, one Play/Stop button,
+- Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a grid of logos, one Play/Stop button,
   and a background that takes its colour from the station's logo.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 

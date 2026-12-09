@@ -40,8 +40,7 @@
     $("title").textContent = s.title;
     $("show").textContent = show ? `${show.name} · ${show.rj}` : s.subtitle;
     $("next").textContent = L.nextLabel(s, now);
-    $("artImg").src = s.logo;
-    $("artImg").alt = s.title;
+    carousel.setImages();
     $("dots").textContent = STATIONS.map((_, i) => (i === selected ? "●" : "○")).join(" ");
     tiles.forEach((t, i) => {
       t.classList.toggle("selected", i === selected);
@@ -112,34 +111,107 @@
 
   $("play").addEventListener("click", () => (wantPlaying ? stop() : start()));
 
-  // ---- Swipe the artwork ----------------------------------------------------
+  // ---- Carousel: swipe the artwork ------------------------------------------
+  // Five slides: the selected station in the middle, two neighbours each side.
+  // While dragging they follow the finger; on release they settle on the nearest
+  // station. After a change the images shift by one, so nothing visibly jumps.
 
-  let downX = null, downY = null;
-  const art = $("art");
-  art.addEventListener("pointerdown", (e) => { downX = e.clientX; downY = e.clientY; });
-  art.addEventListener("pointerup", (e) => {
-    if (downX === null) return;
-    const dx = e.clientX - downX, dy = e.clientY - downY;
-    downX = null;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
-    const dir = dx < 0 ? 1 : -1; // swipe left = next
-    art.style.transform = `translateX(${-dir * 60}px)`;
-    art.style.opacity = "0";
-    setTimeout(() => {
-      go(dir);
-      art.style.transition = "none";
-      art.style.transform = `translateX(${dir * 60}px)`;
-      requestAnimationFrame(() => {
-        art.style.transition = "";
-        art.style.transform = "";
-        art.style.opacity = "";
+  const carousel = (() => {
+    const el = $("art");
+    const SLOTS = [-2, -1, 0, 1, 2];
+    const slides = SLOTS.map(() => {
+      const d = document.createElement("div");
+      d.className = "slide";
+      const img = document.createElement("img");
+      img.alt = "";
+      img.draggable = false;
+      d.appendChild(img);
+      el.appendChild(d);
+      return d;
+    });
+    const n = STATIONS.length;
+    const at = (k) => STATIONS[(((selected + k) % n) + n) % n];
+    const step = () => slides[2].offsetWidth * 0.78;   // distance between slide centres
+
+    // offset: how far the row has moved, in slides (-1 = next station is centred).
+    function layout(offset, animate) {
+      slides.forEach((d, i) => {
+        const pos = SLOTS[i] + offset;
+        const away = Math.min(Math.abs(pos), 1);        // 0 in the middle, 1 at the sides
+        const scale = 1 - 0.28 * away;
+        d.classList.toggle("animate", animate);
+        d.style.transform = `translateX(${pos * step()}px) scale(${scale})`;
+        d.style.filter = away > 0.01 ? `blur(${(4 * away).toFixed(2)}px)` : "none";
+        d.style.opacity = String(Math.max(0, 1 - 0.45 * away - Math.max(0, Math.abs(pos) - 1)));
+        d.style.zIndex = String(10 - Math.round(Math.abs(pos) * 2));
       });
-    }, 150);
-  });
-  art.addEventListener("pointercancel", () => { downX = null; });
+    }
+    function setImages() {
+      slides.forEach((d, i) => {
+        const st = at(SLOTS[i]);
+        const img = d.firstChild;
+        if (img.getAttribute("src") !== st.logo) img.src = st.logo;
+        d.setAttribute("aria-hidden", SLOTS[i] === 0 ? "false" : "true");
+        img.alt = SLOTS[i] === 0 ? st.title : "";
+      });
+    }
+
+    let busy = false;
+    // Animate to the neighbour in `dir` (+1 next, -1 previous), then make it the station.
+    function slideTo(dir) {
+      if (busy) return;
+      busy = true;
+      layout(-dir, true);
+      setTimeout(() => { go(dir); layout(0, false); busy = false; }, 270);
+    }
+
+    let startX = null, startY = null, startT = 0, dx = 0, horizontal = null;
+    el.addEventListener("pointerdown", (e) => {
+      if (busy) return;
+      startX = e.clientX; startY = e.clientY; startT = e.timeStamp; dx = 0; horizontal = null;
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (startX === null) return;
+      dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (horizontal === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+        horizontal = Math.abs(dx) > Math.abs(dy);
+        if (horizontal) { el.setPointerCapture(e.pointerId); el.classList.add("dragging"); }
+      }
+      if (horizontal) layout(Math.max(-1, Math.min(1, dx / step())), false);
+    });
+    function end(e) {
+      if (startX === null) return;
+      const wasHorizontal = horizontal;
+      startX = null;
+      el.classList.remove("dragging");
+      if (!wasHorizontal) {
+        // A tap: on a side logo, go to that station.
+        if (e.type !== "pointerup" || Math.abs(dx) > 8) return;
+        const r = el.getBoundingClientRect(), mid = r.left + r.width / 2;
+        const half = slides[2].offsetWidth / 2;
+        if (e.clientX > mid + half) slideTo(1);
+        else if (e.clientX < mid - half) slideTo(-1);
+        return;
+      }
+      const speed = Math.abs(dx) / Math.max(1, e.timeStamp - startT);  // px per ms
+      if (e.type === "pointerup" && (Math.abs(dx) > step() / 3 || (speed > 0.5 && Math.abs(dx) > 20))) {
+        slideTo(dx < 0 ? 1 : -1);                    // swipe left = next
+      } else {
+        layout(0, true);                             // not far enough: spring back
+      }
+    }
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    window.addEventListener("resize", () => layout(0, false));
+
+    return { setImages, layout, slideTo };
+  })();
+  carousel.layout(0, false);
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") go(1);
-    else if (e.key === "ArrowLeft") go(-1);
+    if (e.key === "ArrowRight") carousel.slideTo(1);
+    else if (e.key === "ArrowLeft") carousel.slideTo(-1);
     else if (e.key === " " && e.target === document.body) { e.preventDefault(); wantPlaying ? stop() : start(); }
   });
 
@@ -232,5 +304,5 @@
   setStatus(relayReady ? "Tap Play to listen" : "Relay not set up yet: add its address to config.js");
   render();
   setInterval(render, 30000); // follow the schedule as shows change
-  window.TRApp = { audio, go, start, stop, state: () => ({ selected, wantPlaying, relay: RELAY }) };
+  window.TRApp = { audio, go, start, stop, carousel, state: () => ({ selected, wantPlaying, relay: RELAY }) };
 })();

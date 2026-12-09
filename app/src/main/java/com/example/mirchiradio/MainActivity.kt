@@ -16,9 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
-import android.view.GestureDetector
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
@@ -50,7 +48,9 @@ class MainActivity : Activity() {
     private val colorCache = mutableMapOf<Int, Int>()
     private val dim = Color.rgb(0xC8, 0xA0, 0xA0)
 
-    private lateinit var art: ImageView
+    private lateinit var carousel: Carousel
+    /** Decoded station logos, by station index (for the carousel). */
+    private val logoBitmaps = mutableMapOf<Int, android.graphics.Bitmap?>()
     private lateinit var title: TextView
     private lateinit var artist: TextView
     private lateinit var status: TextView
@@ -86,28 +86,14 @@ class MainActivity : Activity() {
 
         selected = Stations.lastIndex(this)
 
-        // Artwork: never cropped, rounded corners; swipe left/right to change station.
+        // Artwork: a carousel of station logos; swipe or tap a side logo to change station.
         val artSize = minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
-        art = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            rounded(this, 18 * dp)
-            elevation = 10 * dp
-            contentDescription = "Station artwork. Swipe left or right to change station."
-        }
-        val swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                val dx = e2.x - (e1?.x ?: e2.x)
-                if (Math.abs(vx) < Math.abs(vy) || Math.abs(dx) < 40 * dp) return false
-                swipeTo(if (dx < 0) +1 else -1)   // swipe left = next station
-                return true
+        carousel = Carousel(this, artSize, Stations.all.size) { i ->
+            logoBitmaps.getOrPut(i) {
+                Stations.logo(Stations.all[i]).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
             }
-        })
-        art.setOnTouchListener { v, e ->
-            if (e.actionMasked == MotionEvent.ACTION_MOVE) v.parent.requestDisallowInterceptTouchEvent(true)
-            swipe.onTouchEvent(e)
         }
+        carousel.onSwipe = { direction -> onCarouselSwipe(direction) }
         dots = text(12f, dim).apply { letterSpacing = 0.3f; setPadding(0, 0, 0, (10 * dp).toInt()) }
         title = text(22f, Color.WHITE, bold = true)
         artist = text(15f, Color.rgb(0xF0, 0xD0, 0xD0))
@@ -178,11 +164,15 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            clipToPadding = false
             addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (44 * dp).toInt()))
             addView(updateButton, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = (4 * dp).toInt(); bottomMargin = (12 * dp).toInt() })
-            addView(art, LinearLayout.LayoutParams(artSize, artSize).apply { bottomMargin = (10 * dp).toInt() })
+            // Full screen width (past the page padding), so side logos run off the edges.
+            addView(carousel, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, artSize + (24 * dp).toInt()
+            ).apply { leftMargin = -pad; rightMargin = -pad; bottomMargin = (4 * dp).toInt() })
             addView(dots)
             addView(title); addView(artist); addView(status); addView(next)
             addView(playButton, LinearLayout.LayoutParams(
@@ -326,25 +316,21 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Swipe: next (+1) or previous (-1) station, wrapping around, with a slide. */
-    private fun swipeTo(direction: Int) {
-        val n = Stations.all.size
-        val target = ((selected + direction) % n + n) % n
-        val w = art.width.toFloat().coerceAtLeast(1f)
-        art.animate().translationX(-direction * w).alpha(0f).setDuration(140).withEndAction {
-            val c = controller
-            if (c != null && isActive(c)) {
-                play(c, target)                      // playing: switch live
-            } else {
-                selected = target                    // stopped: just select it
-                Stations.saveLast(this, Stations.all[target].id)
-                if (c != null && c.mediaItemCount == n) c.seekToDefaultPosition(target)
-                showStation(Stations.all[target])
-                updateButtons(playing = false)
-            }
-            art.translationX = direction * w
-            art.animate().translationX(0f).alpha(1f).setDuration(180).start()
-        }.start()
+    /** The carousel moved to the next (+1) or previous (-1) station. */
+    private fun onCarouselSwipe(@Suppress("UNUSED_PARAMETER") direction: Int) {
+        val target = carousel.index
+        val c = controller
+        if (c != null && isActive(c)) {
+            play(c, target)                          // playing: switch live
+            showStation(Stations.all[target])
+            updateButtons(playing = true)
+        } else {
+            selected = target                        // stopped: just select it
+            Stations.saveLast(this, Stations.all[target].id)
+            if (c != null && c.mediaItemCount == Stations.all.size) c.seekToDefaultPosition(target)
+            showStation(Stations.all[target])
+            updateButtons(playing = false)
+        }
     }
 
     private fun play(c: MediaController, index: Int) {
@@ -380,9 +366,9 @@ class MainActivity : Activity() {
     }
 
     private fun showArt(bytes: ByteArray?) {
-        if (bytes == null || bytes.contentEquals(shownArt)) return
+        if (bytes == null || (bytes.contentEquals(shownArt) && carousel.index == selected)) return
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let {
-            art.setImageBitmap(it)
+            carousel.show(selected, it)
             val first = shownArt == null
             shownArt = bytes
             val rgb = colorCache.getOrPut(bytes.contentHashCode()) { StationColors.primaryOf(it) }
