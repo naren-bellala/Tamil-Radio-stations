@@ -13,11 +13,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,9 +32,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 
 /**
- * Phone screen, top to bottom: artwork (song cover or station logo), what's on
- * (station, show/RJ, status, next show), one Play/Stop button, and a grid of
- * station logos. Tapping a logo switches to that station and plays it.
+ * Phone screen, top to bottom: artwork (song cover or station logo; swipe it left
+ * or right to change station), page dots, what's on (station, show/RJ, status,
+ * next show), a full-width Play/Stop button, and a grid of station logos.
+ * Tapping a logo switches to that station and plays it.
  */
 class MainActivity : Activity() {
 
@@ -45,8 +47,11 @@ class MainActivity : Activity() {
     private lateinit var artist: TextView
     private lateinit var status: TextView
     private lateinit var next: TextView
+    private lateinit var dots: TextView
     private lateinit var playButton: TextView
-    private val tiles = mutableListOf<FrameLayout>()
+    private val tiles = mutableListOf<LogoTile>()
+    /** The station shown/selected; follows the player once it has stations loaded. */
+    private var selected = 0
     private var shownArt: ByteArray? = null
     private var dp = 1f
 
@@ -70,27 +75,44 @@ class MainActivity : Activity() {
         val screenH = resources.displayMetrics.heightPixels
         val pad = (20 * dp).toInt()
 
-        // Artwork: never cropped, rounded corners.
+        selected = Stations.lastIndex(this)
+
+        // Artwork: never cropped, rounded corners; swipe left/right to change station.
         val artSize = minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
         art = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
             rounded(this, 18 * dp)
             elevation = 10 * dp
+            contentDescription = "Station artwork. Swipe left or right to change station."
         }
+        val swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                val dx = e2.x - (e1?.x ?: e2.x)
+                if (Math.abs(vx) < Math.abs(vy) || Math.abs(dx) < 40 * dp) return false
+                swipeTo(if (dx < 0) +1 else -1)   // swipe left = next station
+                return true
+            }
+        })
+        art.setOnTouchListener { v, e ->
+            if (e.actionMasked == MotionEvent.ACTION_MOVE) v.parent.requestDisallowInterceptTouchEvent(true)
+            swipe.onTouchEvent(e)
+        }
+        dots = text(12f, dim).apply { letterSpacing = 0.3f; setPadding(0, 0, 0, (10 * dp).toInt()) }
         title = text(22f, Color.WHITE, bold = true)
         artist = text(15f, Color.rgb(0xF0, 0xD0, 0xD0))
         status = text(13f, dim).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }
         next = text(13f, dim)
 
-        // The one Play/Stop button: a white circle.
-        val btnSize = (68 * dp).toInt()
+        // The one Play/Stop button: full width, white, rounded.
         playButton = TextView(this).apply {
             gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(bg)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
-            elevation = 8 * dp
+            background = GradientDrawable().apply { cornerRadius = 28 * dp; setColor(Color.WHITE) }
+            elevation = 6 * dp
             isClickable = true
             setOnClickListener { togglePlay() }
         }
@@ -116,11 +138,12 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(art, LinearLayout.LayoutParams(artSize, artSize).apply { bottomMargin = (16 * dp).toInt() })
+            addView(art, LinearLayout.LayoutParams(artSize, artSize).apply { bottomMargin = (10 * dp).toInt() })
+            addView(dots)
             addView(title); addView(artist); addView(status); addView(next)
-            addView(playButton, LinearLayout.LayoutParams(btnSize, btnSize).apply {
-                topMargin = (16 * dp).toInt(); bottomMargin = (22 * dp).toInt()
-            })
+            addView(playButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
+            ).apply { topMargin = (16 * dp).toInt(); bottomMargin = (20 * dp).toInt() })
             addView(grid, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
@@ -144,29 +167,17 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
 
-        val last = Stations.all[Stations.lastIndex(this)]
-        showArt(Stations.logo(last))
-        title.text = last.title
-        artist.text = Stations.subtitleNow(last)
-        next.text = Schedule.nextLabel(last.id).orEmpty()
+        showStation(Stations.all[selected])
         status.text = "Connecting…"
         playButton.isEnabled = false
-        updateButtons(playing = false, current = Stations.lastIndex(this))
+        updateButtons(playing = false)
     }
 
-    /** A logo tile; the selected station gets a white border. */
-    private fun stationTile(s: Station, index: Int): FrameLayout {
-        val logo = ImageView(this).apply {
-            setImageBitmap(Stations.logo(s).let { BitmapFactory.decodeByteArray(it, 0, it.size) })
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            rounded(this, 12 * dp)
-        }
-        return FrameLayout(this).apply {
-            val inset = (4 * dp).toInt()
-            setPadding(inset, inset, inset, inset)
-            addView(logo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    /** A logo tile (gradient, shadow, white border when selected). */
+    private fun stationTile(s: Station, index: Int): LogoTile {
+        val bmp = Stations.logo(s).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        return LogoTile(this, bmp).apply {
             contentDescription = s.title
-            isClickable = true
             isEnabled = false
             setOnClickListener { pickStation(index) }
             tiles += this
@@ -214,21 +225,53 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    /** Playing, or about to (buffering). False once stopped, paused or failed. */
+    private fun isActive(c: MediaController) =
+        c.playWhenReady && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED
+
     /** Tap a logo: switch to that station and play (no change if it's already playing). */
     private fun pickStation(index: Int) {
         val c = controller ?: return
-        if (c.playWhenReady && currentIndex(c) == index) return
+        if (isActive(c) && currentIndex(c) == index) return
         play(c, index)
     }
 
-    /** The Play/Stop button: stops, or plays the selected (last) station. */
+    /** The Play/Stop button: stops, or plays the selected station. */
     private fun togglePlay() {
         val c = controller ?: return
-        if (c.playWhenReady) c.stop()
-        else play(c, currentIndex(c).takeIf { it >= 0 } ?: Stations.lastIndex(this))
+        if (isActive(c)) {
+            // pause() clears "play when ready", so the screen (and the car) show stopped;
+            // stop() then closes the stream connection.
+            c.pause()
+            c.stop()
+        } else {
+            play(c, selected)
+        }
+    }
+
+    /** Swipe: next (+1) or previous (-1) station, wrapping around, with a slide. */
+    private fun swipeTo(direction: Int) {
+        val n = Stations.all.size
+        val target = ((selected + direction) % n + n) % n
+        val w = art.width.toFloat().coerceAtLeast(1f)
+        art.animate().translationX(-direction * w).alpha(0f).setDuration(140).withEndAction {
+            val c = controller
+            if (c != null && isActive(c)) {
+                play(c, target)                      // playing: switch live
+            } else {
+                selected = target                    // stopped: just select it
+                Stations.saveLast(this, Stations.all[target].id)
+                if (c != null && c.mediaItemCount == n) c.seekToDefaultPosition(target)
+                showStation(Stations.all[target])
+                updateButtons(playing = false)
+            }
+            art.translationX = direction * w
+            art.animate().translationX(0f).alpha(1f).setDuration(180).start()
+        }.start()
     }
 
     private fun play(c: MediaController, index: Int) {
+        selected = index
         if (c.mediaItemCount != Stations.all.size) {
             c.setMediaItems(Stations.mediaItems(), index, C.TIME_UNSET)
         } else {
@@ -249,28 +292,32 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateButtons(playing: Boolean, current: Int) {
-        playButton.text = if (playing) "■" else "▶"
+    /** Station name, current show, next show and logo, for a station not (yet) playing. */
+    private fun showStation(st: Station) {
+        title.text = st.title
+        artist.text = Stations.subtitleNow(st)
+        next.text = Schedule.nextLabel(st.id).orEmpty()
+        showArt(Stations.logo(st))
+    }
+
+    private fun updateButtons(playing: Boolean) {
+        playButton.text = if (playing) "■   Stop" else "▶   Play"
         playButton.contentDescription = if (playing) "Stop" else "Play"
         tiles.forEachIndexed { i, tile ->
-            val selected = i == current
-            tile.background = if (selected) GradientDrawable().apply {
-                cornerRadius = 15 * dp
-                setColor(Color.TRANSPARENT)
-                setStroke((3 * dp).toInt(), Color.WHITE)
-            } else null
-            tile.alpha = if (selected || current < 0) 1f else 0.75f
+            tile.selectedStation = i == selected
+            tile.alpha = if (i == selected) 1f else 0.8f
         }
+        dots.text = Stations.all.indices.joinToString(" ") { if (it == selected) "●" else "○" }
     }
 
     private fun refresh() {
         val c = controller ?: return
-        val playing = c.playWhenReady
-        val current = currentIndex(c).takeIf { it >= 0 } ?: Stations.lastIndex(this)
-        updateButtons(playing, current)
+        val playing = isActive(c)
+        currentIndex(c).takeIf { it >= 0 }?.let { selected = it }
+        updateButtons(playing)
 
-        val station = Stations.all[current]
-        val md = c.currentMediaItem?.mediaMetadata
+        val station = Stations.all[selected]
+        val md = c.currentMediaItem?.mediaMetadata?.takeIf { currentIndex(c) == selected }
         title.text = md?.title ?: station.title
         artist.text = md?.artist ?: Stations.subtitleNow(station)
         next.text = Schedule.nextLabel(station.id).orEmpty()
