@@ -2,7 +2,10 @@ package com.example.mirchiradio
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Outline
@@ -19,6 +22,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -53,6 +57,7 @@ class MainActivity : Activity() {
     private lateinit var next: TextView
     private lateinit var dots: TextView
     private lateinit var playButton: TextView
+    private lateinit var updateButton: TextView
     private val tiles = mutableListOf<LogoTile>()
     /** The station shown/selected; follows the player once it has stations loaded. */
     private var selected = 0
@@ -139,9 +144,44 @@ class MainActivity : Activity() {
             ).apply { if (rowIndex > 0) topMargin = gap })
         }
 
+        // Top row: installed version (left), share (right).
+        val version = installedVersion()
+        val topBar = FrameLayout(this).apply {
+            addView(text(12f, dim).apply { text = "v$version"; gravity = Gravity.START or Gravity.CENTER_VERTICAL },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
+            val shareSize = (40 * dp).toInt()
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_share)
+                scaleType = ImageView.ScaleType.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x33, 255, 255, 255)) }
+                contentDescription = "Share Tamil Radio"
+                isClickable = true
+                setOnClickListener { shareApp() }
+            }, FrameLayout.LayoutParams(shareSize, shareSize, Gravity.END or Gravity.CENTER_VERTICAL))
+        }
+        // Shown only when GitHub has a newer release than this one.
+        updateButton = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = 22 * dp
+                setColor(Color.argb(0x40, 255, 255, 255))
+                setStroke((1.5f * dp).toInt(), Color.WHITE)
+            }
+            setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+            isClickable = true
+            visibility = View.GONE
+        }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (44 * dp).toInt()))
+            addView(updateButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (4 * dp).toInt(); bottomMargin = (12 * dp).toInt() })
             addView(art, LinearLayout.LayoutParams(artSize, artSize).apply { bottomMargin = (10 * dp).toInt() })
             addView(dots)
             addView(title); addView(artist); addView(status); addView(next)
@@ -175,6 +215,39 @@ class MainActivity : Activity() {
         status.text = "Connecting…"
         playButton.isEnabled = false
         updateButtons(playing = false)
+        checkForUpdate(version)
+    }
+
+    private fun installedVersion(): String =
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+
+    private fun shareApp() {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Tamil Radio")
+            putExtra(Intent.EXTRA_TEXT, Updates.SHARE_TEXT)
+        }
+        startActivity(Intent.createChooser(send, "Share Tamil Radio"))
+    }
+
+    /** Asks GitHub (in the background) for the latest release; shows Update if newer. */
+    private fun checkForUpdate(installed: String) {
+        Thread {
+            val release = Updates.checkForUpdate(installed) ?: return@Thread
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                updateButton.text = "⬆  Update available: v${release.version}"
+                updateButton.contentDescription = "Update available, version ${release.version}. Opens the download page."
+                updateButton.setOnClickListener {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)))
+                    } catch (e: ActivityNotFoundException) {
+                        status.text = release.pageUrl
+                    }
+                }
+                updateButton.visibility = View.VISIBLE
+            }
+        }.start()
     }
 
     /** A logo tile (gradient, shadow, white border when selected). */
