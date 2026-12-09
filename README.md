@@ -19,7 +19,7 @@ Android screenshot:
 **[⬇ Latest release](https://github.com/naren-bellala/Tamil-Radio-stations/releases/latest)**
 · [All releases](https://github.com/naren-bellala/Tamil-Radio-stations/releases)
 
-1. On your phone, open the latest release (you need to be signed in to GitHub, since the repo is private).
+1. On your phone, open the latest release (no GitHub account needed).
 2. Under **Assets**, tap **TamilRadio-vX.Y.apk** to download it.
 3. Open the downloaded file and tap **Install**. The first time, Android asks you to allow installs
    from your browser or file manager: allow it, then go back and install.
@@ -74,7 +74,9 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 `signing/app.keystore` is the key every APK so far has been signed with (a standard Android
 debug key, password `android`). Keep using it so new versions install over the existing app.
-It's fine for a private, personal app; don't publish APKs signed with it on a store.
+Because this repo is public, anyone could sign an APK with this key, so only install Tamil Radio
+APKs from this repo's [Releases](https://github.com/naren-bellala/Tamil-Radio-stations/releases)
+page. Don't publish APKs signed with it on an app store.
 
 ## Caveats
 
