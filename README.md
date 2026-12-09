@@ -6,7 +6,30 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Plays in the background with notification and lock-screen controls.
 - Shows up in Android Auto as a media app; next/previous switches station; voice ("play Suryan FM").
 - Shows each station's logo, the current program and RJ (from a built-in weekly schedule) and the next show.
+- Phone screen: swipe the artwork to change station, a grid of station logos, one Play/Stop button,
+  and a background that takes its colour from the station's logo.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
+
+## Download
+
+**[⬇ Latest release](https://github.com/naren-bellala/Tamil-Radio-stations/releases/latest)**
+· [All releases](https://github.com/naren-bellala/Tamil-Radio-stations/releases)
+
+1. On your phone, open the latest release (you need to be signed in to GitHub, since the repo is private).
+2. Under **Assets**, tap **TamilRadio-vX.Y.apk** to download it.
+3. Open the downloaded file and tap **Install**. The first time, Android asks you to allow installs
+   from your browser or file manager: allow it, then go back and install.
+4. Updating? Just install the newer APK: it replaces the old version and keeps your settings.
+
+Each release's notes list what changed and the APK's SHA-256 checksum. Requires Android 8.0 or later.
+
+### Android Auto setup (once)
+
+Android Auto hides apps that aren't from the Play Store:
+
+1. Open Android Auto's settings on the phone and tap **Version** about 10 times to turn on developer mode.
+2. Open the ⋮ menu → **Developer settings** → tick **Unknown sources**.
+3. Connect to the car: **Tamil Radio** appears among the media apps.
 
 ## Where things are
 
@@ -16,6 +39,9 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 | `app/src/main/java/.../Schedule.kt` | Weekly program schedules (India time) and their sources |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
+| `app/src/main/java/.../LogoTile.kt` | Station logo buttons (gradient, shadow, selection border) |
+| `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
+| `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Hosts allowed over plain http (the streams) |
 
@@ -32,19 +58,18 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-Bump `versionCode` in `app/build.gradle.kts` for each new APK.
+## Releasing
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Build as above; rename the APK to `TamilRadio-vX.Y.apk`.
+3. On GitHub, **Releases → Draft a new release**: tag `vX.Y` on `main`, title `Tamil Radio vX.Y`,
+   notes (what changed, install line, APK SHA-256), and attach the APK.
 
 ## Signing
 
 `signing/app.keystore` is the key every APK so far has been signed with (a standard Android
 debug key, password `android`). Keep using it so new versions install over the existing app.
 It's fine for a private, personal app; don't publish APKs signed with it on a store.
-
-## Installing on the phone and car
-
-1. Install the APK (allow installs from your browser or file manager when asked).
-2. Android Auto hides apps not from the Play Store: in Android Auto settings tap **Version**
-   ~10 times to turn on developer mode, then ⋮ → **Developer settings** → tick **Unknown sources**.
 
 ## Caveats
 
