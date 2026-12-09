@@ -16,8 +16,10 @@ Android screenshot:
 
 ## Download
 
-**[⬇ Latest release](https://github.com/naren-bellala/Tamil-Radio-stations/releases/latest)**
+**[⬇ Latest release](https://is.gd/TamilRadio)**
 · [All releases](https://github.com/naren-bellala/Tamil-Radio-stations/releases)
+
+Share it with friends: **https://is.gd/TamilRadio** (always opens the newest release).
 
 1. On your phone, open the latest release (no GitHub account needed).
 2. Under **Assets**, tap **TamilRadio-vX.Y.apk** to download it.

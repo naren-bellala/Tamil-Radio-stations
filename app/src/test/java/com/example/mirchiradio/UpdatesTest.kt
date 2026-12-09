@@ -29,6 +29,6 @@ class UpdatesTest {
     }
 
     @Test fun shareTextHasTheLink() {
-        assertTrue(Updates.SHARE_TEXT.endsWith("https://github.com/naren-bellala/Tamil-Radio-stations/releases/latest"))
+        assertTrue(Updates.SHARE_TEXT.endsWith("https://is.gd/TamilRadio"))
     }
 }

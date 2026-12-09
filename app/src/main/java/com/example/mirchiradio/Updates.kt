@@ -14,9 +14,12 @@ object Updates {
     const val LATEST_PAGE = "https://github.com/$REPO/releases/latest"
     private const val LATEST_API = "https://api.github.com/repos/$REPO/releases/latest"
 
+    /** Short link to [LATEST_PAGE] (is.gd; permanent, always the newest release). */
+    const val SHORT_LINK = "https://is.gd/TamilRadio"
+
     const val SHARE_TEXT =
         "Tamil Radio: Chennai FM stations (Mirchi, Suryan, Radio City, Big FM, Hello FM) " +
-        "on your phone and in Android Auto. Download the latest version: $LATEST_PAGE"
+        "on your phone and in Android Auto. Download the latest version: $SHORT_LINK"
 
     data class Release(val version: String, val pageUrl: String)
 
