@@ -62,8 +62,9 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Build as above; rename the APK to `TamilRadio-vX.Y.apk`.
-3. On GitHub, **Releases → Draft a new release**: tag `vX.Y` on `main`, title `Tamil Radio vX.Y`,
+3. On GitHub, **Releases → Draft a new release**: tag `X.Y` on `main`, title `Tamil Radio vX.Y`,
    notes (what changed, install line, APK SHA-256), and attach the APK.
+   Tags have no "v" (`1.9`), so a link to a release is `.../releases/tag/1.9`.
 
 ## Signing
 
