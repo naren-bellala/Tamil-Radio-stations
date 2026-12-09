@@ -10,6 +10,10 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   and a background that takes its colour from the station's logo.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
+Android screenshot:
+<img width="1248" height="1972" alt="Screenshot_20261209_123950_Tamil Radio" src="https://github.com/user-attachments/assets/bc29d663-df36-4f0d-90e9-af1a3f5c7e78" />
+
+
 ## Download
 
 **[⬇ Latest release](https://github.com/naren-bellala/Tamil-Radio-stations/releases/latest)**
@@ -74,7 +78,5 @@ It's fine for a private, personal app; don't publish APKs signed with it on a st
 
 ## Caveats
 
-- The streams come from a third-party relay (`radios.crabdance.com`), found on tamilradios.com.
-  They can change or stop without notice; update the URLs in `Stations.kt`.
 - Schedules were typed in by hand from advertising-agency listings (bookmyad.com,
   excellentpublicity.com), not official station schedules.
