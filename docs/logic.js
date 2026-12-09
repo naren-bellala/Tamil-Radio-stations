@@ -1,0 +1,128 @@
+// Pure logic for the web player (no page access), shared with tests.
+// Mirrors the Android app's Schedule.kt and StationColors.kt.
+(function (root) {
+  "use strict";
+
+  const IST_OFFSET_MIN = 330; // India has no daylight saving.
+
+  /** India-time weekday (1 = Mon ... 7 = Sun) and minute of day for a JS Date. */
+  function istNow(date) {
+    const t = new Date(date.getTime() + IST_OFFSET_MIN * 60000);
+    const day = t.getUTCDay() === 0 ? 7 : t.getUTCDay();
+    return { day, minute: t.getUTCHours() * 60 + t.getUTCMinutes() };
+  }
+
+  /** The show on air, or null. Later start wins; past-midnight shows carry over. */
+  function currentShow(station, date) {
+    const { day, minute } = istNow(date);
+    const yesterday = day === 1 ? 7 : day - 1;
+    let best = null;
+    for (const s of station.shows) {
+      if (s.days.includes(day) && minute >= s.start && minute < s.end) {
+        if (!best || s.start > best.start) best = s;
+      }
+    }
+    if (best) return best;
+    for (const s of station.shows) {
+      if (s.days.includes(yesterday) && s.end > 1440 && minute + 1440 < s.end) return s;
+    }
+    return null;
+  }
+
+  const DAY_SHORT = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+  function formatTime(minuteOfDay) {
+    const m = minuteOfDay % 1440;
+    const h = Math.floor(m / 60), mm = m % 60;
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  }
+
+  /** "Next: Blade No. 1 at 9:00 AM" (with "tomorrow"/weekday when not today), or "". */
+  function nextLabel(station, date) {
+    const { day, minute } = istNow(date);
+    for (let d = 0; d <= 7; d++) {
+      const dayNum = ((day - 1 + d) % 7) + 1;
+      const starts = station.shows
+        .filter((s) => s.days.includes(dayNum) && d * 1440 + s.start > minute)
+        .sort((a, b) => a.start - b.start);
+      if (starts.length) {
+        const s = starts[0];
+        const when = d === 0 ? "" : d === 1 ? "tomorrow " : DAY_SHORT[dayNum] + " ";
+        return `Next: ${s.name} ${when}at ${formatTime(s.start)}`;
+      }
+    }
+    return "";
+  }
+
+  // --- Colours -------------------------------------------------------------
+
+  function toHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h;
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+
+  function fromHsl(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let rgb;
+    if (h < 60) rgb = [c, x, 0];
+    else if (h < 120) rgb = [x, c, 0];
+    else if (h < 180) rgb = [0, c, x];
+    else if (h < 240) rgb = [0, x, c];
+    else if (h < 300) rgb = [x, 0, c];
+    else rgb = [c, 0, x];
+    return rgb.map((v) => Math.min(255, Math.max(0, Math.round((v + m) * 255))));
+  }
+
+  /** Same hue, fixed lightness, saturation capped. */
+  function shade(rgb, lightness, maxSat = 0.8) {
+    const [h, s] = toHsl(rgb[0], rgb[1], rgb[2]);
+    return fromHsl(h, Math.min(s, maxSat), lightness);
+  }
+
+  /** Background gradient (top, bottom) for a logo colour; white text stays readable. */
+  function gradientFor(rgb) {
+    return [shade(rgb, 0.27), shade(rgb, 0.09)];
+  }
+
+  /**
+   * The main colour of an image's pixels (RGBA bytes): the most common colour
+   * bucket, or the most vivid one if that's near white/black/grey.
+   */
+  function primaryColor(pixels) {
+    const buckets = new Map();
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] < 128) continue;
+      const key = ((pixels[i] >> 4) << 8) | ((pixels[i + 1] >> 4) << 4) | (pixels[i + 2] >> 4);
+      const b = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      b.n++; b.r += pixels[i]; b.g += pixels[i + 1]; b.b += pixels[i + 2];
+      buckets.set(key, b);
+    }
+    const colours = [...buckets.values()].map((b) => {
+      const rgb = [b.r / b.n, b.g / b.n, b.b / b.n].map(Math.round);
+      return { n: b.n, rgb, hsl: toHsl(rgb[0], rgb[1], rgb[2]) };
+    }).sort((a, b) => b.n - a.n);
+    if (!colours.length) return [0x8e, 0x1b, 0x1b];
+    const top = colours[0];
+    if (top.hsl[1] >= 0.15 && top.hsl[2] >= 0.08 && top.hsl[2] <= 0.92) return top.rgb;
+    const vivid = colours
+      .map((c) => ({ c, score: c.n * c.hsl[1] * (1 - Math.abs(c.hsl[2] - 0.5) * 2) }))
+      .sort((a, b) => b.score - a.score)[0];
+    return vivid && vivid.score > 0 ? vivid.c.rgb : top.rgb;
+  }
+
+  const api = { istNow, currentShow, nextLabel, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.TRLogic = api;
+})(this);

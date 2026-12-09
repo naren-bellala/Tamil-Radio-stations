@@ -29,6 +29,19 @@ Share it with friends: **https://is.gd/TamilRadio** (always opens the newest rel
 
 Each release's notes list what changed and the APK's SHA-256 checksum. Requires Android 8.0 or later.
 
+## Web player (iPhone, laptop, any browser)
+
+**https://naren-bellala.github.io/Tamil-Radio-stations/**
+
+The same stations, logos and schedules as a single web page, for friends without Android.
+On a phone, use **Add to Home Screen** to get an app-like icon. It plays in the background
+with lock-screen controls where the browser allows it (iPhone: keep the page open in Safari).
+
+The page lives in [`docs/`](docs) and is served by GitHub Pages
+(**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small
+relay, because browsers won't play `http` streams on an `https` page: see
+[`relay/README.md`](relay/README.md) to set it up.
+
 ### Android Auto setup (once)
 
 Android Auto hides apps that aren't from the Play Store:
@@ -51,8 +64,14 @@ Android Auto hides apps that aren't from the Play Store:
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Hosts allowed over plain http (the streams) |
 
+| `docs/` | Web player (`index.html`, `app.js`; `data.js` is generated) |
+| `relay/` | Cloudflare Worker that serves the streams over https for the web player |
+| `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
+
 To add a station: a line in `Stations.kt`, a logo in `drawable-nodpi/`, optionally a schedule in
 `Schedule.kt`, and its stream host in `network_security_config.xml` if it's plain http on a new host.
+For the web player, copy the logo to `docs/logos/`, run `python3 tools/gen_web_data.py`, and add
+the channel to `CHANNELS` in `relay/worker.js` if it's a new one.
 
 ## Build
 
@@ -63,6 +82,10 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 ./gradlew test assembleRelease
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
+
+Web player tests (Node 18+): `node tests/web-logic.test.js` and `node relay/worker.test.mjs`.
+After changing `Stations.kt` or `Schedule.kt`, run `python3 tools/gen_web_data.py` so the web
+page gets the same data.
 
 ## Releasing
 

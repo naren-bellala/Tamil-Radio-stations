@@ -1,0 +1,59 @@
+// Run: node tests/web-logic.test.js   (checks the web player against the Android test cases)
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const L = require("../docs/logic.js");
+
+const ctx = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../docs/data.js"), "utf8"), ctx);
+const st = Object.fromEntries(ctx.window.TR_STATIONS.map((s) => [s.id, s]));
+
+// India time -> Date. 2026-12-07 is a Monday.
+const ist = (day, h, m = 0) => new Date(Date.UTC(2026, 11, day, h, m) - 330 * 60000);
+const cur = (id, d) => (L.currentShow(st[id], d) || {}).name || null;
+
+// Same cases as ScheduleTest.kt
+assert.equal(cur("radio-mirchi", ist(7, 8, 30)), "Hello Chennai");
+assert.equal(cur("radio-mirchi", ist(7, 12)), "12 to 2 with Mirchi Ash");
+assert.equal(cur("radio-mirchi", ist(7, 22)), "The Late Night Show");
+assert.equal(cur("radio-mirchi", ist(11, 18)), "Semma Evening");
+assert.equal(cur("radio-mirchi", ist(11, 20)), "Club Mirchi");
+assert.equal(cur("suryan-fm", ist(7, 17, 30)), "Chennai 360");
+assert.equal(cur("suryan-fm", ist(7, 16)), "Dishyum Dishyum");
+assert.equal(cur("suryan-fm", ist(7, 20)), null);
+assert.equal(cur("radio-mirchi", ist(13, 10)), null);
+assert.equal(cur("radio-mirchi", ist(7, 3)), null);
+assert.equal(cur("hello-fm", ist(7, 23, 30)), "Raakozhi");
+assert.equal(cur("hello-fm", ist(8, 1, 30)), "Raakozhi");
+assert.equal(cur("hello-fm", ist(8, 2)), null);
+assert.equal(cur("radio-city", ist(8, 0, 30)), "Love Guru");
+assert.equal(cur("radio-city", ist(7, 0, 30)), null);
+assert.equal(cur("radio-city", ist(13, 0, 30)), "Love Guru");
+assert.equal(cur("big-fm", ist(7, 11)), "BIG Madras Café");
+assert.equal(cur("big-fm", ist(13, 21)), "BIG Unplugged");
+assert.equal(cur("radio-city", ist(12, 19)), "Radio City Top 25");
+assert.equal(cur("radio-city", ist(12, 17, 15)), "Freedom Hour");
+assert.equal(cur("hello-fm", ist(13, 6)), "Aathi Soodi");
+
+assert.equal(L.nextLabel(st["suryan-fm"], ist(7, 8, 15)), "Next: Blade No. 1 at 9:00 AM");
+assert.equal(L.nextLabel(st["radio-mirchi"], ist(12, 23)), "Next: Hello Chennai Mon at 7:00 AM");
+assert.equal(L.nextLabel(st["suryan-fm"], ist(7, 22)), "Next: Degree Kaapi Show tomorrow at 7:00 AM");
+assert.equal(L.formatTime(0), "12:00 AM");
+assert.equal(L.formatTime(12 * 60 + 5), "12:05 PM");
+
+// Colours: HSL round trip, and white text readable (>= 4.5:1) on every gradient.
+for (const hex of [0xd32f2f, 0xffd600, 0x1565c0, 0x0d1b5e, 0x808080, 0xffffff, 0x000000]) {
+  const rgb = [hex >> 16 & 255, hex >> 8 & 255, hex & 255];
+  assert.deepEqual(L.fromHsl(...L.toHsl(...rgb)), rgb);
+}
+const lum = (rgb) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
+for (const rgb of [[0xb7,0x1c,0x1c],[0xff,0xd6,0],[0xff,0xc1,0x07],[0x15,0x65,0xc0],[0x0d,0x1b,0x5e],[0,0xe6,0x76],[255,255,255]]) {
+  for (const c of L.gradientFor(rgb)) assert.ok(1.05 / (lum(c) + 0.05) >= 4.5, `contrast for ${rgb}`);
+}
+// primaryColor: mostly-red image -> red; white image with a blue patch -> blue.
+const img = (fill, n, patch, k) => { const a = []; for (let i = 0; i < n; i++) a.push(...(i < k ? patch : fill), 255); return a; };
+assert.deepEqual(L.primaryColor(img([200, 20, 20], 100, [255, 255, 255], 10)), [200, 20, 20]);
+assert.deepEqual(L.primaryColor(img([255, 255, 255], 100, [20, 60, 200], 30)), [20, 60, 200]);
+console.log("web logic tests passed");

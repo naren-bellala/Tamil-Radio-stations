@@ -1,0 +1,5 @@
+name = "tamil-radio-relay"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+# Lets fetch() reach the stream server's port 8002 (on by default since 2022; listed to be explicit).
+compatibility_flags = ["allow_custom_ports"]
