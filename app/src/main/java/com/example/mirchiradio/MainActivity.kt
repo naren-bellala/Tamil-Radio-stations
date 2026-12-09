@@ -1,0 +1,287 @@
+package com.example.mirchiradio
+
+import android.Manifest
+import android.app.Activity
+import android.content.ComponentName
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+
+/**
+ * Phone screen, top to bottom: artwork (song cover or station logo), what's on
+ * (station, show/RJ, status, next show), one Play/Stop button, and a grid of
+ * station logos. Tapping a logo switches to that station and plays it.
+ */
+class MainActivity : Activity() {
+
+    private val bg = Color.rgb(0x5A, 0x10, 0x10)
+    private val dim = Color.rgb(0xC8, 0xA0, 0xA0)
+
+    private lateinit var art: ImageView
+    private lateinit var title: TextView
+    private lateinit var artist: TextView
+    private lateinit var status: TextView
+    private lateinit var next: TextView
+    private lateinit var playButton: TextView
+    private val tiles = mutableListOf<FrameLayout>()
+    private var shownArt: ByteArray? = null
+    private var dp = 1f
+
+    private val ui = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() { refresh(); ui.postDelayed(this, 30_000) }
+    }
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private val controller: MediaController?
+        get() = controllerFuture?.takeIf { it.isDone }?.get()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Stations.init(this)
+        if (Build.VERSION.SDK_INT >= 33) {
+            // So the playback notification (with its stop button) is shown.
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+        }
+        dp = resources.displayMetrics.density
+        val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
+        val pad = (20 * dp).toInt()
+
+        // Artwork: never cropped, rounded corners.
+        val artSize = minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
+        art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            rounded(this, 18 * dp)
+            elevation = 10 * dp
+        }
+        title = text(22f, Color.WHITE, bold = true)
+        artist = text(15f, Color.rgb(0xF0, 0xD0, 0xD0))
+        status = text(13f, dim).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }
+        next = text(13f, dim)
+
+        // The one Play/Stop button: a white circle.
+        val btnSize = (68 * dp).toInt()
+        playButton = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+            setTextColor(bg)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+            elevation = 8 * dp
+            isClickable = true
+            setOnClickListener { togglePlay() }
+        }
+
+        // Station logos, 3 per row.
+        val cols = 3
+        val gap = (10 * dp).toInt()
+        val tileSize = (screenW - 2 * pad - (cols - 1) * gap) / cols
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        Stations.all.chunked(cols).forEachIndexed { rowIndex, rowStations ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL }
+            rowStations.forEachIndexed { col, s ->
+                val index = rowIndex * cols + col
+                row.addView(stationTile(s, index), LinearLayout.LayoutParams(tileSize, tileSize).apply {
+                    if (col > 0) leftMargin = gap
+                })
+            }
+            grid.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { if (rowIndex > 0) topMargin = gap })
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(art, LinearLayout.LayoutParams(artSize, artSize).apply { bottomMargin = (16 * dp).toInt() })
+            addView(title); addView(artist); addView(status); addView(next)
+            addView(playButton, LinearLayout.LayoutParams(btnSize, btnSize).apply {
+                topMargin = (16 * dp).toInt(); bottomMargin = (22 * dp).toInt()
+            })
+            addView(grid, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(bg)
+            addView(root)
+        }
+        // Android 15 draws apps edge to edge: keep content clear of the system bars.
+        scroll.setOnApplyWindowInsetsListener { _, insets ->
+            val (top, bottom) = if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                bars.top to bars.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetTop to insets.systemWindowInsetBottom
+            }
+            root.setPadding(pad, top + pad, pad, bottom + pad)
+            insets
+        }
+        setContentView(scroll)
+
+        val last = Stations.all[Stations.lastIndex(this)]
+        showArt(Stations.logo(last))
+        title.text = last.title
+        artist.text = Stations.subtitleNow(last)
+        next.text = Schedule.nextLabel(last.id).orEmpty()
+        status.text = "Connecting…"
+        playButton.isEnabled = false
+        updateButtons(playing = false, current = Stations.lastIndex(this))
+    }
+
+    /** A logo tile; the selected station gets a white border. */
+    private fun stationTile(s: Station, index: Int): FrameLayout {
+        val logo = ImageView(this).apply {
+            setImageBitmap(Stations.logo(s).let { BitmapFactory.decodeByteArray(it, 0, it.size) })
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            rounded(this, 12 * dp)
+        }
+        return FrameLayout(this).apply {
+            val inset = (4 * dp).toInt()
+            setPadding(inset, inset, inset, inset)
+            addView(logo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            contentDescription = s.title
+            isClickable = true
+            isEnabled = false
+            setOnClickListener { pickStation(index) }
+            tiles += this
+        }
+    }
+
+    private fun rounded(v: View, radius: Float) {
+        v.clipToOutline = true
+        v.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, o: Outline) = o.setRoundRect(0, 0, view.width, view.height, radius)
+        }
+    }
+
+    private fun text(sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        setTextColor(color)
+        gravity = Gravity.CENTER
+        maxLines = 2
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync().also { f ->
+            f.addListener({
+                val c = f.get()
+                c.addListener(object : Player.Listener {
+                    override fun onEvents(player: Player, events: Player.Events) = refresh()
+                    override fun onPlayerError(error: PlaybackException) {
+                        status.text = "Stream error: ${error.errorCodeName}. Tap Play to retry."
+                    }
+                })
+                playButton.isEnabled = true
+                tiles.forEach { it.isEnabled = true }
+                ui.post(tick)
+            }, MoreExecutors.directExecutor())
+        }
+    }
+
+    override fun onStop() {
+        ui.removeCallbacks(tick)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        super.onStop()
+    }
+
+    /** Tap a logo: switch to that station and play (no change if it's already playing). */
+    private fun pickStation(index: Int) {
+        val c = controller ?: return
+        if (c.playWhenReady && currentIndex(c) == index) return
+        play(c, index)
+    }
+
+    /** The Play/Stop button: stops, or plays the selected (last) station. */
+    private fun togglePlay() {
+        val c = controller ?: return
+        if (c.playWhenReady) c.stop()
+        else play(c, currentIndex(c).takeIf { it >= 0 } ?: Stations.lastIndex(this))
+    }
+
+    private fun play(c: MediaController, index: Int) {
+        if (c.mediaItemCount != Stations.all.size) {
+            c.setMediaItems(Stations.mediaItems(), index, C.TIME_UNSET)
+        } else {
+            c.seekToDefaultPosition(index)
+        }
+        c.prepare()
+        c.play()
+    }
+
+    private fun currentIndex(c: MediaController): Int =
+        if (c.mediaItemCount == 0) -1 else Stations.indexOf(c.currentMediaItem?.mediaId)
+
+    private fun showArt(bytes: ByteArray?) {
+        if (bytes == null || bytes.contentEquals(shownArt)) return
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let {
+            art.setImageBitmap(it)
+            shownArt = bytes
+        }
+    }
+
+    private fun updateButtons(playing: Boolean, current: Int) {
+        playButton.text = if (playing) "■" else "▶"
+        playButton.contentDescription = if (playing) "Stop" else "Play"
+        tiles.forEachIndexed { i, tile ->
+            val selected = i == current
+            tile.background = if (selected) GradientDrawable().apply {
+                cornerRadius = 15 * dp
+                setColor(Color.TRANSPARENT)
+                setStroke((3 * dp).toInt(), Color.WHITE)
+            } else null
+            tile.alpha = if (selected || current < 0) 1f else 0.75f
+        }
+    }
+
+    private fun refresh() {
+        val c = controller ?: return
+        val playing = c.playWhenReady
+        val current = currentIndex(c).takeIf { it >= 0 } ?: Stations.lastIndex(this)
+        updateButtons(playing, current)
+
+        val station = Stations.all[current]
+        val md = c.currentMediaItem?.mediaMetadata
+        title.text = md?.title ?: station.title
+        artist.text = md?.artist ?: Stations.subtitleNow(station)
+        next.text = Schedule.nextLabel(station.id).orEmpty()
+        showArt(md?.artworkData ?: Stations.logo(station))
+
+        if (c.playerError != null && !playing) return
+        status.text = when {
+            !playing -> "Stopped"
+            c.playbackState == Player.STATE_BUFFERING -> "Buffering…"
+            c.isPlaying -> "● Live"
+            else -> "Starting…"
+        }
+    }
+}
