@@ -8,6 +8,9 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Shows each station's logo, the current program and RJ (from a built-in weekly schedule) and the next show.
 - Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a grid of logos, one Play/Stop button,
   and a background that takes its colour from the station's logo.
+- Plays on Wi-Fi speakers: Google Cast (Nest, "Chromecast built-in") and DLNA/UPnP (Sonos, Denon/HEOS,
+  Yamaha, Bose, smart TVs). The speaker streams by itself, so the phone can leave. (Not Amazon Echo or
+  HomePod: they don't accept either.)
 - Listeners can report the show that's really on ("Wrong show?"); you approve reports on the relay's
   review page and update the schedule (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
@@ -75,6 +78,8 @@ Android Auto hides apps that aren't from the Play Store:
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
 | `app/src/main/java/.../LogoTile.kt` | Station logo buttons (gradient, shadow, selection border) |
 | `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
+| `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |
+| `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Hosts allowed over plain http (the streams) |

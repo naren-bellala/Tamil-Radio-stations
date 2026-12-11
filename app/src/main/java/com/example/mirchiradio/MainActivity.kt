@@ -58,6 +58,8 @@ class MainActivity : Activity() {
     private lateinit var dots: TextView
     private lateinit var playButton: TextView
     private lateinit var updateButton: TextView
+    private lateinit var castButton: ImageView
+    private val onSpeakers: () -> Unit = { refresh() }
     private val tiles = mutableListOf<LogoTile>()
     /** The station shown/selected; follows the player once it has stations loaded. */
     private var selected = 0
@@ -75,6 +77,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Stations.init(this)
+        Speakers.init(this)
         if (Build.VERSION.SDK_INT >= 33) {
             // So the playback notification (with its stop button) is shown.
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
@@ -144,6 +147,17 @@ class MainActivity : Activity() {
                 isClickable = true
                 setOnClickListener { shareApp() }
             }, FrameLayout.LayoutParams(shareSize, shareSize, Gravity.END or Gravity.CENTER_VERTICAL))
+            castButton = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_cast)
+                scaleType = ImageView.ScaleType.CENTER
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x33, 255, 255, 255)) }
+                contentDescription = "Play on a Wi-Fi speaker"
+                isClickable = true
+                setOnClickListener { showSpeakerDialog() }
+            }
+            addView(castButton, FrameLayout.LayoutParams(shareSize, shareSize, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = shareSize + (12 * dp).toInt()
+            })
         }
         // Shown only when GitHub has a newer release than this one.
         updateButton = TextView(this).apply {
@@ -245,6 +259,93 @@ class MainActivity : Activity() {
                 updateButton.visibility = View.VISIBLE
             }
         }.start()
+    }
+
+    /**
+     * "Play on": this phone, or a Wi-Fi speaker found on the network (Google Cast and
+     * DLNA/UPnP). Picking a speaker moves playback there; the speaker streams by itself.
+     */
+    private fun showSpeakerDialog() {
+        val p = (20 * dp).toInt()
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val volumeLabel = TextView(this).apply {
+            text = "Speaker volume"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setPadding(p, (12 * dp).toInt(), p, 0)
+        }
+        val volume = android.widget.SeekBar(this).apply {
+            max = 100
+            setPadding(p, (8 * dp).toInt(), p, (8 * dp).toInt())
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: android.widget.SeekBar, v: Int, fromUser: Boolean) { if (fromUser) Speakers.setVolume(v) }
+                override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(b: android.widget.SeekBar) {}
+            })
+        }
+        val hint = TextView(this).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setPadding(p, (10 * dp).toInt(), p, (4 * dp).toInt()) }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(list); addView(volumeLabel); addView(volume); addView(hint)
+        }
+        lateinit var dialog: android.app.AlertDialog
+
+        fun row(label: String, sub: String, chosen: Boolean, onPick: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(p, (12 * dp).toInt(), p, (12 * dp).toInt())
+            isClickable = true
+            background = with(TypedValue()) {
+                theme.resolveAttribute(android.R.attr.selectableItemBackground, this, true)
+                getDrawable(resourceId)
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = (if (chosen) "✓  " else "") + label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                if (chosen) typeface = Typeface.DEFAULT_BOLD
+            })
+            addView(TextView(this@MainActivity).apply { text = sub; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); alpha = 0.7f })
+            setOnClickListener { onPick() }
+        }
+
+        fun fill() {
+            val target = Speakers.target
+            list.removeAllViews()
+            list.addView(row("This phone", "Plays here and in Android Auto", target == null) {
+                if (Speakers.target != null) {
+                    val wasPlaying = Speakers.isActive
+                    Speakers.disconnect()
+                    if (wasPlaying) controller?.let { play(it, selected) }
+                }
+                dialog.dismiss()
+            })
+            for (s in Speakers.found()) {
+                list.addView(row(s.name, s.kind, s.id == target?.id) {
+                    if (s.id != Speakers.target?.id) {
+                        controller?.let { c -> if (isActive(c)) { c.pause(); c.stop() } }   // stop the phone
+                        Speakers.play(s, selected)
+                    }
+                    dialog.dismiss()
+                })
+            }
+            val connected = target != null
+            volumeLabel.visibility = if (connected) View.VISIBLE else View.GONE
+            volume.visibility = if (connected) View.VISIBLE else View.GONE
+            hint.text = when {
+                Speakers.isSearching -> "Looking for speakers on your Wi-Fi…"
+                Speakers.found().isEmpty() -> "No speakers found. The phone and the speaker need to be on the same Wi-Fi."
+                else -> "Google Cast and DLNA speakers (Sonos, Denon, Bose, smart TVs…) on your Wi-Fi."
+            }
+        }
+
+        val update: () -> Unit = { if (dialog.isShowing) fill() }
+        dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Play on")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.setOnDismissListener { Speakers.removeListener(update); Speakers.stopSearch() }
+        Speakers.addListener(update)
+        Speakers.startSearch()
+        dialog.show()
+        fill()
+        Speakers.readVolume { v -> if (v != null) volume.progress = v }
     }
 
     /**
@@ -357,6 +458,17 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        Speakers.addListener(onSpeakers)
+        refresh()
+    }
+
+    override fun onPause() {
+        Speakers.removeListener(onSpeakers)
+        super.onPause()
+    }
+
     override fun onStop() {
         ui.removeCallbacks(tick)
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -370,6 +482,12 @@ class MainActivity : Activity() {
 
     /** Tap a logo: switch to that station and play (no change if it's already playing). */
     private fun pickStation(index: Int) {
+        Speakers.target?.let { speaker ->
+            if (Speakers.isActive && Speakers.stationIndex == index) return
+            selectOnly(index)
+            Speakers.play(speaker, index)
+            return
+        }
         val c = controller ?: return
         if (isActive(c) && currentIndex(c) == index) return
         play(c, index)
@@ -377,6 +495,10 @@ class MainActivity : Activity() {
 
     /** The Play/Stop button: stops, or plays the selected station. */
     private fun togglePlay() {
+        Speakers.target?.let { speaker ->
+            if (Speakers.isActive) Speakers.stop() else Speakers.play(speaker, selected)
+            return
+        }
         val c = controller ?: return
         if (isActive(c)) {
             // pause() clears "play when ready", so the screen (and the car) show stopped;
@@ -391,6 +513,12 @@ class MainActivity : Activity() {
     /** The carousel moved to the next (+1) or previous (-1) station. */
     private fun onCarouselSwipe(@Suppress("UNUSED_PARAMETER") direction: Int) {
         val target = carousel.index
+        Speakers.target?.let { speaker ->
+            val wasPlaying = Speakers.isActive
+            selectOnly(target)
+            if (wasPlaying) Speakers.play(speaker, target)
+            return
+        }
         val c = controller
         if (c != null && isActive(c)) {
             play(c, target)                          // playing: switch live
@@ -403,6 +531,15 @@ class MainActivity : Activity() {
             showStation(Stations.all[target])
             updateButtons(playing = false)
         }
+    }
+
+    /** Selects a station on screen without playing it on this phone. */
+    private fun selectOnly(index: Int) {
+        selected = index
+        Stations.saveLast(this, Stations.all[index].id)
+        controller?.let { c -> if (c.mediaItemCount == Stations.all.size && !isActive(c)) c.seekToDefaultPosition(index) }
+        showStation(Stations.all[index])
+        refresh()
     }
 
     private fun play(c: MediaController, index: Int) {
@@ -467,6 +604,24 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        castButton.setImageResource(if (Speakers.target != null) R.drawable.ic_cast_connected else R.drawable.ic_cast)
+        Speakers.target?.let { speaker ->
+            updateButtons(playing = Speakers.isActive)
+            val station = Stations.all[selected]
+            title.text = station.title
+            artist.text = Stations.subtitleNow(station)
+            next.text = Schedule.nextLabel(station.id).orEmpty()
+            showArt(Stations.logo(station))
+            status.text = when (Speakers.state) {
+                Speakers.State.CONNECTING -> "Connecting to ${speaker.name}…"
+                Speakers.State.PLAYING -> "● Live on ${speaker.name}"
+                Speakers.State.ERROR -> Speakers.message ?: "Couldn't play on ${speaker.name}."
+                Speakers.State.IDLE -> "Ready to play on ${speaker.name}"
+            }
+            playButton.isEnabled = true
+            tiles.forEach { it.isEnabled = true }
+            return
+        }
         val c = controller ?: return
         val playing = isActive(c)
         currentIndex(c).takeIf { it >= 0 }?.let { selected = it }

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- The stream is plain http, which Android blocks by default. Allow only this host. -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">radios.crabdance.com</domain>
-    </domain-config>
+    <!-- Plain http is allowed because:
+         - the radio streams are plain http (radios.crabdance.com), and
+         - Wi-Fi speakers (DLNA/UPnP: Sonos, Denon, TVs...) are controlled over plain http
+           at their home-network address, which can't be listed in advance.
+         Everything else the app talks to (GitHub, the relay, iTunes) is https. -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
