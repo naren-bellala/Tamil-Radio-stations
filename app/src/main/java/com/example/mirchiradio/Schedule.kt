@@ -96,7 +96,7 @@ object Schedule {
             Show("Laysa Laysa", "RJ Kay Kay", MON_SAT, t(12), t(14)),
             Show("Touring Talkies", "RJ Booshitha", MON_SAT, t(14), t(16)),
             Show("Naalu Mani Vaalu", "RJ Aloysious", MON_SAT, t(16), t(18)),
-            Show("Thaarumaru Dharbar", "RJ Suresh", MON_SAT, t(18), t(21)),
+            Show("Kutti Story", "RJ Suresh", MON_SAT, t(18), t(21)),
             Show("Diary", "RJ Maya", MON_SAT, t(21), t(23)),
             Show("Raakozhi", "RJ Vishnu", DAILY, t(23), t(26)),        // 11 PM - 2 AM
         ),
