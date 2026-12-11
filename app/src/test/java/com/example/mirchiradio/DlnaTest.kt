@@ -80,6 +80,17 @@ class DlnaTest {
         } catch (e: Exception) { /* expected */ }
     }
 
+    @Test fun refusesEntitiesWithoutParserOptions() {
+        // Android's parser can't be told to refuse these, so the check is ours.
+        for (bad in listOf("<!doctype root><root/>", "<root><!ENTITY x \"y\"></root>")) {
+            try { Dlna.parseDescription(bad, "http://h/"); fail(bad) } catch (e: IllegalArgumentException) { /* expected */ }
+        }
+    }
+
+    @Test fun sonosDescriptionAddress() {
+        assertEquals("http://192.168.1.20:1400/xml/device_description.xml", Dlna.sonosLocation("192.168.1.20"))
+    }
+
     @Test fun readsSsdpLocation() {
         val reply = "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nLocation: http://192.168.1.20:1400/xml/device_description.xml\r\nST: x\r\n\r\n"
         assertEquals("http://192.168.1.20:1400/xml/device_description.xml", Dlna.locationOf(reply))

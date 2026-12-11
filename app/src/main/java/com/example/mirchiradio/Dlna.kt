@@ -67,10 +67,16 @@ object Dlna {
             socket.bind(null)
             socket.soTimeout = 400
             val group = InetAddress.getByName(SSDP_HOST)
+            // Send on each local-network interface: left to itself, a phone may pick
+            // the mobile-data one, where no speaker will hear it.
+            val interfaces = localInterfaces().ifEmpty { listOf(null) }
             repeat(2) {   // UDP can drop a packet: ask twice
-                for (t in SEARCH_TARGETS) {
-                    val msg = searchMessage(t).toByteArray()
-                    socket.send(DatagramPacket(msg, msg.size, group, SSDP_PORT))
+                for (nif in interfaces) {
+                    try { if (nif != null) socket.networkInterface = nif } catch (e: Exception) { continue }
+                    for (t in SEARCH_TARGETS) {
+                        val msg = searchMessage(t).toByteArray()
+                        try { socket.send(DatagramPacket(msg, msg.size, group, SSDP_PORT)) } catch (e: Exception) { /* next */ }
+                    }
                 }
             }
             val end = System.currentTimeMillis() + millis
@@ -87,16 +93,34 @@ object Dlna {
         }
     }
 
+    /** Up, multicast-capable interfaces with a home-network (private) IPv4 address. */
+    private fun localInterfaces(): List<java.net.NetworkInterface> =
+        try {
+            java.net.NetworkInterface.getNetworkInterfaces().toList().filter { nif ->
+                nif.isUp && !nif.isLoopback && nif.supportsMulticast() &&
+                    nif.inetAddresses.toList().any { it is java.net.Inet4Address && it.isSiteLocalAddress }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+
+    /** Where a Sonos speaker at [host] describes itself (they always use port 1400). */
+    fun sonosLocation(host: String) = "http://$host:1400/xml/device_description.xml"
+
     // ---- What a speaker is (device description) -----------------------------------
 
     /** Fetches [location] and returns the speaker it describes, or null if it can't play. */
     fun describe(location: String): Renderer? = parseDescription(get(location), location)
 
     fun parseDescription(xml: String, location: String): Renderer? {
-        val doc = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = false
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        }.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
+        // Speaker descriptions never need a DOCTYPE; refusing one rules out entity tricks.
+        // (Checked here because Android's XML parser doesn't support the parser
+        // option for it: setting that option throws on a phone, which hid every speaker.)
+        if (xml.contains("<!DOCTYPE", ignoreCase = true) || xml.contains("<!ENTITY", ignoreCase = true)) {
+            throw IllegalArgumentException("DOCTYPE not allowed")
+        }
+        val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = false }
+            .newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
         val root = doc.documentElement
         val base = root.child("URLBase")?.textContent?.trim()?.takeIf { it.isNotEmpty() } ?: location
 

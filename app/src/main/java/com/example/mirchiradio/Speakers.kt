@@ -115,6 +115,7 @@ object Speakers {
     /** Looks for speakers for about 8 seconds (Cast keeps scanning until [stopSearch]). */
     fun startSearch() {
         router?.addCallback(castSelector, routeCallback, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
+        startSonosSearch()
         if (searching) return
         searching = true
         changed()
@@ -123,7 +124,10 @@ object Speakers {
             val lock = wifi.createMulticastLock("tamilradio-speakers").apply { setReferenceCounted(false); acquire() }
             try {
                 Dlna.discover(8000) { r ->
-                    synchronized(upnpFound) { upnpFound[r.location] = Speaker.Upnp(r) }
+                    synchronized(upnpFound) {
+                        if (upnpFound.values.any { it.renderer.avTransportUrl == r.avTransportUrl }) return@discover
+                        upnpFound[r.location] = Speaker.Upnp(r)
+                    }
                     changed()
                 }
             } catch (e: Exception) {
@@ -138,6 +142,75 @@ object Speakers {
 
     fun stopSearch() {
         router?.removeCallback(routeCallback)
+        stopSonosSearch()
+    }
+
+    // Sonos also announces itself over mDNS ("_sonos._tcp"), the way Cast speakers do.
+    // A second way to find it, for networks where the DLNA search (SSDP) doesn't get through.
+    private var nsd: android.net.nsd.NsdManager? = null
+    private var sonosListener: android.net.nsd.NsdManager.DiscoveryListener? = null
+    private val toResolve = ArrayDeque<android.net.nsd.NsdServiceInfo>()
+    private var resolving = false
+
+    private fun startSonosSearch() {
+        if (sonosListener != null) return
+        val manager = app.getSystemService(Context.NSD_SERVICE) as? android.net.nsd.NsdManager ?: return
+        nsd = manager
+        val listener = object : android.net.nsd.NsdManager.DiscoveryListener {
+            override fun onServiceFound(info: android.net.nsd.NsdServiceInfo) {
+                main.post { toResolve.addLast(info); resolveNext() }
+            }
+            override fun onServiceLost(info: android.net.nsd.NsdServiceInfo) {}
+            override fun onDiscoveryStarted(type: String) {}
+            override fun onDiscoveryStopped(type: String) {}
+            override fun onStartDiscoveryFailed(type: String, code: Int) { main.post { sonosListener = null } }
+            override fun onStopDiscoveryFailed(type: String, code: Int) {}
+        }
+        sonosListener = listener
+        try {
+            manager.discoverServices("_sonos._tcp", android.net.nsd.NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (e: Exception) {
+            sonosListener = null
+        }
+    }
+
+    private fun stopSonosSearch() {
+        val l = sonosListener ?: return
+        sonosListener = null
+        try { nsd?.stopServiceDiscovery(l) } catch (e: Exception) { /* already stopped */ }
+        toResolve.clear()
+    }
+
+    // Older Android resolves one service at a time: queue them.
+    private fun resolveNext() {
+        if (resolving) return
+        val info = toResolve.removeFirstOrNull() ?: return
+        resolving = true
+        @Suppress("DEPRECATION")
+        nsd?.resolveService(info, object : android.net.nsd.NsdManager.ResolveListener {
+            override fun onServiceResolved(resolved: android.net.nsd.NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                val host = resolved.host?.hostAddress
+                if (host != null && !host.contains(':')) addByLocation(Dlna.sonosLocation(host))
+                main.post { resolving = false; resolveNext() }
+            }
+            override fun onResolveFailed(failed: android.net.nsd.NsdServiceInfo, code: Int) {
+                main.post { resolving = false; resolveNext() }
+            }
+        }) ?: run { resolving = false }
+    }
+
+    private fun addByLocation(location: String) {
+        if (synchronized(upnpFound) { location in upnpFound }) return
+        Thread {
+            val r = runCatching { Dlna.describe(location) }.getOrNull() ?: return@Thread
+            // The same speaker may already be listed from the other search, under another URL.
+            synchronized(upnpFound) {
+                if (upnpFound.values.any { it.renderer.avTransportUrl == r.avTransportUrl }) return@Thread
+                upnpFound[r.location] = Speaker.Upnp(r)
+            }
+            changed()
+        }.start()
     }
 
     // ---- Playing -------------------------------------------------------------------------
