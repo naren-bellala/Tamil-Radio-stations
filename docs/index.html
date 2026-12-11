@@ -74,6 +74,27 @@
   .tile:active { transform: scale(.97); }
   footer { margin-top: 22px; font-size: 13px; color: var(--dim); }
   footer a { color: #fff; }
+  .report-link {
+    background: none; border: 0; padding: 4px 8px; margin-top: 2px; cursor: pointer;
+    color: var(--dim); font: 12px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 2px;
+  }
+  dialog {
+    width: min(92vw, 400px); border: 0; border-radius: 18px; padding: 20px; color: #222; background: #fff;
+    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h2 { margin: 0 0 4px; font-size: 18px; }
+  dialog .ctx { margin: 0 0 14px; font-size: 13px; color: #666; }
+  dialog label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  dialog input, dialog textarea {
+    width: 100%; font: 16px system-ui, sans-serif; padding: 10px; border: 1px solid #bbb; border-radius: 10px;
+  }
+  dialog textarea { height: 64px; resize: vertical; }
+  dialog .err { color: #c62828; font-size: 13px; min-height: 1.2em; margin: 8px 0 0; }
+  dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+  dialog .actions button { font: 600 15px system-ui, sans-serif; border: 0; border-radius: 20px; padding: 10px 18px; cursor: pointer; }
+  dialog .send { background: var(--top); color: #fff; }
+  dialog .cancel { background: #eee; color: #333; }
   .toast {
     position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
     background: rgba(0,0,0,.8); padding: 10px 16px; border-radius: 20px; font-size: 14px;
@@ -99,6 +120,7 @@
   <p class="show" id="show"></p>
   <p class="status" id="status" role="status"></p>
   <p class="next" id="next"></p>
+  <button class="report-link" id="reportBtn">Wrong show? Tell us what's on</button>
 
   <button class="play" id="play">▶&nbsp;&nbsp;&nbsp;Play</button>
   <div class="grid" id="grid"></div>
@@ -109,6 +131,23 @@
   </footer>
 </main>
 <div class="toast" id="toast"></div>
+<dialog id="report" aria-labelledby="reportTitle">
+  <form id="reportForm" method="dialog">
+    <h2 id="reportTitle">What's on right now?</h2>
+    <p class="ctx" id="reportCtx"></p>
+    <label for="rShow">Show name</label>
+    <input id="rShow" maxlength="80" required autocomplete="off" placeholder="e.g. Hello Chennai">
+    <label for="rRj">RJ (optional)</label>
+    <input id="rRj" maxlength="60" autocomplete="off" placeholder="e.g. RJ Ram">
+    <label for="rNote">Anything else? (optional)</label>
+    <textarea id="rNote" maxlength="200" placeholder="e.g. it starts at 7 PM, not 6"></textarea>
+    <p class="err" id="rErr" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="cancel" id="rCancel">Cancel</button>
+      <button type="submit" class="send" id="rSend">Send</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="config.js"></script>
 <script src="data.js"></script>

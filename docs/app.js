@@ -299,6 +299,48 @@
     }
   });
 
+  // ---- Report what's really on ---------------------------------------------
+  // The schedules are typed in by hand and drift. Listeners can say what's on now;
+  // the report goes to the relay, where the owner approves it and updates the app.
+
+  const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  let reportFor = null;
+  $("reportBtn").addEventListener("click", () => {
+    const s = STATIONS[selected];
+    const show = L.currentShow(s, new Date());
+    const { day, minute } = L.istNow(new Date());
+    reportFor = { station: s.id, listed: show ? `${show.name} · ${show.rj}` : "" };
+    $("reportCtx").textContent = `${s.title} · ${DAYS[day]} ${L.formatTime(minute)} India time` +
+      (show ? ` · We list: ${show.name} (${show.rj})` : " · Nothing listed now");
+    $("rErr").textContent = "";
+    $("rSend").disabled = false;
+    $("report").showModal();
+    $("rShow").focus();
+  });
+  $("rCancel").addEventListener("click", () => $("report").close());
+  $("reportForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const suggested = $("rShow").value.trim();
+    if (suggested.length < 2) { $("rErr").textContent = "Please type the show's name."; return; }
+    if (!relayReady) { $("rErr").textContent = "Reports aren't set up yet."; return; }
+    $("rSend").disabled = true;
+    $("rErr").textContent = "";
+    try {
+      const r = await fetch(`${RELAY}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...reportFor, suggested, rj: $("rRj").value.trim(), note: $("rNote").value.trim(), app: "web" }),
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Couldn't send. Please try again.");
+      $("report").close();
+      $("rShow").value = $("rRj").value = $("rNote").value = "";
+      toast("Thanks! Sent for review.");
+    } catch (err) {
+      $("rErr").textContent = err.message === "Failed to fetch" ? "Couldn't send. Check your connection." : err.message;
+      $("rSend").disabled = false;
+    }
+  });
+
   // ---- Start -----------------------------------------------------------------
 
   setStatus(relayReady ? "Tap Play to listen" : "Relay not set up yet: add its address to config.js");

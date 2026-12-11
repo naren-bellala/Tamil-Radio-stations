@@ -34,6 +34,28 @@ another site.
 
 Or from a computer with Node: `npx wrangler deploy` in this folder (uses `wrangler.toml`).
 
+## Schedule reports (listeners correct the show name)
+
+The app and the web page have a "Wrong show? Tell us what's on" link. Reports are stored by
+this Worker, and you approve or reject them at **`https://<your-worker>.workers.dev/admin`**.
+Approving doesn't change the app by itself: copy the approved list from that page, update
+`Schedule.kt` (then run `tools/gen_web_data.py` and release), and mark them done.
+
+Set up once, in the Cloudflare dashboard:
+
+1. **Storage & databases → Workers KV → Create instance** (namespace): name it `tamil-radio-reports`.
+2. Open the `tamil-radio-relay` Worker → **Bindings → Add binding → KV namespace**.
+   Variable name **`REPORTS`**, namespace `tamil-radio-reports`. Save.
+3. Worker → **Settings → Variables and Secrets → Add**: type **Secret**, name **`ADMIN_KEY`**,
+   value a long password only you know. Save.
+4. **Edit code**: paste the latest [`worker.js`](worker.js) and **Deploy**.
+5. Open `/admin` on your Worker's address and enter the key. It's remembered on that device.
+
+What's kept: station, the show listed, what the listener typed, India time, and whether it came
+from the app or the web. No names or IP addresses. Each address can send 10 reports an hour.
+On the free plan KV allows 1,000 writes a day (each report uses 2), which is plenty.
+
 ## Test
 
     node relay/worker.test.mjs
+    node relay/reports.test.mjs

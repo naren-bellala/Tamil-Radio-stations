@@ -175,6 +175,13 @@ class MainActivity : Activity() {
             ).apply { leftMargin = -pad; rightMargin = -pad; bottomMargin = (4 * dp).toInt() })
             addView(dots)
             addView(title); addView(artist); addView(status); addView(next)
+            addView(text(12f, dim).apply {
+                text = "Wrong show? Tell us what's on"
+                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+                isClickable = true
+                setOnClickListener { showReportDialog() }
+            })
             addView(playButton, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
             ).apply { topMargin = (16 * dp).toInt(); bottomMargin = (20 * dp).toInt() })
@@ -238,6 +245,71 @@ class MainActivity : Activity() {
                 updateButton.visibility = View.VISIBLE
             }
         }.start()
+    }
+
+    /**
+     * "What's on right now?": the listener types the real show name; it goes to the
+     * relay for the owner to approve (see Reports).
+     */
+    private fun showReportDialog() {
+        val st = Stations.all[selected]
+        val listed = Schedule.current(st.id)
+        val now = Schedule.now()
+        val time = now.format(java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a", java.util.Locale.ENGLISH))
+        val p = (20 * dp).toInt()
+        fun field(hint: String, max: Int, lines: Int = 1) = android.widget.EditText(this).apply {
+            this.hint = hint
+            filters = arrayOf(android.text.InputFilter.LengthFilter(max))
+            if (lines == 1) isSingleLine = true else { minLines = lines; gravity = Gravity.TOP or Gravity.START }
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+                (if (lines > 1) android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+        }
+        val show = field("Show name, e.g. Hello Chennai", 80)
+        val rj = field("RJ (optional)", 60)
+        val note = field("Anything else? (optional)", 200, lines = 2)
+        val error = TextView(this).apply { setTextColor(Color.rgb(0xC6, 0x28, 0x28)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(p, (8 * dp).toInt(), p, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "${st.title} · $time India time\n" +
+                    (listed?.let { "We list: ${it.name} (${it.rj})" } ?: "Nothing listed now")
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(0, 0, 0, (8 * dp).toInt())
+            })
+            addView(show); addView(rj); addView(note); addView(error)
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("What's on right now?")
+            .setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Send", null)        // set below, so a mistake keeps the dialog open
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            val send = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            send.setOnClickListener {
+                Reports.problem(show.text.toString())?.let { error.text = it; return@setOnClickListener }
+                send.isEnabled = false
+                error.text = ""
+                val body = Reports.payload(st.id, listed?.label(), show.text.toString(), rj.text.toString(), note.text.toString())
+                Thread {
+                    val code = Reports.send(body)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        if (code == 200 || code == 201) {
+                            dialog.dismiss()
+                            android.widget.Toast.makeText(this, Reports.outcome(code), android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            error.text = Reports.outcome(code)
+                            send.isEnabled = true
+                        }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
+        show.requestFocus()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
 
     /** A logo tile (gradient, shadow, white border when selected). */
