@@ -15,22 +15,25 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   review page and update the schedule (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
-## Screenshots:
+## Screenshots
 
-Webpage:
-
-<img width="483" height="765" alt="Screenshot 2026-12-11 at 11 25 32 AM" src="https://github.com/user-attachments/assets/78b3e310-9b96-48ec-bedb-1363b7f7477d" />
-
-Android:
-
-<img width="1248" height="1972" alt="Screenshot_20261211_112851_Tamil Radio" src="https://github.com/user-attachments/assets/933cd6be-4a67-409d-8431-ec53c7207456" />
-
-
-Lock screen: 
-<img width="1248" height="1972" alt="Screenshot_20261211_112645_One UI Home" src="https://github.com/user-attachments/assets/14c03a6e-dad7-4706-a357-76777165ff97" />
-
-
-
+<table>
+  <tr>
+    <th>Android app</th>
+    <th>Lock screen</th>
+    <th>Web player</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img width="260" alt="Android app: station carousel, current show, Play/Stop and station logos" src="https://github.com/user-attachments/assets/933cd6be-4a67-409d-8431-ec53c7207456" /></td>
+    <td align="center" valign="top"><img width="260" alt="Lock screen media controls with the station logo" src="https://github.com/user-attachments/assets/14c03a6e-dad7-4706-a357-76777165ff97" /></td>
+    <td align="center" valign="top"><img width="260" alt="Web player in a browser" src="https://github.com/user-attachments/assets/78b3e310-9b96-48ec-bedb-1363b7f7477d" /></td>
+  </tr>
+  <tr>
+    <td valign="top">Swipe the logo carousel or tap a logo; Play/Stop; cast and share at the top.</td>
+    <td valign="top">Notification and lock-screen controls; next/previous switches station.</td>
+    <td valign="top">Same stations in any browser, for iPhone and laptop users.</td>
+  </tr>
+</table>
 
 ## Download
 
@@ -68,6 +71,32 @@ Android Auto hides apps that aren't from the Play Store:
 2. Open the ⋮ menu → **Developer settings** → tick **Unknown sources**.
 3. Connect to the car: **Tamil Radio** appears among the media apps.
 
+## Play on Wi-Fi speakers
+
+The Android app can play on smart speakers on your home Wi-Fi:
+
+| Kind | Examples |
+|---|---|
+| **Google Cast** | Google Nest and Home speakers, Nest Hub, and speakers or TVs with "Chromecast built-in" (Sony, JBL, LG…) |
+| **DLNA / UPnP** | Sonos (Arc, One, Era…), Denon/HEOS, Yamaha MusicCast, Bose, most smart TVs and AV receivers |
+
+1. Make sure the phone is on the **same Wi-Fi** as the speaker.
+2. Tap the **cast button** at the top of the app (next to Share).
+3. Pick a speaker. It shows "Connecting…", then "● Live on <speaker>".
+
+The speaker streams the station by itself: you can lock the phone or leave the house and it keeps
+playing. While a speaker is selected, Play/Stop, swiping and the station logos control it, and the
+speaker list has a volume slider. Pick **This phone** in the list to play on the phone again.
+
+Tips:
+- **Sonos groups:** if speakers are grouped in the Sonos app, pick the group's main speaker; the whole
+  group plays. Picking another member shows "This speaker is in a group".
+- **Speaker not listed?** Check the phone isn't on mobile data or a separate guest/IoT Wi-Fi, then
+  open the list again (it searches for a few seconds).
+- **Not supported:** Amazon Echo and Apple HomePod (they accept neither Google Cast nor DLNA), and
+  Bluetooth speakers (pair them in Android's Bluetooth settings instead).
+- Wi-Fi speakers are an Android app feature; browsers can't reach speakers on the home network.
+
 ## Where things are
 
 | File | What |
@@ -82,14 +111,13 @@ Android Auto hides apps that aren't from the Play Store:
 | `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos |
-| `app/src/main/res/xml/network_security_config.xml` | Hosts allowed over plain http (the streams) |
-
+| `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
 | `docs/` | Web player (`index.html`, `app.js`; `data.js` is generated) |
 | `relay/` | Cloudflare Worker that serves the streams over https for the web player |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
 
 To add a station: a line in `Stations.kt`, a logo in `drawable-nodpi/`, optionally a schedule in
-`Schedule.kt`, and its stream host in `network_security_config.xml` if it's plain http on a new host.
+`Schedule.kt`. If its stream is MP3 rather than AAC, add it to `StationFormat` in `Dlna.kt` (used for speakers).
 For the web player, copy the logo to `docs/logos/`, run `python3 tools/gen_web_data.py`, and add
 the channel to `CHANNELS` in `relay/worker.js` if it's a new one.
 
