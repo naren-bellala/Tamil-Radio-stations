@@ -12,8 +12,20 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   review page and update the schedule (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
-Screenshot:
+## Screenshots:
+
+Webpage:
+
 <img width="483" height="765" alt="Screenshot 2026-12-11 at 11 25 32 AM" src="https://github.com/user-attachments/assets/78b3e310-9b96-48ec-bedb-1363b7f7477d" />
+
+Android:
+
+<img width="1248" height="1972" alt="Screenshot_20261211_112851_Tamil Radio" src="https://github.com/user-attachments/assets/933cd6be-4a67-409d-8431-ec53c7207456" />
+
+
+Lock screen: 
+<img width="1248" height="1972" alt="Screenshot_20261211_112645_One UI Home" src="https://github.com/user-attachments/assets/14c03a6e-dad7-4706-a357-76777165ff97" />
+
 
 
 
