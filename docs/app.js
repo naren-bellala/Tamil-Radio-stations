@@ -17,51 +17,148 @@
 
   let selected = Math.max(0, STATIONS.findIndex((s) => s.id === localStorage.getItem("tr.last")));
   let wantPlaying = false;
+  let isLive = false;          // audio is actually coming through
 
   // ---- Page -----------------------------------------------------------------
 
-  const tiles = STATIONS.map((s, i) => {
-    const b = document.createElement("button");
-    b.className = "tile";
-    b.setAttribute("aria-label", s.title);
-    const img = document.createElement("img");
-    img.src = s.logo;
-    img.alt = "";
-    b.appendChild(img);
-    b.addEventListener("click", () => pick(i));
-    $("grid").appendChild(b);
-    return b;
-  });
+  const ICON = {
+    live: "M7.76 16.24C6.67 15.16 6 13.66 6 12s.67-3.16 1.76-4.24l1.42 1.42C8.45 9.9 8 10.9 8 12c0 1.1.45 2.1 1.17 2.83l-1.41 1.41zm8.48 0C17.33 15.16 18 13.66 18 12s-.67-3.16-1.76-4.24l-1.42 1.42C15.55 9.9 16 10.9 16 12c0 1.1-.45 2.1-1.17 2.83l1.41 1.41zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+    star: "M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z",
+    starOn: "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+    heart: "M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z",
+    heartOn: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+    play: "M8 5v14l11-7z",
+    stop: "M6 6h12v12H6z",
+  };
 
-  // Wide screens: a list of stations with what's on now (hidden on phones by CSS).
-  const rows = STATIONS.map((s, i) => {
-    const b = document.createElement("button");
-    b.className = "row";
-    b.innerHTML = `<img alt=""><div class="body"><div class="name"></div><div class="now"></div><div class="bar"><i></i></div></div><div class="end"></div>`;
-    b.querySelector("img").src = s.logo;
-    const name = b.querySelector(".name");
+  // ---- Favourites (kept in this browser) ---------------------------------------
+
+  let favs = new Set(JSON.parse(localStorage.getItem("tr.favs") || "[]"));
+  function toggleFav(i) {
+    const id = STATIONS[i].id;
+    if (favs.has(id)) favs.delete(id); else favs.add(id);
+    localStorage.setItem("tr.favs", JSON.stringify([...favs]));
+    toast(favs.has(id) ? `${STATIONS[i].title} added to Favourites` : `Removed from Favourites`);
+    render();
+  }
+
+  // ---- Station rows (Live and Favourites tabs) ---------------------------------
+
+  function makeRow(i, parent) {
+    const s = STATIONS[i];
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML =
+      `<button class="pick"><img alt=""><span class="body"><span class="top"><span class="name"></span>` +
+      `<span class="end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.live}"/></svg><span></span></span></span>` +
+      `<span class="now"></span><span class="bar"><i></i></span></span></button>` +
+      `<button class="star" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>`;
+    row.querySelector("img").src = s.logo;
+    const name = row.querySelector(".name");
     name.textContent = s.title;
     name.insertAdjacentHTML("beforeend", '<span class="eq" aria-hidden="true"><b></b><b></b><b></b></span>');
-    b.addEventListener("click", () => pick(i));
-    $("rows").appendChild(b);
-    return b;
-  });
+    row.querySelector(".pick").addEventListener("click", () => pick(i));
+    row.querySelector(".star").addEventListener("click", () => toggleFav(i));
+    parent.appendChild(row);
+    return row;
+  }
+  const rows = STATIONS.map((_, i) => makeRow(i, $("paneLive")));
+  const favRows = STATIONS.map((_, i) => makeRow(i, $("favRows")));
 
   function renderRows(now) {
-    $("listSub").textContent = `${STATIONS.length} Chennai stations · ${L.formatTime(L.istNow(now).minute)} India time`;
-    rows.forEach((r, i) => {
+    $("listSub").textContent = `Chennai · ${STATIONS.length} stations live · ${L.formatTime(L.istNow(now).minute)} IST`;
+    $("liveCount").textContent = `Live (${STATIONS.length})`;
+    const update = (r, i) => {
       const s = STATIONS[i];
       const show = L.currentShow(s, now);
-      r.querySelector(".now").textContent = show ? `${show.name} · ${show.rj}` : "Live";
+      const fav = favs.has(s.id);
+      r.querySelector(".now").textContent = show ? `${show.name} · ${show.rj}` : "Chennai · Live";
       const bar = r.querySelector(".bar");
       bar.hidden = !show;
       if (show) bar.firstChild.style.width = `${(L.showProgress(show, now) * 100).toFixed(1)}%`;
-      r.querySelector(".end").textContent = show ? `till ${L.formatTime(show.end)}` : "";
+      const end = r.querySelector(".end");
+      end.hidden = !show;
+      end.lastChild.textContent = show ? `Till ${L.formatTime(show.end)}` : "";
       r.classList.toggle("selected", i === selected);
       r.classList.toggle("playing", i === selected && wantPlaying);
-      r.setAttribute("aria-current", i === selected ? "true" : "false");
-      r.setAttribute("aria-label", `${s.title}. ${show ? `${show.name} with ${show.rj}` : "Live"}${i === selected && wantPlaying ? ". Playing" : ""}`);
+      const pickBtn = r.querySelector(".pick");
+      pickBtn.setAttribute("aria-current", i === selected ? "true" : "false");
+      pickBtn.setAttribute("aria-label", `${s.title}. ${show ? `${show.name} with ${show.rj}, till ${L.formatTime(show.end)}` : "Live"}${i === selected && wantPlaying ? ". Playing" : ""}`);
+      const star = r.querySelector(".star");
+      star.setAttribute("aria-pressed", String(fav));
+      star.setAttribute("aria-label", fav ? `Remove ${s.title} from Favourites` : `Add ${s.title} to Favourites`);
+      star.querySelector("path").setAttribute("d", fav ? ICON.starOn : ICON.star);
+    };
+    rows.forEach(update);
+    favRows.forEach((r, i) => { update(r, i); r.hidden = !favs.has(STATIONS[i].id); });
+    $("favEmpty").hidden = favs.size > 0;
+  }
+
+  // ---- Tabs ----------------------------------------------------------------------
+
+  const TABS = { tabLive: "paneLive", tabSched: "paneSched", tabFav: "paneFav" };
+  function showTab(id) {
+    for (const [tab, pane] of Object.entries(TABS)) {
+      $(tab).setAttribute("aria-selected", String(tab === id));
+      $(pane).hidden = tab !== id;
+    }
+    localStorage.setItem("tr.tab", id);
+    if (id === "tabSched") renderSchedule();
+  }
+  Object.keys(TABS).forEach((t) => $(t).addEventListener("click", () => showTab(t)));
+
+  // ---- Schedules tab ------------------------------------------------------------
+
+  const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const DAY_LONG = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  let schedStation = null, schedDay = null;   // null: follow the selected station / today
+  const chips = STATIONS.map((s, i) => {
+    const b = document.createElement("button");
+    b.innerHTML = '<img alt="">';
+    b.firstChild.src = s.logo;
+    b.setAttribute("aria-label", s.title);
+    b.addEventListener("click", () => { schedStation = i; renderSchedule(); });
+    $("schedStations").appendChild(b);
+    return b;
+  });
+  const dayBtns = [1, 2, 3, 4, 5, 6, 7].map((d) => {
+    const b = document.createElement("button");
+    b.addEventListener("click", () => { schedDay = d; renderSchedule(); });
+    $("schedDays").appendChild(b);
+    return b;
+  });
+
+  function renderSchedule() {
+    if ($("paneSched").hidden) return;
+    const now = new Date();
+    const today = L.istNow(now).day;
+    const i = schedStation ?? selected, day = schedDay ?? today;
+    const s = STATIONS[i];
+    chips.forEach((c, k) => c.setAttribute("aria-pressed", String(k === i)));
+    dayBtns.forEach((b, k) => {
+      b.textContent = k + 1 === today ? "Today" : DAY_NAMES[k + 1];
+      b.setAttribute("aria-pressed", String(k + 1 === day));
+      b.setAttribute("aria-label", DAY_LONG[k + 1]);
     });
+    const onAir = L.currentShow(s, now);
+    const list = $("schedList");
+    list.style.setProperty("--c", rows[i].style.getPropertyValue("--c") || "#fff");
+    list.innerHTML = "";
+    const slots = L.daySchedule(s, day);
+    if (!slots.length) {
+      list.innerHTML = `<li class="empty-slot"><span class="time"></span><span class="sname">No shows listed for ${DAY_LONG[day]}</span><span class="rj">${s.title} plays music and shows we don't have times for.</span></li>`;
+      return;
+    }
+    for (const slot of slots) {
+      const li = document.createElement("li");
+      const live = day === today && onAir && onAir.name === slot.name && onAir.start === slot.start;
+      li.className = live ? "now" : "";
+      li.innerHTML = '<span class="time"></span><span class="sname"></span><span class="rj"></span>';
+      li.children[0].textContent = L.formatRange(slot.start, slot.end);
+      li.children[1].textContent = slot.name;
+      li.children[2].textContent = slot.rj;
+      list.appendChild(li);
+    }
   }
 
   function render() {
@@ -70,15 +167,18 @@
     const show = L.currentShow(s, now);
     $("title").textContent = s.title;
     $("show").textContent = show ? `${show.name} · ${show.rj}` : s.subtitle;
-    $("next").textContent = L.nextLabel(s, now);
+    $("next").textContent = L.nextLabel(s, now, true);
+    $("live").classList.toggle("on", wantPlaying && isLive);
+    const fav = favs.has(s.id);
+    $("fav").setAttribute("aria-pressed", String(fav));
+    $("fav").setAttribute("aria-label", fav ? `Remove ${s.title} from Favourites` : `Add ${s.title} to Favourites`);
+    $("favPath").setAttribute("d", fav ? ICON.heartOn : ICON.heart);
     carousel.setImages();
     $("dots").textContent = STATIONS.map((_, i) => (i === selected ? "●" : "○")).join(" ");
     renderRows(now);
-    tiles.forEach((t, i) => {
-      t.classList.toggle("selected", i === selected);
-      t.setAttribute("aria-pressed", String(i === selected));
-    });
-    $("play").innerHTML = wantPlaying ? "■&nbsp;&nbsp;&nbsp;Stop" : "▶&nbsp;&nbsp;&nbsp;Play";
+    renderSchedule();
+    renderSleep();
+    $("playPath").setAttribute("d", wantPlaying ? ICON.stop : ICON.play);
     $("play").setAttribute("aria-label", wantPlaying ? "Stop" : "Play");
     setColours(s);
     updateMediaSession(s, show);
@@ -102,6 +202,7 @@
     const s = STATIONS[selected];
     localStorage.setItem("tr.last", s.id);
     audio.src = streamUrl(s);
+    isLive = false;
     setStatus("Connecting…");
     audio.play().catch((e) => {
       if (e && e.name === "NotAllowedError") { wantPlaying = false; setStatus("Tap Play to start"); render(); }
@@ -111,6 +212,8 @@
 
   function stop() {
     wantPlaying = false;
+    isLive = false;
+    sleepAt = null;
     audio.pause();
     audio.removeAttribute("src");
     audio.load(); // closes the stream connection
@@ -130,8 +233,8 @@
     if (wantPlaying) start(); else render();
   }
 
-  audio.addEventListener("playing", () => setStatus("● Live"));
-  audio.addEventListener("waiting", () => { if (wantPlaying) setStatus("Buffering…"); });
+  audio.addEventListener("playing", () => { isLive = true; setStatus("Playing live"); render(); });
+  audio.addEventListener("waiting", () => { if (wantPlaying) { isLive = false; setStatus("Buffering…"); render(); } });
   audio.addEventListener("error", () => {
     if (!wantPlaying || !audio.getAttribute("src")) return;
     wantPlaying = false;
@@ -142,6 +245,58 @@
   audio.addEventListener("ended", () => { if (wantPlaying) start(); });
 
   $("play").addEventListener("click", () => (wantPlaying ? stop() : start()));
+  $("prev").addEventListener("click", () => carousel.slideTo(-1));
+  $("nextBtn").addEventListener("click", () => carousel.slideTo(1));
+  $("fav").addEventListener("click", () => toggleFav(selected));
+
+  // ---- Sleep timer ----------------------------------------------------------------
+
+  let sleepAt = null;   // ms timestamp, or null
+  function renderSleep() {
+    const left = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+    $("sleepBadge").textContent = sleepAt ? `${left}m` : "";
+    $("sleep").classList.toggle("active", !!sleepAt);
+    $("sleep").setAttribute("aria-label", sleepAt ? `Sleep timer: stops in ${left} minutes` : "Sleep timer");
+  }
+  $("sleep").addEventListener("click", () => {
+    const show = L.currentShow(STATIONS[selected], new Date());
+    $("sleepShow").disabled = !show;
+    $("sleepShow").textContent = show ? `End of this show (${L.formatTime(show.end)})` : "End of this show";
+    $("sleepOff").hidden = !sleepAt;
+    $("sleepCtx").textContent = sleepAt ? `Stops in ${Math.ceil((sleepAt - Date.now()) / 60000)} min. Change to:` : "Stop playing after:";
+    $("sleepDlg").showModal();
+  });
+  $("sleepCancel").addEventListener("click", () => $("sleepDlg").close());
+  $("sleepChoices").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const v = b.dataset.min;
+    if (v === "off") { sleepAt = null; toast("Sleep timer off"); }
+    else {
+      sleepAt = L.sleepDeadline(new Date(), v === "show" ? "show" : Number(v), L.currentShow(STATIONS[selected], new Date()));
+      toast(`Sleep timer: stops at ${new Date(sleepAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
+    }
+    $("sleepDlg").close();
+    renderSleep();
+  });
+  setInterval(() => {
+    if (!sleepAt) return;
+    if (Date.now() >= sleepAt) { stop(); toast("Sleep timer: stopped"); }
+    else renderSleep();
+  }, 5000);
+
+  // ---- Volume -----------------------------------------------------------------------
+  // iPhones and iPads don't let pages change the volume (only the buttons do): hide it there.
+
+  audio.volume = 0.5;
+  if (audio.volume !== 0.5) $("volPanel").hidden = true;
+  const savedVol = Number(localStorage.getItem("tr.vol") ?? 100);
+  $("vol").value = String(savedVol);
+  audio.volume = savedVol / 100;
+  $("vol").addEventListener("input", () => {
+    audio.volume = Number($("vol").value) / 100;
+    localStorage.setItem("tr.vol", $("vol").value);
+  });
 
   // ---- Carousel: swipe the artwork ------------------------------------------
   // Five slides: the selected station in the middle, two neighbours each side.
@@ -276,14 +431,11 @@
     colourFor = s.id;
     logoColour(s).then((rgb) => {
       if (colourFor !== s.id) return;
-      const [top, bottom] = L.gradientFor(rgb).map((c) => `rgb(${c.join(",")})`);
-      back.style.background = `linear-gradient(${top}, ${bottom})`;
+      back.style.background = `radial-gradient(64vmax 50vmax at var(--gx) 32%, rgba(${rgb.join(",")},.42), transparent 70%), ` +
+        "linear-gradient(160deg, #121a2c, #0b0f1a)";
       back.style.opacity = "1";
       front.style.opacity = "0";
       [front, back] = [back, front];
-      document.documentElement.style.setProperty("--top", top);
-      document.documentElement.style.setProperty("--bottom", bottom);
-      document.querySelector('meta[name="theme-color"]').content = top;
     });
   }
 
@@ -375,9 +527,15 @@
 
   // ---- Start -----------------------------------------------------------------
 
-  rows.forEach((r, i) => logoColour(STATIONS[i]).then((rgb) => r.style.setProperty("--c", `rgb(${rgb.join(",")})`)));
+  STATIONS.forEach((s, i) => logoColour(s).then((rgb) => {
+    const c = `rgb(${L.shade(rgb, 0.55, 0.95).join(",")})`;
+    rows[i].style.setProperty("--c", c);
+    favRows[i].style.setProperty("--c", c);
+    renderSchedule();
+  }));
   setStatus(relayReady ? "Tap Play to listen" : "Relay not set up yet: add its address to config.js");
+  showTab(TABS[localStorage.getItem("tr.tab")] ? localStorage.getItem("tr.tab") : "tabLive");
   render();
   setInterval(render, 30000); // follow the schedule as shows change
-  window.TRApp = { audio, go, start, stop, carousel, state: () => ({ selected, wantPlaying, relay: RELAY }) };
+  window.TRApp = { audio, go, start, stop, carousel, showTab, state: () => ({ selected, wantPlaying, isLive, sleepAt, favs: [...favs], relay: RELAY }) };
 })();

@@ -5,79 +5,209 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tamil Radio</title>
 <meta name="description" content="Listen live to Chennai FM stations: Radio Mirchi, Suryan FM, Radio City, Big FM and Hello FM.">
-<meta name="theme-color" content="#4a0f0f">
+<meta name="theme-color" content="#0b0f1a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tamil Radio">
 <style>
-  :root { --top: #4a0f0f; --bottom: #170404; --dim: rgba(255,255,255,.72); }
+  :root {
+    --base0: #0b0f1a; --base1: #121a2c; --line: rgba(255,255,255,.09); --panel: rgba(255,255,255,.045);
+    --dim: rgba(255,255,255,.66); --faint: rgba(255,255,255,.45); --live: #ff4d4d; --gx: 50%; --pad: 20px;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; min-height: 100%; }
+  html, body { margin: 0; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #fff;
-    background: var(--bottom);
+    min-height: 100vh; display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; background: var(--base0);
   }
-  /* Two stacked layers so the background can cross-fade between stations. */
-  .bg { position: fixed; inset: 0; z-index: -1; transition: opacity .45s ease; }
-  main {
-    max-width: 460px; margin: 0 auto;
-    padding: calc(12px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; align-items: center; text-align: center;
+  button { font: inherit; color: inherit; }
+  svg { display: block; }
+  /* Two stacked layers so the glow behind the player can cross-fade between stations. */
+  .bg { position: fixed; inset: 0; z-index: -1; transition: opacity .45s ease;
+        background: linear-gradient(160deg, var(--base1), var(--base0)); }
+
+  /* ---- Top bar ---- */
+  .appbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: calc(12px + env(safe-area-inset-top)) var(--pad) 12px; border-bottom: 1px solid var(--line);
   }
-  .top { width: 100%; display: flex; justify-content: space-between; align-items: center; height: 44px; }
-  .top a { color: var(--dim); font-size: 13px; text-decoration: none; }
+  .appbar .logo { width: 34px; height: 34px; fill: rgba(255,255,255,.8); flex: none; }
+  .appbar .titles { flex: 1; min-width: 0; }
+  .appbar h1 { font-size: 20px; margin: 0; }
+  .appbar .sub { margin: 2px 0 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .applink { color: var(--dim); font-size: 13px; text-decoration: none; white-space: nowrap; }
   .icon-btn {
-    width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
-    background: rgba(255,255,255,.2); display: grid; place-items: center;
+    width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; flex: none;
+    background: rgba(255,255,255,.1); display: grid; place-items: center;
   }
   .icon-btn svg { width: 22px; height: 22px; fill: #fff; }
-  /* Carousel: the station in the middle, its neighbours blurred at the sides. */
+
+  .label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin: 18px 0 10px; }
+
+  /* ---- Player ---- */
+  .player { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 var(--pad) 8px; }
+  .player .label { align-self: flex-start; }
+  .player > * { flex-shrink: 0; }
   .carousel {
     --art: min(62vw, 30vh, 280px);
-    position: relative; width: calc(100% + 40px); margin: 8px -20px 0; height: calc(var(--art) + 24px);
+    position: relative; width: calc(100% + 2 * var(--pad)); margin: 4px calc(-1 * var(--pad)) 0; height: calc(var(--art) + 24px);
     overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
   }
   .carousel.dragging { cursor: grabbing; }
   .slide {
     position: absolute; top: 4px; left: 50%; width: var(--art); height: var(--art); margin-left: calc(var(--art) / -2);
-    border-radius: 18px; overflow: hidden; box-shadow: 0 10px 20px rgba(0,0,0,.45);
+    border-radius: 20px; overflow: hidden; box-shadow: 0 12px 28px rgba(0,0,0,.5);
     will-change: transform, filter, opacity;
   }
   .slide.animate { transition: transform .26s ease-out, filter .26s ease-out, opacity .26s ease-out; }
   .slide img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; -webkit-user-drag: none; }
-  .dots { color: var(--dim); letter-spacing: .3em; font-size: 12px; margin: 10px 0 6px; }
-  h1 { font-size: 22px; margin: 4px 0 2px; }
-  .show { font-size: 15px; color: rgba(255,240,240,.9); margin: 0; min-height: 1.3em; }
-  .status, .next { font-size: 13px; color: var(--dim); margin: 4px 0 0; min-height: 1.2em; }
-  .play {
-    width: 100%; height: 56px; margin: 18px 0 20px; border: 0; border-radius: 28px; cursor: pointer;
-    background: #fff; color: var(--top); font: 700 20px system-ui, sans-serif;
-    box-shadow: 0 6px 16px rgba(0,0,0,.35);
+  .dots { color: var(--faint); letter-spacing: .3em; font-size: 11px; margin: 8px 0 4px; }
+  .title-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .title-row h2 { font-size: 26px; margin: 2px 0; }
+  .live-badge {
+    display: none; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 7px;
+    background: var(--live); font-size: 13px; font-weight: 700; letter-spacing: .04em;
   }
-  .play:active { transform: scale(.98); }
-  .grid { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .tile {
-    position: relative; aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; background: none;
-    border-radius: 14px; box-shadow: 6px 6px 10px rgba(0,0,0,.55); opacity: .8;
-    transition: opacity .2s, transform .1s;
+  .live-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+  .live-badge.on { display: inline-flex; }
+  .show { font-size: 17px; font-weight: 600; margin: 4px 0 0; min-height: 1.3em; }
+  .status { font-size: 13px; color: var(--dim); margin: 4px 0 0; min-height: 1.2em; }
+  .next {
+    width: 100%; max-width: 560px; margin: 14px 0 0; padding: 12px 16px; border-radius: 14px; text-align: left;
+    background: var(--panel); border: 1px solid var(--line); font-size: 14px; color: rgba(255,255,255,.85);
   }
-  .tile img { width: 100%; height: 100%; border-radius: 14px; display: block; object-fit: cover; }
-  /* Gradient: lighter top-left, darker bottom-right. */
-  .tile::after {
-    content: ""; position: absolute; inset: 0; border-radius: 14px; pointer-events: none;
-    background: linear-gradient(135deg, rgba(255,255,255,.25), transparent 45%, rgba(0,0,0,.44));
-  }
-  .tile.selected { opacity: 1; outline: 3px solid #fff; outline-offset: -3px; }
-  .tile:active { transform: scale(.97); }
-  footer { margin-top: 22px; font-size: 13px; color: var(--dim); }
-  footer a { color: #fff; }
+  .next:empty { display: none; }
   .report-link {
-    background: none; border: 0; padding: 4px 8px; margin-top: 2px; cursor: pointer;
-    color: var(--dim); font: 12px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 2px;
+    background: none; border: 0; padding: 6px 8px; cursor: pointer;
+    color: var(--faint); font-size: 12px; text-decoration: underline; text-underline-offset: 2px;
   }
+  .controls { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 14px 0 6px; }
+  .ctl {
+    position: relative; width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .ctl:hover { background: rgba(255,255,255,.08); }
+  .ctl svg { width: 28px; height: 28px; fill: rgba(255,255,255,.85); }
+  .ctl.skip svg { width: 34px; height: 34px; fill: #fff; }
+  .ctl[aria-pressed="true"] svg, .ctl.active svg { fill: var(--live); }
+  .ctl .badge {
+    position: absolute; right: -6px; top: -2px; min-width: 20px; padding: 1px 5px; border-radius: 9px;
+    background: #fff; color: var(--base0); font-size: 11px; font-weight: 700;
+  }
+  .ctl .badge:empty { display: none; }
+  .play {
+    width: 76px; height: 76px; border: 0; border-radius: 50%; cursor: pointer; background: #fff;
+    display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0,0,0,.45); margin: 0 6px;
+  }
+  .play svg { width: 34px; height: 34px; fill: var(--base1); }
+  .play:active { transform: scale(.97); }
+  .panel {
+    width: 100%; max-width: 560px; margin-top: 10px; padding: 14px 18px; border-radius: 18px;
+    background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 14px;
+  }
+  .panel svg { width: 24px; height: 24px; fill: var(--dim); flex: none; }
+  .panel input[type=range] { flex: 1; accent-color: #fff; height: 24px; }
+  footer { padding: 8px var(--pad) calc(14px + env(safe-area-inset-bottom)); font-size: 12px; color: var(--faint); text-align: center; }
+  @media (max-width: 520px) { .appbar .applink { display: none; } }
+  footer a { color: var(--dim); }
+
+  /* ---- Station list: tabs ---- */
+  .list { padding: 0 var(--pad) 20px; }
+  .tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-bottom: 14px;
+    border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
+  }
+  .tabs button {
+    display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 6px; border: 0; border-radius: 10px;
+    background: none; color: var(--dim); font-size: 14px; cursor: pointer; white-space: nowrap;
+  }
+  .tabs button svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+  .tabs button[aria-selected="true"] { background: rgba(255,255,255,.13); color: #fff; font-weight: 600; }
+
+  .row {
+    position: relative; margin-bottom: 10px; border-radius: 18px;
+    background: var(--panel); border: 1.5px solid var(--line);
+  }
+  .row.selected { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.42); }
+  .row .pick {
+    display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 52px 12px 12px; text-align: left;
+    border: 0; background: none; cursor: pointer; border-radius: 18px;
+  }
+  .row img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex: none; box-shadow: 3px 4px 10px rgba(0,0,0,.5); }
+  .row .body { flex: 1; min-width: 0; display: block; }
+  .row .top { display: flex; align-items: baseline; gap: 8px; }
+  .row .name { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .end { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); white-space: nowrap; margin-right: -40px; }
+  .row .end svg { width: 16px; height: 16px; fill: var(--live); }
+  .row .end[hidden] { display: none; }
+  .row .now { display: block; font-size: 14px; color: var(--dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .bar { display: block; position: relative; height: 3px; background: rgba(255,255,255,.14); border-radius: 2px; margin: 12px 0 4px; }
+  .row .bar i { display: block; position: relative; height: 100%; border-radius: 2px; background: var(--c); }
+  .row .bar i::after {
+    content: ""; position: absolute; right: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--c); box-shadow: 0 0 0 3px rgba(0,0,0,.25);
+  }
+  .row .bar[hidden] { display: none; }
+  .row .star {
+    position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border: 0; border-radius: 50%;
+    background: none; cursor: pointer; display: grid; place-items: center;
+  }
+  .row .star svg { width: 24px; height: 24px; fill: var(--faint); }
+  .row .star[aria-pressed="true"] svg { fill: #ffc93c; }
+  .eq { display: none; gap: 2px; align-items: flex-end; height: 13px; margin-left: 8px; }
+  .row.playing .eq { display: inline-flex; }
+  .eq b { width: 3px; background: var(--c); border-radius: 1px; animation: eq 1s ease-in-out infinite; }
+  .eq b:nth-child(2) { animation-delay: -.4s; } .eq b:nth-child(3) { animation-delay: -.7s; }
+  @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 13px; } }
+  @media (prefers-reduced-motion: reduce) { .eq b { animation: none; height: 9px; } }
+  .empty { color: var(--dim); font-size: 14px; text-align: center; padding: 26px 10px; margin: 0; }
+
+  /* ---- Schedules ---- */
+  .chips { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; }
+  .chips button {
+    flex: none; width: 54px; height: 54px; padding: 0; border: 2px solid transparent; border-radius: 14px;
+    background: none; cursor: pointer; opacity: .55;
+  }
+  .chips button img { width: 100%; height: 100%; border-radius: 11px; object-fit: cover; display: block; }
+  .chips button[aria-pressed="true"] { border-color: #fff; opacity: 1; }
+  .days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
+  .days button {
+    flex: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 16px; background: none;
+    color: var(--dim); font-size: 13px; cursor: pointer;
+  }
+  .days button[aria-pressed="true"] { background: #fff; color: var(--base0); font-weight: 600; border-color: #fff; }
+  .sched { list-style: none; margin: 0; padding: 0; }
+  .sched li {
+    display: grid; grid-template-columns: 148px 1fr; gap: 2px 12px; padding: 12px 14px; margin-bottom: 8px;
+    border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
+  }
+  .sched .time { grid-row: span 2; font-size: 13px; color: var(--dim); padding-top: 2px; }
+  .sched .sname { font-weight: 600; }
+  .sched .rj { font-size: 13px; color: var(--dim); }
+  .sched li.now { border-color: var(--c); background: rgba(255,255,255,.08); }
+  .sched li.now .sname::after {
+    content: "ON AIR"; margin-left: 8px; padding: 2px 6px; border-radius: 5px; font-size: 10px; font-weight: 700;
+    vertical-align: 2px; background: var(--live); letter-spacing: .05em;
+  }
+  .sched-note { font-size: 12px; color: var(--faint); margin: 6px 2px 0; }
+
+  /* ---- Wide screens (unfolded phones, tablets, laptops): list | player ---- */
+  @media (min-width: 820px) {
+    :root { --gx: 74%; --pad: 28px; }
+    body { height: 100vh; }
+    .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 47%) 1fr; }
+    .list { order: -1; overflow-y: auto; border-right: 1px solid var(--line); padding-left: max(var(--pad), env(safe-area-inset-left)); }
+    .player { overflow-y: auto; padding-right: max(var(--pad), env(safe-area-inset-right)); }
+    /* Centred when it fits, scrollable from the top when it doesn't. */
+    .player > :first-child { margin-top: auto; }
+    .player > :last-child { margin-bottom: auto; padding-bottom: 16px; }
+    footer { border-top: 1px solid var(--line); padding-top: 8px; }
+    footer .applink { display: none; }
+    .carousel { --art: min(26vw, 32vh, 340px); }
+  }
+
   dialog {
     width: min(92vw, 400px); border: 0; border-radius: 18px; padding: 20px; color: #222; background: #fff;
     box-shadow: 0 20px 50px rgba(0,0,0,.5);
@@ -93,92 +223,107 @@
   dialog .err { color: #c62828; font-size: 13px; min-height: 1.2em; margin: 8px 0 0; }
   dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
   dialog .actions button { font: 600 15px system-ui, sans-serif; border: 0; border-radius: 20px; padding: 10px 18px; cursor: pointer; }
-  dialog .send { background: var(--top); color: #fff; }
+  dialog .send { background: var(--base1); color: #fff; }
   dialog .cancel { background: #eee; color: #333; }
-  /* ---- Wide screens (unfolded phones, tablets, laptops): station list | player ---- */
-  .list { display: none; }
-  @media (min-width: 820px) {
-    .layout { display: flex; min-height: 100vh; }
-    .list {
-      display: flex; flex-direction: column; width: 46%; max-width: 560px; flex: none;
-      height: 100vh; position: sticky; top: 0; overflow-y: auto; background: #141111;
-      padding: calc(26px + env(safe-area-inset-top)) 20px 24px max(20px, env(safe-area-inset-left));
-    }
-    main { flex: 1; max-width: none; justify-content: center; min-height: 100vh; }
-    main > .top, main > .play, main > footer { width: min(100%, 460px); }
-    .carousel { --art: min(28vw, 40vh, 320px); width: calc(100% + 40px); }
-    .grid { display: none; }
+  .choices { display: grid; gap: 8px; margin-top: 12px; }
+  .choices button {
+    padding: 12px; border: 1px solid #ddd; border-radius: 12px; background: #f6f6f8; color: #222;
+    font: 600 15px system-ui, sans-serif; cursor: pointer; text-align: left;
   }
-  .list h2 { font-size: 26px; margin: 0; font-weight: 700; }
-  .list .sub { font-size: 13px; color: var(--dim); margin: 4px 0 0; }
-  .list .sect { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.5); margin: 18px 0 8px; }
-  .row {
-    position: relative; display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
-    padding: 10px 12px; margin-bottom: 8px; border: 0; border-radius: 16px; cursor: pointer;
-    background: rgba(255,255,255,.04); color: #fff; font: inherit;
-  }
-  .row:hover { background: rgba(255,255,255,.08); }
-  .row.selected { background: rgba(255,255,255,.11); }
-  .row.selected::before {
-    content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 2px; background: var(--c);
-  }
-  .row img { width: 58px; height: 58px; border-radius: 12px; object-fit: cover; flex: none; box-shadow: 3px 3px 8px rgba(0,0,0,.5); }
-  .row .body { flex: 1; min-width: 0; }
-  .row .name { font-size: 16px; font-weight: 600; }
-  .row .now { font-size: 13px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .bar { height: 3px; background: rgba(255,255,255,.14); border-radius: 2px; margin-top: 7px; }
-  .row .bar i { display: block; height: 100%; border-radius: 2px; background: var(--c); }
-  .row .end { font-size: 12px; color: var(--dim); white-space: nowrap; align-self: flex-start; margin-top: 4px; }
-  .eq { display: none; gap: 2px; align-items: flex-end; height: 12px; margin-left: 8px; vertical-align: 0; }
-  .row.playing .eq { display: inline-flex; }
-  .eq b { width: 3px; background: var(--c); border-radius: 1px; animation: eq 1s ease-in-out infinite; }
-  .eq b:nth-child(2) { animation-delay: -.4s; } .eq b:nth-child(3) { animation-delay: -.7s; }
-  @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 12px; } }
-  @media (prefers-reduced-motion: reduce) { .eq b { animation: none; height: 9px; } }
+  .choices button:disabled { opacity: .45; cursor: default; }
+  .choices .off { color: #c62828; }
   .toast {
-    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
-    background: rgba(0,0,0,.8); padding: 10px 16px; border-radius: 20px; font-size: 14px;
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 5;
+    background: rgba(0,0,0,.85); padding: 10px 16px; border-radius: 20px; font-size: 14px;
     opacity: 0; transition: opacity .3s; pointer-events: none;
   }
   .toast.show { opacity: 1; }
 </style>
 </head>
 <body>
-<div class="bg" id="bgA" style="background:linear-gradient(#4a0f0f,#170404)"></div>
+<div class="bg" id="bgA"></div>
 <div class="bg" id="bgB" style="opacity:0"></div>
-<div class="layout">
-<aside class="list" aria-label="Stations">
-  <h2>Tamil Radio</h2>
-  <p class="sub" id="listSub"></p>
-  <div class="sect">On air now</div>
-  <div id="rows"></div>
-</aside>
-<main>
-  <div class="top">
-    <a href="https://is.gd/TamilRadio" title="Android app">Android app ↗</a>
-    <button class="icon-btn" id="share" aria-label="Share Tamil Radio">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
-    </button>
+<header class="appbar">
+  <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.76 16.24C6.67 15.16 6 13.66 6 12s.67-3.16 1.76-4.24l1.42 1.42C8.45 9.9 8 10.9 8 12c0 1.1.45 2.1 1.17 2.83l-1.41 1.41zm8.48 0C17.33 15.16 18 13.66 18 12s-.67-3.16-1.76-4.24l-1.42 1.42C15.55 9.9 16 10.9 16 12c0 1.1-.45 2.1-1.17 2.83l1.41 1.41zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm8 2c0 2.21-.9 4.21-2.35 5.65l1.42 1.42C20.88 17.26 22 14.76 22 12s-1.12-5.26-2.93-7.07l-1.42 1.42C19.1 7.79 20 9.79 20 12zM6.35 6.35L4.93 4.93C3.12 6.74 2 9.24 2 12s1.12 5.26 2.93 7.07l1.42-1.42C4.9 16.21 4 14.21 4 12s.9-4.21 2.35-5.65z"/></svg>
+  <div class="titles">
+    <h1>Tamil Radio</h1>
+    <p class="sub" id="listSub"></p>
   </div>
+  <a class="applink" href="https://is.gd/TamilRadio" title="Android app">Android app ↗</a>
+  <button class="icon-btn" id="share" aria-label="Share Tamil Radio">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
+  </button>
+</header>
 
+<div class="layout">
+<main class="player" aria-label="Now playing">
+  <div class="label">Now playing</div>
   <div class="carousel" id="art" role="img" aria-label="Station artwork. Swipe left or right to change station."></div>
   <div class="dots" id="dots" aria-hidden="true"></div>
-  <h1 id="title">Tamil Radio</h1>
+  <div class="title-row"><h2 id="title">Tamil Radio</h2><span class="live-badge" id="live">LIVE</span></div>
   <p class="show" id="show"></p>
   <p class="status" id="status" role="status"></p>
-  <p class="next" id="next"></p>
+  <div class="next" id="next"></div>
   <button class="report-link" id="reportBtn">Wrong show? Tell us what's on</button>
 
-  <button class="play" id="play">▶&nbsp;&nbsp;&nbsp;Play</button>
-  <div class="grid" id="grid"></div>
+  <div class="controls">
+    <button class="ctl" id="fav" aria-pressed="false" aria-label="Favourite"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="favPath"/></svg></button>
+    <button class="ctl skip" id="prev" aria-label="Previous station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+    <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playPath" d="M8 5v14l11-7z"/></svg></button>
+    <button class="ctl skip" id="nextBtn" aria-label="Next station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    <button class="ctl" id="sleep" aria-label="Sleep timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg><span class="badge" id="sleepBadge"></span></button>
+  </div>
 
-  <footer>
-    Swipe the logos to change station · Times are India time<br>
-    Schedules are unofficial. <a href="https://github.com/naren-bellala/Tamil-Radio-stations">About</a>
-  </footer>
+  <div class="panel" id="volPanel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    <input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume">
+  </div>
+
 </main>
+
+<aside class="list" aria-label="Stations">
+  <div class="label">On air now</div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabLive" aria-controls="paneLive" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.76 16.24C6.67 15.16 6 13.66 6 12s.67-3.16 1.76-4.24l1.42 1.42C8.45 9.9 8 10.9 8 12c0 1.1.45 2.1 1.17 2.83l-1.41 1.41zm8.48 0C17.33 15.16 18 13.66 18 12s-.67-3.16-1.76-4.24l-1.42 1.42C15.55 9.9 16 10.9 16 12c0 1.1-.45 2.1-1.17 2.83l1.41 1.41zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+      <span id="liveCount">Live</span></button>
+    <button role="tab" id="tabSched" aria-controls="paneSched" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>
+      Schedules</button>
+    <button role="tab" id="tabFav" aria-controls="paneFav" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>
+      Favourites</button>
+  </div>
+  <div id="paneLive" role="tabpanel" aria-labelledby="tabLive"></div>
+  <div id="paneSched" role="tabpanel" aria-labelledby="tabSched" hidden>
+    <div class="chips" id="schedStations" aria-label="Station"></div>
+    <div class="days" id="schedDays" aria-label="Day"></div>
+    <ol class="sched" id="schedList"></ol>
+    <p class="sched-note">India time. Unofficial: tap "Wrong show?" in the player if it's off.</p>
+  </div>
+  <div id="paneFav" role="tabpanel" aria-labelledby="tabFav" hidden>
+    <div id="favRows"></div>
+    <p class="empty" id="favEmpty">Tap ☆ on a station, or ♡ in the player, to add it here.</p>
+  </div>
+</aside>
 </div>
+<footer>
+  Swipe the logos to change station · Times are India time · Schedules are unofficial ·
+  <a href="https://github.com/naren-bellala/Tamil-Radio-stations">About</a><span class="applink"> · <a href="https://is.gd/TamilRadio">Android app</a></span>
+</footer>
 <div class="toast" id="toast"></div>
+<dialog id="sleepDlg" aria-labelledby="sleepTitle">
+  <h2 id="sleepTitle">Sleep timer</h2>
+  <p class="ctx" id="sleepCtx">Stop playing after:</p>
+  <div class="choices" id="sleepChoices">
+    <button data-min="15">15 minutes</button>
+    <button data-min="30">30 minutes</button>
+    <button data-min="60">1 hour</button>
+    <button data-min="show" id="sleepShow">End of this show</button>
+    <button data-min="off" class="off" id="sleepOff">Turn off timer</button>
+  </div>
+  <div class="actions"><button type="button" class="cancel" id="sleepCancel">Close</button></div>
+</dialog>
 <dialog id="report" aria-labelledby="reportTitle">
   <form id="reportForm" method="dialog">
     <h2 id="reportTitle">What's on right now?</h2>

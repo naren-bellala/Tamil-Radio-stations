@@ -62,4 +62,23 @@ for (const rgb of [[0xb7,0x1c,0x1c],[0xff,0xd6,0],[0xff,0xc1,0x07],[0x15,0x65,0x
 const img = (fill, n, patch, k) => { const a = []; for (let i = 0; i < n; i++) a.push(...(i < k ? patch : fill), 255); return a; };
 assert.deepEqual(L.primaryColor(img([200, 20, 20], 100, [255, 255, 255], 10)), [200, 20, 20]);
 assert.deepEqual(L.primaryColor(img([255, 255, 255], 100, [20, 60, 200], 30)), [20, 60, 200]);
+// Next show with its RJ.
+assert.match(L.nextLabel(st["suryan-fm"], ist(7, 8, 15), true), /^Next: Blade No\. 1 at 9:00 AM · RJ \S/);
+
+// Day schedule: in start order; an overlapped show ends where the later one starts.
+const fri = L.daySchedule(st["radio-mirchi"], 5);
+const semma = fri.find((x) => x.name === "Semma Evening"), clubFri = fri.find((x) => x.name === "Club Mirchi");
+assert.equal(semma.end, clubFri.start);
+assert.ok(fri.every((x, i) => i === 0 || fri[i - 1].start <= x.start));
+assert.equal(L.daySchedule(st["radio-mirchi"], 7).length, 0);         // Sunday: none listed
+assert.equal(L.formatRange(420, 660), "7:00 – 11:00 AM");
+assert.equal(L.formatRange(1380, 1560), "11:00 PM – 2:00 AM");
+assert.equal(L.formatRange(660, 780), "11:00 AM – 1:00 PM");
+
+// Sleep timer: minutes from now, or to the end of the show (past midnight too).
+const t0 = ist(8, 0, 30);
+assert.equal(L.sleepDeadline(t0, 30, null) - t0.getTime(), 30 * 60000);
+assert.equal(L.sleepDeadline(t0, "show", L.currentShow(st["hello-fm"], t0)) - t0.getTime(), 90 * 60000);
+assert.equal(L.sleepDeadline(t0, "show", null), null);
+
 console.log("web logic tests passed");

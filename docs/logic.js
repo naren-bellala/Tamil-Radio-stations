@@ -38,8 +38,8 @@
     return `${h12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
   }
 
-  /** "Next: Blade No. 1 at 9:00 AM" (with "tomorrow"/weekday when not today), or "". */
-  function nextLabel(station, date) {
+  /** "Next: Blade No. 1 at 9:00 AM" (with "tomorrow"/weekday when not today, and " · RJ" if withRj), or "". */
+  function nextLabel(station, date, withRj = false) {
     const { day, minute } = istNow(date);
     for (let d = 0; d <= 7; d++) {
       const dayNum = ((day - 1 + d) % 7) + 1;
@@ -49,7 +49,7 @@
       if (starts.length) {
         const s = starts[0];
         const when = d === 0 ? "" : d === 1 ? "tomorrow " : DAY_SHORT[dayNum] + " ";
-        return `Next: ${s.name} ${when}at ${formatTime(s.start)}`;
+        return `Next: ${s.name} ${when}at ${formatTime(s.start)}${withRj && s.rj ? ` · ${s.rj}` : ""}`;
       }
     }
     return "";
@@ -129,7 +129,35 @@
     return Math.max(0, Math.min(1, (m - show.start) / (show.end - show.start)));
   }
 
-  const api = { istNow, currentShow, nextLabel, showProgress, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+  /**
+   * The day's line-up (1 = Mon ... 7 = Sun), in start order. Where two shows overlap,
+   * the later one is on air from its start, so the earlier one is shown ending there.
+   */
+  function daySchedule(station, day) {
+    const list = station.shows.filter((s) => s.days.includes(day)).sort((a, b) => a.start - b.start);
+    return list.map((s, i) => {
+      const next = list[i + 1];
+      return { ...s, end: next && next.start < s.end ? next.start : s.end };
+    });
+  }
+
+  /** "7:00 – 11:00 AM" or "11:00 PM – 2:00 AM". */
+  function formatRange(start, end) {
+    const a = formatTime(start), b = formatTime(end);
+    const sameHalf = a.slice(-2) === b.slice(-2);
+    return `${sameHalf ? a.slice(0, -3) : a} – ${b}`;
+  }
+
+  /** When a sleep timer set at `date` should stop: after `minutes`, or at the end of `show`. */
+  function sleepDeadline(date, minutes, show) {
+    if (minutes !== "show") return date.getTime() + minutes * 60000;
+    if (!show) return null;
+    let m = istNow(date).minute;
+    if (m < show.start) m += 1440;
+    return date.getTime() + (show.end - m) * 60000 - date.getSeconds() * 1000;
+  }
+
+  const api = { istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;
 })(this);
