@@ -30,14 +30,29 @@ A personal Android app for listening to Chennai FM stations on the phone and in
     <th>Web player</th>
   </tr>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Android app: station carousel, current show, Play/Stop and station logos" src="https://github.com/user-attachments/assets/933cd6be-4a67-409d-8431-ec53c7207456" /></td>
+    <td align="center" valign="top"><img width="260" alt="Android app: station logo carousel, LIVE badge, next show, record, previous, Play/Stop, next and sleep timer buttons, volume" src="screenshots/android-player.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Lock screen media controls with the station logo" src="https://github.com/user-attachments/assets/14c03a6e-dad7-4706-a357-76777165ff97" /></td>
-    <td align="center" valign="top"><img width="260" alt="Web player in a browser" src="https://github.com/user-attachments/assets/78b3e310-9b96-48ec-bedb-1363b7f7477d" /></td>
+    <td align="center" valign="top"><img width="260" alt="Web player on a phone: logo carousel, LIVE badge, next show, Play/Stop, sleep timer and volume" src="screenshots/web-player.jpg" /></td>
   </tr>
   <tr>
-    <td valign="top">Swipe the logo carousel or tap a logo; Play/Stop; cast and share at the top.</td>
+    <td valign="top">Swipe the logos or use previous/next; record, Play/Stop and sleep timer; cast and share at the top.</td>
     <td valign="top">Notification and lock-screen controls; next/previous switches station.</td>
     <td valign="top">Same stations in any browser, for iPhone and laptop users.</td>
+  </tr>
+  <tr>
+    <th>Live</th>
+    <th>Schedules</th>
+    <th>Recordings</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img width="260" alt="Live tab: every station with its current show, RJ, end time and progress" src="screenshots/android-live.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Schedules tab: pick a station and a day to see its shows" src="screenshots/android-schedules.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Recordings tab: past recordings with station, show, date, length and size, and share and delete buttons" src="screenshots/android-recordings.jpg" /></td>
+  </tr>
+  <tr>
+    <td valign="top">What's on every station now, and how far through the show it is. Tap one to play it.</td>
+    <td valign="top">Any station's shows for any day of the week, with the one on air marked.</td>
+    <td valign="top">Your recordings (Android app): tap to play, or share or delete.</td>
   </tr>
 </table>
 

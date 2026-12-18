@@ -164,8 +164,10 @@ class RecordingsView(
             text = item.parts.show ?: station?.title ?: item.name
         }
         val whenText = item.parts.time?.let { Recording.whenLabel(it, Schedule.now().toLocalDate()) }
-        val sub = Ui.text(context, 13f, Ui.DIM).apply {
-            text = listOfNotNull(station?.title.takeIf { item.parts.show != null }, whenText).joinToString(" · ")
+        val sub = Ui.text(context, 13f, Ui.DIM, lines = 2).apply {
+            // Each part stays on one line; a long line wraps at the " · " between them.
+            text = listOfNotNull(station?.title.takeIf { item.parts.show != null }, whenText)
+                .joinToString(" · ") { it.replace(' ', '\u00A0') }
         }
         val length = Ui.text(context, 13f, Ui.FAINT).apply {
             text = listOfNotNull(item.durationMs.takeIf { it > 0 }?.let(Recording::duration), Recording.size(item.bytes)).joinToString(" · ")
