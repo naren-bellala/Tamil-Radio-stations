@@ -18,7 +18,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 /** Shared look: colours and station artwork used by the list, schedules and player. */
 object Ui {
@@ -29,7 +28,6 @@ object Ui {
     val DIM = Color.argb(0xA8, 255, 255, 255)
     val FAINT = Color.argb(0x73, 255, 255, 255)
     val LIVE = Color.rgb(0xFF, 0x4D, 0x4D)
-    val STAR = Color.rgb(0xFF, 0xC9, 0x3C)
 
     private val logos = mutableMapOf<Int, Bitmap>()
     private val accents = mutableMapOf<Int, Int>()
@@ -72,33 +70,24 @@ object Ui {
 
 /**
  * The stations as rows: logo, name, show and RJ, how far through the show we are,
- * when it ends, and a star to make it a favourite. The selected row is outlined; the
- * playing one shows a small equaliser. With [favouritesOnly], only starred stations.
+ * and when it ends. The selected row is outlined; the playing one shows a small equaliser.
  */
 class StationList(
     context: Context,
-    private val favouritesOnly: Boolean,
     private val onPick: (Int) -> Unit,
 ) : LinearLayout(context) {
 
     private val dp = resources.displayMetrics.density
     private val rows = mutableListOf<Row>()
-    private val empty: TextView
 
     private class Row(
         val card: FrameLayout, val now: TextView, val bar: ShowBar, val end: TextView,
-        val liveIcon: ImageView, val eq: Equaliser, val star: ImageView,
+        val liveIcon: ImageView, val eq: Equaliser,
     )
 
     init {
         orientation = VERTICAL
         Stations.all.indices.forEach(::addRow)
-        empty = Ui.text(context, 14f, Ui.DIM, lines = 3).apply {
-            text = "Tap ☆ on a station, or ♡ in the player, to add it here."
-            gravity = Gravity.CENTER
-            setPadding(0, (24 * dp).toInt(), 0, (24 * dp).toInt())
-        }
-        addView(empty)
     }
 
     private fun addRow(i: Int) {
@@ -135,7 +124,7 @@ class StationList(
             addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             addView(now, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (2 * dp).toInt() })
             addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, (14 * dp).toInt()).apply {
-                topMargin = (6 * dp).toInt(); marginEnd = (44 * dp).toInt()
+                topMargin = (6 * dp).toInt()
             })
         }
         val line = LinearLayout(context).apply {
@@ -145,34 +134,20 @@ class StationList(
             addView(logo, LayoutParams(logoSize, logoSize))
             addView(body, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = (14 * dp).toInt() })
         }
-        val star = Ui.icon(context, R.drawable.ic_star, Ui.FAINT).apply {
-            setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                val on = Favourites.toggle(s.id)
-                Toast.makeText(context, if (on) "${s.title} added to Favourites" else "Removed from Favourites", Toast.LENGTH_SHORT).show()
-            }
-        }
         val card = FrameLayout(context).apply {
             addView(line, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-            addView(star, FrameLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt(), Gravity.END or Gravity.BOTTOM).apply {
-                marginEnd = (6 * dp).toInt(); bottomMargin = (6 * dp).toInt()
-            })
             line.isClickable = true
             line.isFocusable = true
             line.setOnClickListener { onPick(i) }
         }
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = (10 * dp).toInt() })
-        rows += Row(card, now, bar, end, liveIcon, eq, star)
+        rows += Row(card, now, bar, end, liveIcon, eq)
     }
 
-    /** Updates every row: selection, playing indicator, what's on now and favourites. */
+    /** Updates every row: selection, playing indicator, and what's on now. */
     fun update(selected: Int, playing: Int?) {
         rows.forEachIndexed { i, r ->
             val st = Stations.all[i]
-            val fav = st.id in Favourites
-            r.card.visibility = if (favouritesOnly && !fav) GONE else VISIBLE
             val show = Schedule.current(st.id)
             r.now.text = show?.label() ?: "Chennai · Live"
             if (show != null) {
@@ -190,9 +165,6 @@ class StationList(
                 fill = if (isSelected) Color.argb(0x17, 255, 255, 255) else Ui.PANEL,
                 stroke = if (isSelected) Color.argb(0x6B, 255, 255, 255) else Ui.LINE)
             r.eq.visibility = if (playing == i) VISIBLE else GONE
-            r.star.setImageResource(if (fav) R.drawable.ic_star_filled else R.drawable.ic_star)
-            r.star.imageTintList = android.content.res.ColorStateList.valueOf(if (fav) Ui.STAR else Ui.FAINT)
-            r.star.contentDescription = if (fav) "Remove ${st.title} from Favourites" else "Add ${st.title} to Favourites"
             (r.card.getChildAt(0)).contentDescription = buildString {
                 append(st.title)
                 if (playing == i) append(", playing")
@@ -200,7 +172,6 @@ class StationList(
                 if (r.end.text.isNotEmpty()) append(", ").append(r.end.text)
             }
         }
-        empty.visibility = if (favouritesOnly && Favourites.isEmpty) VISIBLE else GONE
     }
 
     /** How far through the show: a thin track, the elapsed part in the station's colour, and a dot. */

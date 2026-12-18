@@ -8,16 +8,17 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Shows each station's logo, the current program and RJ (from a built-in weekly schedule) and the next show.
 - Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a big Play/Stop button with
   previous/next, and a background that takes its colour from the station's logo.
-- Three tabs: **Live** (every station's current show, RJ and how far through it is), **Schedules** (each station's
-  shows for any day of the week, with the one on air marked) and **Favourites** (stations you starred).
-- Star a station in the list, or tap the heart in the player, to add it to Favourites.
+- Tabs: **Live** (every station's current show, RJ and how far through it is), **Schedules** (each station's
+  shows for any day of the week, with the one on air marked) and, in the Android app, **Recordings**
+  (your past recordings: play, share or delete them).
 - Sleep timer (15, 30 or 60 minutes, or the end of the current show) and a volume slider.
 - Plays on Wi-Fi speakers: Google Cast (Nest, "Chromecast built-in") and DLNA/UPnP (Sonos, Denon/HEOS,
   Yamaha, Bose, smart TVs). The speaker streams by itself, so the phone can leave. (Not Amazon Echo or
   HomePod: they don't accept either.)
 - Listeners can report the show that's really on ("Wrong show?"); you approve reports on the relay's
   review page and update the schedule (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
-- Records a station to the phone's Music folder (up to an hour), showing the time and file size as it goes.
+- Records a station to the phone's Music folder (up to an hour) with the red button next to Play, showing the
+  time and file size as it goes.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
 ## Screenshots
@@ -40,12 +41,12 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   </tr>
 </table>
 
-**Tablets and foldables:** on a wide screen, the Live / Schedules / Favourites tabs sit on the left
+**Tablets and foldables:** on a wide screen, the tabs sit on the left
 (each station's current show, how far through it is, and when it ends) and the player on the right.
 Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, tablet in landscape) and the web player
 (820 px and wider) both do this.
 
-<img width="820" alt="Wide layout: Live, Schedules and Favourites tabs on the left, logo carousel, Play/Stop and Record on the right" src="screenshots/wide-layout.jpg" />
+<img width="820" alt="Wide layout: Live, Schedules and Recordings tabs on the left, logo carousel, Record and Play/Stop on the right" src="screenshots/wide-layout.jpg" />
 
 ## Download
 
@@ -111,13 +112,16 @@ Tips:
 
 ## Record a station
 
-Tap the red button in the **Record live** panel under Play/Stop (Android app). It starts playing the
-station if it isn't already, and shows the recording time and file size (`12:34 · 11.2 MB`) with a bar
+Tap the red button to the left of Play/Stop (Android app). It starts playing the station if it isn't
+already, and shows the recording time and file size (`12:34 · 11.2 MB`) under the controls, with a bar
 towards the 1-hour limit. Tap the button again (now a square) to stop and save it.
 
+The **Recordings** tab lists what you've recorded, newest first: the station, the show, when, how long
+and how big. Tap one to play it in your music app, or use the buttons to share or delete it.
+
 - Recordings go to **Music/Tamil Radio** on the phone, named like
-  `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3`, and show up in music apps. Tap **Open** in
-  the panel to play the one you just made.
+  `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3`, and show up in music apps. Tap **Open**
+  under the controls to play the one you just made.
 - The file is the station's own stream, not re-encoded: AAC (`.aac`) for most stations, MP3 for Suryan.
   An hour is about 56 MB for Mirchi, Radio City and Big FM, 28 MB for Hello FM and 11 MB for Suryan.
 - Recording stops on its own after **1 hour**, when you stop playback or change station, or if the
@@ -125,6 +129,8 @@ towards the 1-hour limit. Tap the button again (now a square) to stop and save i
 - Android 10 and later need no permission for this. Android 8 and 9 ask once for access to storage.
 - It reads the stream over a second connection while you listen, so it uses twice the data while recording.
 - It records only while playing on the phone, not on a Wi-Fi speaker.
+- The Recordings tab lists recordings made by the app as installed now. After uninstalling and reinstalling
+  it, older recordings are still in Music/Tamil Radio (your music app plays them) but aren't listed.
 
 ## Where things are
 
@@ -134,9 +140,9 @@ towards the 1-hour limit. Tap the button again (now a square) to stop and save i
 | `app/src/main/java/.../Schedule.kt` | Weekly program schedules (India time) and their sources |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
-| `app/src/main/java/.../StationList.kt` | Live and Favourites lists (station rows with show progress and star); shared colours |
+| `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
-| `app/src/main/java/.../Favourites.kt` | Starred stations, kept on the phone |
+| `app/src/main/java/.../RecordingsView.kt` | Recordings tab: past recordings from Music/Tamil Radio; play, share, delete |
 | `app/src/main/java/.../SleepTimer.kt` | Sleep timer |
 | `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
 | `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |

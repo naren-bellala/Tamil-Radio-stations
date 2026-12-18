@@ -89,6 +89,7 @@
     display: grid; place-items: center;
   }
   .ctl:hover { background: rgba(255,255,255,.08); }
+  .ctl.spacer { visibility: hidden; }
   .ctl svg { width: 28px; height: 28px; fill: rgba(255,255,255,.85); }
   .ctl.skip svg { width: 34px; height: 34px; fill: #fff; }
   .ctl[aria-pressed="true"] svg, .ctl.active svg { fill: var(--live); }
@@ -116,7 +117,7 @@
   /* ---- Station list: tabs ---- */
   .list { padding: 0 var(--pad) 20px; }
   .tabs {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-bottom: 14px;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; margin-bottom: 14px;
     border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
   }
   .tabs button {
@@ -132,14 +133,14 @@
   }
   .row.selected { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.42); }
   .row .pick {
-    display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 52px 12px 12px; text-align: left;
+    display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px 12px 12px; text-align: left;
     border: 0; background: none; cursor: pointer; border-radius: 18px;
   }
   .row img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex: none; box-shadow: 3px 4px 10px rgba(0,0,0,.5); }
   .row .body { flex: 1; min-width: 0; display: block; }
   .row .top { display: flex; align-items: baseline; gap: 8px; }
   .row .name { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .end { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); white-space: nowrap; margin-right: -40px; }
+  .row .end { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); white-space: nowrap; }
   .row .end svg { width: 16px; height: 16px; fill: var(--live); }
   .row .end[hidden] { display: none; }
   .row .now { display: block; font-size: 14px; color: var(--dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -150,19 +151,12 @@
     background: var(--c); box-shadow: 0 0 0 3px rgba(0,0,0,.25);
   }
   .row .bar[hidden] { display: none; }
-  .row .star {
-    position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border: 0; border-radius: 50%;
-    background: none; cursor: pointer; display: grid; place-items: center;
-  }
-  .row .star svg { width: 24px; height: 24px; fill: var(--faint); }
-  .row .star[aria-pressed="true"] svg { fill: #ffc93c; }
   .eq { display: none; gap: 2px; align-items: flex-end; height: 13px; margin-left: 8px; }
   .row.playing .eq { display: inline-flex; }
   .eq b { width: 3px; background: var(--c); border-radius: 1px; animation: eq 1s ease-in-out infinite; }
   .eq b:nth-child(2) { animation-delay: -.4s; } .eq b:nth-child(3) { animation-delay: -.7s; }
   @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 13px; } }
   @media (prefers-reduced-motion: reduce) { .eq b { animation: none; height: 9px; } }
-  .empty { color: var(--dim); font-size: 14px; text-align: center; padding: 26px 10px; margin: 0; }
 
   /* ---- Schedules ---- */
   .chips { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; }
@@ -267,7 +261,7 @@
   <button class="report-link" id="reportBtn">Wrong show? Tell us what's on</button>
 
   <div class="controls">
-    <button class="ctl" id="fav" aria-pressed="false" aria-label="Favourite"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="favPath"/></svg></button>
+    <span class="ctl spacer" aria-hidden="true"></span>
     <button class="ctl skip" id="prev" aria-label="Previous station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
     <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playPath" d="M8 5v14l11-7z"/></svg></button>
     <button class="ctl skip" id="nextBtn" aria-label="Next station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
@@ -290,9 +284,6 @@
     <button role="tab" id="tabSched" aria-controls="paneSched" aria-selected="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>
       Schedules</button>
-    <button role="tab" id="tabFav" aria-controls="paneFav" aria-selected="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>
-      Favourites</button>
   </div>
   <div id="paneLive" role="tabpanel" aria-labelledby="tabLive"></div>
   <div id="paneSched" role="tabpanel" aria-labelledby="tabSched" hidden>
@@ -300,10 +291,6 @@
     <div class="days" id="schedDays" aria-label="Day"></div>
     <ol class="sched" id="schedList"></ol>
     <p class="sched-note">India time. Unofficial: tap "Wrong show?" in the player if it's off.</p>
-  </div>
-  <div id="paneFav" role="tabpanel" aria-labelledby="tabFav" hidden>
-    <div id="favRows"></div>
-    <p class="empty" id="favEmpty">Tap ☆ on a station, or ♡ in the player, to add it here.</p>
   </div>
 </aside>
 </div>

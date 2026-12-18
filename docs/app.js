@@ -23,26 +23,11 @@
 
   const ICON = {
     live: "M7.76 16.24C6.67 15.16 6 13.66 6 12s.67-3.16 1.76-4.24l1.42 1.42C8.45 9.9 8 10.9 8 12c0 1.1.45 2.1 1.17 2.83l-1.41 1.41zm8.48 0C17.33 15.16 18 13.66 18 12s-.67-3.16-1.76-4.24l-1.42 1.42C15.55 9.9 16 10.9 16 12c0 1.1-.45 2.1-1.17 2.83l1.41 1.41zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
-    star: "M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z",
-    starOn: "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
-    heart: "M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z",
-    heartOn: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
     play: "M8 5v14l11-7z",
     stop: "M6 6h12v12H6z",
   };
 
-  // ---- Favourites (kept in this browser) ---------------------------------------
-
-  let favs = new Set(JSON.parse(localStorage.getItem("tr.favs") || "[]"));
-  function toggleFav(i) {
-    const id = STATIONS[i].id;
-    if (favs.has(id)) favs.delete(id); else favs.add(id);
-    localStorage.setItem("tr.favs", JSON.stringify([...favs]));
-    toast(favs.has(id) ? `${STATIONS[i].title} added to Favourites` : `Removed from Favourites`);
-    render();
-  }
-
-  // ---- Station rows (Live and Favourites tabs) ---------------------------------
+  // ---- Station rows (Live tab) ---------------------------------
 
   function makeRow(i, parent) {
     const s = STATIONS[i];
@@ -51,19 +36,16 @@
     row.innerHTML =
       `<button class="pick"><img alt=""><span class="body"><span class="top"><span class="name"></span>` +
       `<span class="end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON.live}"/></svg><span></span></span></span>` +
-      `<span class="now"></span><span class="bar"><i></i></span></span></button>` +
-      `<button class="star" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>`;
+      `<span class="now"></span><span class="bar"><i></i></span></span></button>`;
     row.querySelector("img").src = s.logo;
     const name = row.querySelector(".name");
     name.textContent = s.title;
     name.insertAdjacentHTML("beforeend", '<span class="eq" aria-hidden="true"><b></b><b></b><b></b></span>');
     row.querySelector(".pick").addEventListener("click", () => pick(i));
-    row.querySelector(".star").addEventListener("click", () => toggleFav(i));
     parent.appendChild(row);
     return row;
   }
   const rows = STATIONS.map((_, i) => makeRow(i, $("paneLive")));
-  const favRows = STATIONS.map((_, i) => makeRow(i, $("favRows")));
 
   function renderRows(now) {
     $("listSub").textContent = `Chennai · ${STATIONS.length} stations live · ${L.formatTime(L.istNow(now).minute)} IST`;
@@ -71,7 +53,6 @@
     const update = (r, i) => {
       const s = STATIONS[i];
       const show = L.currentShow(s, now);
-      const fav = favs.has(s.id);
       r.querySelector(".now").textContent = show ? `${show.name} · ${show.rj}` : "Chennai · Live";
       const bar = r.querySelector(".bar");
       bar.hidden = !show;
@@ -84,19 +65,13 @@
       const pickBtn = r.querySelector(".pick");
       pickBtn.setAttribute("aria-current", i === selected ? "true" : "false");
       pickBtn.setAttribute("aria-label", `${s.title}. ${show ? `${show.name} with ${show.rj}, till ${L.formatTime(show.end)}` : "Live"}${i === selected && wantPlaying ? ". Playing" : ""}`);
-      const star = r.querySelector(".star");
-      star.setAttribute("aria-pressed", String(fav));
-      star.setAttribute("aria-label", fav ? `Remove ${s.title} from Favourites` : `Add ${s.title} to Favourites`);
-      star.querySelector("path").setAttribute("d", fav ? ICON.starOn : ICON.star);
     };
     rows.forEach(update);
-    favRows.forEach((r, i) => { update(r, i); r.hidden = !favs.has(STATIONS[i].id); });
-    $("favEmpty").hidden = favs.size > 0;
   }
 
   // ---- Tabs ----------------------------------------------------------------------
 
-  const TABS = { tabLive: "paneLive", tabSched: "paneSched", tabFav: "paneFav" };
+  const TABS = { tabLive: "paneLive", tabSched: "paneSched" };
   function showTab(id) {
     for (const [tab, pane] of Object.entries(TABS)) {
       $(tab).setAttribute("aria-selected", String(tab === id));
@@ -169,10 +144,6 @@
     $("show").textContent = show ? `${show.name} · ${show.rj}` : s.subtitle;
     $("next").textContent = L.nextLabel(s, now, true);
     $("live").classList.toggle("on", wantPlaying && isLive);
-    const fav = favs.has(s.id);
-    $("fav").setAttribute("aria-pressed", String(fav));
-    $("fav").setAttribute("aria-label", fav ? `Remove ${s.title} from Favourites` : `Add ${s.title} to Favourites`);
-    $("favPath").setAttribute("d", fav ? ICON.heartOn : ICON.heart);
     carousel.setImages();
     $("dots").textContent = STATIONS.map((_, i) => (i === selected ? "●" : "○")).join(" ");
     renderRows(now);
@@ -247,7 +218,6 @@
   $("play").addEventListener("click", () => (wantPlaying ? stop() : start()));
   $("prev").addEventListener("click", () => carousel.slideTo(-1));
   $("nextBtn").addEventListener("click", () => carousel.slideTo(1));
-  $("fav").addEventListener("click", () => toggleFav(selected));
 
   // ---- Sleep timer ----------------------------------------------------------------
 
@@ -530,12 +500,11 @@
   STATIONS.forEach((s, i) => logoColour(s).then((rgb) => {
     const c = `rgb(${L.shade(rgb, 0.55, 0.95).join(",")})`;
     rows[i].style.setProperty("--c", c);
-    favRows[i].style.setProperty("--c", c);
     renderSchedule();
   }));
   setStatus(relayReady ? "Tap Play to listen" : "Relay not set up yet: add its address to config.js");
   showTab(TABS[localStorage.getItem("tr.tab")] ? localStorage.getItem("tr.tab") : "tabLive");
   render();
   setInterval(render, 30000); // follow the schedule as shows change
-  window.TRApp = { audio, go, start, stop, carousel, showTab, state: () => ({ selected, wantPlaying, isLive, sleepAt, favs: [...favs], relay: RELAY }) };
+  window.TRApp = { audio, go, start, stop, carousel, showTab, state: () => ({ selected, wantPlaying, isLive, sleepAt, relay: RELAY }) };
 })();

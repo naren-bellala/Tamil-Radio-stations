@@ -104,6 +104,7 @@ object Recorder {
                 }
                 val keep = result.bytes > 0
                 val uri = t.finish(keep)
+                if (keep && uri != null) Recordings.remember(ctx, uri, result.durationMs)
                 val note = when (result.reason) {
                     Recording.StopReason.LIMIT -> "Stopped at the 1-hour limit."
                     Recording.StopReason.STREAM_ENDED -> "The station stopped sending, so recording ended."

@@ -122,4 +122,30 @@ class RecordingTest {
         assertEquals("Big FM 92.7 - 2026-12-18 21.43", Recording.fileName("Big FM 92.7", null, at))
         assertEquals("A - What - 2026-12-18 21.43", Recording.fileName("A", "What?", at))
     }
+
+    @Test fun parseName() {
+        val names = listOf("Radio Mirchi 98.3", "Suryan 93.5 FM", "Big FM 92.7")
+        val a = Recording.parseName("Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3", names)
+        assertEquals(1, a.station)
+        assertEquals("Iniya Iravu", a.show)
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 18, 21, 43), a.time)
+        val b = Recording.parseName("Big FM 92.7 - 2026-12-18 21.43 (1).aac", names)
+        assertEquals(2, b.station)
+        assertEquals(null, b.show)
+        assertEquals(21, b.time?.hour)
+        val c = Recording.parseName("Radio Mirchi 98.3 - 12 to 2 - with Ash - 2026-12-01 12.00.aac", names)
+        assertEquals(0, c.station)
+        assertEquals("12 to 2 - with Ash", c.show)
+        val d = Recording.parseName("something else.aac", names)
+        assertEquals(-1, d.station)
+        assertEquals("something else", d.show)
+        assertEquals(null, d.time)
+    }
+
+    @Test fun whenLabel() {
+        val today = java.time.LocalDate.of(2026, 12, 18)
+        assertEquals("Today, 9:43 PM", Recording.whenLabel(java.time.LocalDateTime.of(2026, 12, 18, 21, 43), today))
+        assertEquals("Yesterday, 7:05 AM", Recording.whenLabel(java.time.LocalDateTime.of(2026, 12, 17, 7, 5), today))
+        assertEquals("Mon 14 Dec, 12:00 PM", Recording.whenLabel(java.time.LocalDateTime.of(2026, 12, 14, 12, 0), today))
+    }
 }

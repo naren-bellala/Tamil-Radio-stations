@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -141,4 +143,35 @@ object Recording {
             .joinToString(" - ")
             .replace(Regex("""[\\/:*?"<>|]"""), "")
             .trim()
+
+    /** What a recording's file name says: which station (index, or -1), the show, and when. */
+    class NameParts(val station: Int, val show: String?, val time: LocalDateTime?)
+
+    /** Reads back a name made by [fileName], with ".aac"/".mp3" and any " (1)" the phone added. */
+    fun parseName(name: String, stations: List<String>): NameParts {
+        val base = name.substringBeforeLast('.').replace(Regex(""" \(\d+\)$"""), "").trim()
+        val parts = base.split(" - ")
+        val time = parts.last().let { runCatching { LocalDateTime.parse(it, STAMP) }.getOrNull() }
+        val rest = (if (time != null) parts.dropLast(1) else parts).joinToString(" - ")
+        val station = stations.indexOfFirst { t ->
+            val clean = fileName(t, null, ZonedDateTime.now()).substringBeforeLast(" - ")
+            rest == clean || rest.startsWith("$clean - ")
+        }
+        if (station < 0) return NameParts(-1, rest.ifEmpty { null }, time)
+        val clean = fileName(stations[station], null, ZonedDateTime.now()).substringBeforeLast(" - ")
+        return NameParts(station, rest.removePrefix(clean).removePrefix(" - ").ifEmpty { null }, time)
+    }
+
+    private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+    private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+    /** "Today, 9:43 PM", "Yesterday, 7:05 AM" or "Mon 14 Dec, 9:43 PM". */
+    fun whenLabel(time: LocalDateTime, today: LocalDate): String {
+        val day = when (time.toLocalDate()) {
+            today -> "Today"
+            today.minusDays(1) -> "Yesterday"
+            else -> time.format(DAY)
+        }
+        return "$day, ${time.format(TIME)}"
+    }
 }

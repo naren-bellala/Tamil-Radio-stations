@@ -36,10 +36,10 @@ import com.google.common.util.concurrent.MoreExecutors
 /**
  * The main screen. A top bar (title, time, cast, share) over two parts:
  *  - the player: station logos in a carousel (swipe, or the previous/next buttons),
- *    LIVE badge, current and next show, favourite, Play/Stop, sleep timer, and a
- *    panel with Record and the volume;
- *  - the station list, in tabs: Live (every station and what's on), Schedules (a
- *    station's day) and Favourites (starred stations).
+ *    LIVE badge, current and next show, Record, Play/Stop, sleep timer, and a
+ *    panel with the recording's progress and the volume;
+ *  - in tabs: Live (every station and what's on), Schedules (a station's day) and
+ *    Recordings (past recordings, to play, share or delete).
  * Phones stack them (player first); wide screens (tablets, unfolded foldables) put
  * the list on the left and the player on the right, split at the fold.
  */
@@ -61,13 +61,13 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var next: TextView
     private lateinit var dots: TextView
-    private lateinit var favButton: ImageView
     private lateinit var playButton: FrameLayout
     private lateinit var playIcon: ImageView
     private lateinit var sleepButton: FrameLayout
     private lateinit var sleepBadge: TextView
     private lateinit var recordButton: FrameLayout
     private lateinit var recordDot: View
+    private lateinit var recordStatus: LinearLayout
     private lateinit var recordTitle: TextView
     private lateinit var recordInfo: TextView
     private lateinit var recordBar: android.widget.ProgressBar
@@ -77,11 +77,11 @@ class MainActivity : Activity() {
     private lateinit var updateButton: TextView
     private lateinit var castButton: ImageView
     private val onSpeakers: () -> Unit = { refresh() }
-    private val onFavourites: () -> Unit = { updateButtons(lastPlaying) }
     private val onSleep: () -> Unit = { updateSleep() }
     private lateinit var tabs: List<LinearLayout>
     private lateinit var liveList: StationList
-    private lateinit var favList: StationList
+    private lateinit var recordingsView: RecordingsView
+    private lateinit var listLabel: TextView
     private lateinit var scheduleView: ScheduleView
     private var tab = 0
     /** The station shown/selected; follows the player once it has stations loaded. */
@@ -107,7 +107,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Stations.init(this)
-        Favourites.init(this)
         Speakers.init(this)
         if (Build.VERSION.SDK_INT >= 33) {
             // So the playback notification (with its stop button) is shown.
@@ -189,7 +188,7 @@ class MainActivity : Activity() {
             setOnClickListener { showReportDialog() }
         }
 
-        // Controls: favourite, previous, Play/Stop, next, sleep timer.
+        // Controls: record, previous, Play/Stop, next, sleep timer.
         fun control(res: Int, label: String, size: Float, onClick: () -> Unit) = Ui.icon(this, res, Color.argb(0xDD, 255, 255, 255)).apply {
             val p = ((48 - size) / 2 * dp).toInt()
             setPadding(p, p, p, p)
@@ -201,9 +200,15 @@ class MainActivity : Activity() {
             }
             setOnClickListener { onClick() }
         }
-        favButton = control(R.drawable.ic_heart, "Favourite", 28f) {
-            val st = Stations.all[selected]
-            toast(if (Favourites.toggle(st.id)) "${st.title} added to Favourites" else "Removed from Favourites")
+        recordDot = View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(REC_RED) }
+        }
+        recordButton = FrameLayout(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x40, 0xFF, 0x4D, 0x4D)) }
+            addView(recordDot, FrameLayout.LayoutParams((20 * dp).toInt(), (20 * dp).toInt(), Gravity.CENTER))
+            isClickable = true
+            contentDescription = "Record"
+            setOnClickListener { onRecordTapped() }
         }
         playIcon = Ui.icon(this, R.drawable.ic_play, Ui.BASE_LIGHT)
         playButton = FrameLayout(this).apply {
@@ -230,24 +235,14 @@ class MainActivity : Activity() {
             clipChildren = false
             val gap = (10 * dp).toInt()
             fun lp(size: Int) = LinearLayout.LayoutParams(size, size).apply { marginStart = gap; marginEnd = gap }
-            addView(favButton, lp((48 * dp).toInt()))
+            addView(recordButton, lp((48 * dp).toInt()))
             addView(control(R.drawable.ic_skip_prev, "Previous station", 34f) { carousel.slideTo(-1) }, lp((48 * dp).toInt()))
             addView(playButton, lp((76 * dp).toInt()))
             addView(control(R.drawable.ic_skip_next, "Next station", 34f) { carousel.slideTo(1) }, lp((48 * dp).toInt()))
             addView(sleepButton, lp((48 * dp).toInt()))
         }
 
-        // Panel: Record (time and size while recording) and volume.
-        recordDot = View(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(REC_RED) }
-        }
-        recordButton = FrameLayout(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x40, 0xFF, 0x4D, 0x4D)) }
-            addView(recordDot, FrameLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt(), Gravity.CENTER))
-            isClickable = true
-            contentDescription = "Record"
-            setOnClickListener { onRecordTapped() }
-        }
+        // Panel: the recording (time and size while recording, then what was saved) and volume.
         recordTitle = Ui.text(this, 16f, Color.WHITE, bold = true)
         recordInfo = Ui.text(this, 13f, Ui.DIM, lines = 3)
         recordBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -274,19 +269,15 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
             background = Ui.card(dp, radius = 18f, strokeDp = 1f)
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(recordButton, LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()))
-                addView(LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(recordTitle); addView(recordInfo)
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = (14 * dp).toInt() })
-            })
-            addView(recordBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (4 * dp).toInt())
-                .apply { topMargin = (10 * dp).toInt() })
-            addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()).apply { topMargin = (12 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
+            recordStatus = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(recordTitle); addView(recordInfo)
+                addView(recordBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (4 * dp).toInt())
+                    .apply { topMargin = (10 * dp).toInt() })
+                addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()).apply { topMargin = (12 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
+            }
+            addView(recordStatus)
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -339,13 +330,18 @@ class MainActivity : Activity() {
         }
 
         // ---- Station list, in tabs ----
-        liveList = StationList(this, favouritesOnly = false) { i -> pickStation(i) }
-        favList = StationList(this, favouritesOnly = true) { i -> pickStation(i) }
+        liveList = StationList(this) { i -> pickStation(i) }
+        recordingsView = RecordingsView(this,
+            onOpen = { openRecording(it.uri, it.mime, it.name) },
+            onShare = ::shareRecording,
+            onDelete = ::confirmDelete,
+            onAllow = { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST) },
+        )
         scheduleView = ScheduleView(this)
         tabs = listOf(
             "Live (${Stations.all.size})" to R.drawable.ic_live,
             "Schedules" to R.drawable.ic_calendar,
-            "Favourites" to R.drawable.ic_heart,
+            "Recordings" to R.drawable.ic_recordings,
         ).mapIndexed { i, (name, icon) ->
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -368,9 +364,10 @@ class MainActivity : Activity() {
         }
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label("On air now"))
+            listLabel = label("On air now")
+            addView(listLabel)
             addView(tabBar, wideLp().apply { bottomMargin = (14 * dp).toInt() })
-            addView(liveList); addView(scheduleView); addView(favList)
+            addView(liveList); addView(scheduleView); addView(recordingsView)
         }
 
         // ---- Put it together ----
@@ -460,8 +457,10 @@ class MainActivity : Activity() {
         }
         liveList.visibility = if (i == 0) View.VISIBLE else View.GONE
         scheduleView.visibility = if (i == 1) View.VISIBLE else View.GONE
-        favList.visibility = if (i == 2) View.VISIBLE else View.GONE
+        recordingsView.visibility = if (i == 2) View.VISIBLE else View.GONE
+        listLabel.text = listOf("On air now", "Programme guide", "Your recordings")[i].uppercase()
         if (i == 1) scheduleView.update(selected)
+        if (i == 2) recordingsView.update(Recordings.list(this))
     }
 
     private fun toast(msg: String) = android.widget.Toast.makeText(this, msg,
@@ -730,7 +729,6 @@ class MainActivity : Activity() {
         super.onResume()
         Speakers.addListener(onSpeakers)
         Recorder.addListener(onRecorder)
-        Favourites.addListener(onFavourites)
         SleepTimer.addListener(onSleep)
         // Keeps the slider in step with the phone's volume buttons.
         if (Build.VERSION.SDK_INT >= 33) {
@@ -742,12 +740,12 @@ class MainActivity : Activity() {
         refresh()
         updateRecording()
         updateSleep()
+        if (tab == 2) recordingsView.update(Recordings.list(this))
     }
 
     override fun onPause() {
         Speakers.removeListener(onSpeakers)
         Recorder.removeListener(onRecorder)
-        Favourites.removeListener(onFavourites)
         SleepTimer.removeListener(onSleep)
         unregisterReceiver(volumeChanged)
         super.onPause()
@@ -817,13 +815,49 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != REQUEST_STORAGE) return
-        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) onRecordTapped()
-        else toast("To record, allow Tamil Radio to save files to your Music folder.")
+        val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+        when (requestCode) {
+            REQUEST_STORAGE -> if (granted) onRecordTapped() else toast("To record, allow Tamil Radio to save files to your Music folder.")
+            REQUEST_LIST -> if (granted) recordingsView.update(Recordings.list(this))
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_DELETE) {
+            if (resultCode == RESULT_OK) toast("Recording deleted")
+            recordingsView.update(Recordings.list(this))
+        }
+    }
+
+    private fun shareRecording(item: Recordings.Item) {
+        val send = Intent(Intent.ACTION_SEND).setType(item.mime)
+            .putExtra(Intent.EXTRA_STREAM, item.uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, "Share recording"))
+    }
+
+    private fun confirmDelete(item: Recordings.Item) {
+        val label = item.parts.show ?: Stations.all.getOrNull(item.parts.station)?.title ?: item.name
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Delete this recording?")
+            .setMessage("$label\n${item.name}\n\nIt's removed from Music/${Recorder.FOLDER} on this phone.")
+            .setPositiveButton("Delete") { _, _ ->
+                try {
+                    if (Recordings.delete(this, item, REQUEST_DELETE)) {
+                        toast("Recording deleted")
+                        recordingsView.update(Recordings.list(this))
+                    }
+                } catch (e: Exception) {
+                    toast("Couldn't delete it: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
 
-    /** The Record panel: live time and size while recording, then what was saved. */
+    /** The record button, and the panel's recording part: live time and size, then what was saved. */
     private fun updateRecording() {
         val time = Recording.duration(Recorder.elapsedMs)
         val size = Recording.size(Recorder.bytes)
@@ -833,7 +867,7 @@ class MainActivity : Activity() {
                 setColor(REC_RED)
             }
             recordDot.layoutParams = (recordDot.layoutParams as FrameLayout.LayoutParams).apply {
-                width = ((if (square) 18 else 22) * dp).toInt(); height = width
+                width = ((if (square) 16 else 20) * dp).toInt(); height = width
             }
         }
         when (Recorder.state) {
@@ -851,12 +885,14 @@ class MainActivity : Activity() {
                 recordInfo.isClickable = false
                 recordBar.progress = (Recorder.elapsedMs / 1000).toInt()
                 recordBar.visibility = View.VISIBLE
+                recordStatus.visibility = View.VISIBLE
             }
             Recorder.State.SAVING -> {
                 recordButton.isEnabled = false
                 recordButton.alpha = 0.5f
                 recordTitle.text = "Saving…"
                 recordInfo.text = "$time · $size"
+                recordStatus.visibility = View.VISIBLE
             }
             Recorder.State.IDLE -> {
                 dot(square = false)
@@ -864,27 +900,29 @@ class MainActivity : Activity() {
                 recordButton.contentDescription = "Record"
                 recordButton.isEnabled = true
                 recordBar.visibility = View.GONE
-                recordTitle.text = "Record live"
                 val saved = Recorder.lastSaved
+                recordTitle.text = if (saved != null) "Saved to Recordings" else "Recording"
                 val lines = listOfNotNull(
+                    saved?.let { "$time · $size" + if (it.uri != null) " · Open" else "" },
                     Recorder.message,
-                    saved?.let { "Saved $time · $size to Music/${Recorder.FOLDER}" + if (it.uri != null) " · Open" else "" },
                 )
-                recordInfo.text = lines.joinToString("\n").ifEmpty { "Saves to Music/${Recorder.FOLDER}, up to 1 hour" }
+                recordInfo.text = lines.joinToString("\n")
                 recordInfo.contentDescription = null
                 recordInfo.isClickable = saved?.uri != null
-                recordInfo.setOnClickListener { saved?.let(::openRecording) }
+                recordInfo.setOnClickListener { saved?.let { s -> s.uri?.let { u -> openRecording(u, s.mime, s.name) } } }
+                // Shown after a recording, until the next one; hidden before the first.
+                recordStatus.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+                if (tab == 2) recordingsView.update(Recordings.list(this))
             }
         }
     }
 
-    private fun openRecording(saved: Recorder.Saved) {
-        val uri = saved.uri ?: return
+    private fun openRecording(uri: Uri, mime: String, name: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, saved.mime)
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: ActivityNotFoundException) {
-            toast("No app found to play ${saved.name}. It's in Music/${Recorder.FOLDER}.")
+            toast("No app found to play $name. It's in Music/${Recorder.FOLDER}.")
         }
     }
 
@@ -981,15 +1019,9 @@ class MainActivity : Activity() {
         playIcon.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         playButton.contentDescription = if (playing) "Stop" else "Play"
         dots.text = Stations.all.indices.joinToString(" ") { if (it == selected) "●" else "○" }
-        val st = Stations.all[selected]
-        val fav = st.id in Favourites
-        favButton.setImageResource(if (fav) R.drawable.ic_heart_filled else R.drawable.ic_heart)
-        favButton.imageTintList = android.content.res.ColorStateList.valueOf(if (fav) Ui.LIVE else Color.argb(0xDD, 255, 255, 255))
-        favButton.contentDescription = if (fav) "Remove ${st.title} from Favourites" else "Add ${st.title} to Favourites"
         headerSub.text = "Chennai · ${Stations.all.size} stations live · " +
             Schedule.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)) + " IST"
         liveList.update(selected, if (playing) selected else null)
-        favList.update(selected, if (playing) selected else null)
         if (tab == 1) scheduleView.update(selected)
     }
 
@@ -1038,6 +1070,8 @@ class MainActivity : Activity() {
 
     private companion object {
         const val REQUEST_STORAGE = 7
+        const val REQUEST_LIST = 8
+        const val REQUEST_DELETE = 9
         val REC_RED = Color.rgb(0xFF, 0x4D, 0x4D)
     }
 }
