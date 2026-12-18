@@ -35,6 +35,13 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   </tr>
 </table>
 
+**Tablets and foldables:** on a wide screen, an *On air now* list sits on the left (each station's
+current show, how far through it is, and when it ends) and the player on the right. Tap a row to play
+it, or swipe the logos. The Android app (unfolded foldable, tablet in landscape) and the web player
+(820 px and wider) both do this.
+
+<img width="820" alt="Wide layout: On air now station list on the left, logo carousel and Play/Stop on the right" src="screenshots/wide-layout.jpg" />
+
 ## Download
 
 **[⬇ Latest release](https://is.gd/TamilRadio)**
@@ -106,6 +113,7 @@ Tips:
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
 | `app/src/main/java/.../LogoTile.kt` | Station logo buttons (gradient, shadow, selection border) |
+| `app/src/main/java/.../StationList.kt` | *On air now* list for tablets and foldables |
 | `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
 | `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |
 | `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |
