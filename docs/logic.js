@@ -122,7 +122,14 @@
     return vivid && vivid.score > 0 ? vivid.c.rgb : top.rgb;
   }
 
-  const api = { istNow, currentShow, nextLabel, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+  /** How far through [show] we are at [date], 0..1 (handles shows past midnight). */
+  function showProgress(show, date) {
+    let m = istNow(date).minute;
+    if (m < show.start) m += 1440;            // started yesterday, runs past midnight
+    return Math.max(0, Math.min(1, (m - show.start) / (show.end - show.start)));
+  }
+
+  const api = { istNow, currentShow, nextLabel, showProgress, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;
 })(this);

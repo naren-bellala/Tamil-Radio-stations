@@ -39,6 +39,12 @@ assert.equal(cur("hello-fm", ist(13, 6)), "Aathi Soodi");
 assert.equal(L.nextLabel(st["suryan-fm"], ist(7, 8, 15)), "Next: Blade No. 1 at 9:00 AM");
 assert.equal(L.nextLabel(st["radio-mirchi"], ist(12, 23)), "Next: Hello Chennai Mon at 7:00 AM");
 assert.equal(L.nextLabel(st["suryan-fm"], ist(7, 22)), "Next: Degree Kaapi Show tomorrow at 7:00 AM");
+// Progress through the show on air (for the station list on wide screens).
+const club = st["radio-mirchi"].shows.find((x) => x.name === "Club Mirchi");
+assert.equal(L.showProgress(club, ist(1, 21, 30)), 0.5);           // 7 PM to midnight
+const late = { start: 23 * 60, end: 26 * 60 };                         // 11 PM to 2 AM
+assert.equal(L.showProgress(late, ist(2, 0, 30)), 0.5);              // after midnight
+assert.equal(L.showProgress(late, ist(1, 23, 0)), 0);
 assert.equal(L.formatTime(0), "12:00 AM");
 assert.equal(L.formatTime(12 * 60 + 5), "12:05 PM");
 

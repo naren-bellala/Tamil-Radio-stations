@@ -33,6 +33,37 @@
     return b;
   });
 
+  // Wide screens: a list of stations with what's on now (hidden on phones by CSS).
+  const rows = STATIONS.map((s, i) => {
+    const b = document.createElement("button");
+    b.className = "row";
+    b.innerHTML = `<img alt=""><div class="body"><div class="name"></div><div class="now"></div><div class="bar"><i></i></div></div><div class="end"></div>`;
+    b.querySelector("img").src = s.logo;
+    const name = b.querySelector(".name");
+    name.textContent = s.title;
+    name.insertAdjacentHTML("beforeend", '<span class="eq" aria-hidden="true"><b></b><b></b><b></b></span>');
+    b.addEventListener("click", () => pick(i));
+    $("rows").appendChild(b);
+    return b;
+  });
+
+  function renderRows(now) {
+    $("listSub").textContent = `${STATIONS.length} Chennai stations · ${L.formatTime(L.istNow(now).minute)} India time`;
+    rows.forEach((r, i) => {
+      const s = STATIONS[i];
+      const show = L.currentShow(s, now);
+      r.querySelector(".now").textContent = show ? `${show.name} · ${show.rj}` : "Live";
+      const bar = r.querySelector(".bar");
+      bar.hidden = !show;
+      if (show) bar.firstChild.style.width = `${(L.showProgress(show, now) * 100).toFixed(1)}%`;
+      r.querySelector(".end").textContent = show ? `till ${L.formatTime(show.end)}` : "";
+      r.classList.toggle("selected", i === selected);
+      r.classList.toggle("playing", i === selected && wantPlaying);
+      r.setAttribute("aria-current", i === selected ? "true" : "false");
+      r.setAttribute("aria-label", `${s.title}. ${show ? `${show.name} with ${show.rj}` : "Live"}${i === selected && wantPlaying ? ". Playing" : ""}`);
+    });
+  }
+
   function render() {
     const s = STATIONS[selected];
     const now = new Date();
@@ -42,6 +73,7 @@
     $("next").textContent = L.nextLabel(s, now);
     carousel.setImages();
     $("dots").textContent = STATIONS.map((_, i) => (i === selected ? "●" : "○")).join(" ");
+    renderRows(now);
     tiles.forEach((t, i) => {
       t.classList.toggle("selected", i === selected);
       t.setAttribute("aria-pressed", String(i === selected));
@@ -343,6 +375,7 @@
 
   // ---- Start -----------------------------------------------------------------
 
+  rows.forEach((r, i) => logoColour(STATIONS[i]).then((rgb) => r.style.setProperty("--c", `rgb(${rgb.join(",")})`)));
   setStatus(relayReady ? "Tap Play to listen" : "Relay not set up yet: add its address to config.js");
   render();
   setInterval(render, 30000); // follow the schedule as shows change

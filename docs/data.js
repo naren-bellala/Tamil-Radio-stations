@@ -520,7 +520,7 @@ window.TR_STATIONS = [
     "end": 1080
    },
    {
-    "name": "Thaarumaru Dharbar",
+    "name": "Kutti Story",
     "rj": "RJ Suresh",
     "days": [
      1,
