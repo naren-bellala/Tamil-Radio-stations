@@ -147,4 +147,18 @@ object Schedule {
         }
         return "Next: ${show.name} ${day}at ${start.format(TIME)}"
     }
+
+    /** How far through [show] we are at [at]: 0..1 (handles shows past midnight). */
+    fun progress(show: Show, at: ZonedDateTime = now()): Float {
+        val local = at.withZoneSameInstant(IST)
+        var minute = local.hour * 60 + local.minute
+        if (minute < show.start) minute += 24 * 60
+        return ((minute - show.start).toFloat() / (show.end - show.start)).coerceIn(0f, 1f)
+    }
+
+    /** "till 2:00 AM" for the show's end. */
+    fun endLabel(show: Show): String {
+        val end = show.end % (24 * 60)
+        return "till " + java.time.LocalTime.of(end / 60, end % 60).format(TIME)
+    }
 }

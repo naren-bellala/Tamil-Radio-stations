@@ -38,6 +38,8 @@ import com.google.common.util.concurrent.MoreExecutors
  * or right to change station), page dots, what's on (station, show/RJ, status,
  * next show), a full-width Play/Stop button, and a grid of station logos.
  * Tapping a logo switches to that station and plays it.
+ * Wide screens (tablets, unfolded foldables): an "On air now" station list on the
+ * left ([StationList]) replaces the logo grid, and the player sits on the right.
  */
 class MainActivity : Activity() {
 
@@ -61,6 +63,8 @@ class MainActivity : Activity() {
     private lateinit var castButton: ImageView
     private val onSpeakers: () -> Unit = { refresh() }
     private val tiles = mutableListOf<LogoTile>()
+    /** The left-hand station list on wide screens (tablets, unfolded foldables); else null. */
+    private var stationList: StationList? = null
     /** The station shown/selected; follows the player once it has stations loaded. */
     private var selected = 0
     private var shownArt: ByteArray? = null
@@ -83,14 +87,19 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         }
         dp = resources.displayMetrics.density
-        val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
         val pad = (20 * dp).toInt()
+        // Wide and not portrait-tall: station list on the left, player on the right,
+        // split in half so the fold of a book-style foldable falls between them.
+        val cfg = resources.configuration
+        val wide = cfg.screenWidthDp >= 600 && cfg.screenWidthDp >= cfg.screenHeightDp * 0.8f
+        val screenW = resources.displayMetrics.widthPixels.let { if (wide) it / 2 else it }
 
         selected = Stations.lastIndex(this)
 
         // Artwork: a carousel of station logos; swipe or tap a side logo to change station.
-        val artSize = minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
+        val artSize = if (wide) minOf((screenW * 0.55f).toInt(), (screenH * 0.38f).toInt())
+            else minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
         carousel = Carousel(this, artSize, Stations.all.size) { i ->
             logoBitmaps.getOrPut(i) {
                 Stations.logo(Stations.all[i]).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
@@ -186,7 +195,7 @@ class MainActivity : Activity() {
             // Full screen width (past the page padding), so side logos run off the edges.
             addView(carousel, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, artSize + (24 * dp).toInt()
-            ).apply { leftMargin = -pad; rightMargin = -pad; bottomMargin = (4 * dp).toInt() })
+            ).apply { val edge = if (wide) 2 * pad else pad; leftMargin = -edge; rightMargin = -edge; bottomMargin = (4 * dp).toInt() })
             addView(dots)
             addView(title); addView(artist); addView(status); addView(next)
             addView(text(12f, dim).apply {
@@ -199,28 +208,55 @@ class MainActivity : Activity() {
             addView(playButton, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
             ).apply { topMargin = (16 * dp).toInt(); bottomMargin = (20 * dp).toInt() })
-            addView(grid, LinearLayout.LayoutParams(
+            if (!wide) addView(grid, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
+        }
+        if (wide) {
+            tiles.clear()                            // the list replaces the logo grid
+            // Centre the player in its pane when there's room to spare.
+            root.gravity = Gravity.CENTER
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             background = bgDrawable
             addView(root)
         }
-        // Android 15 draws apps edge to edge: keep content clear of the system bars.
-        scroll.setOnApplyWindowInsetsListener { _, insets ->
-            val (top, bottom) = if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                bars.top to bars.bottom
+        val list = if (wide) StationList(this) { i -> pickStation(i) } else null
+        stationList = list
+        val listScroll = list?.let {
+            ScrollView(this).apply {
+                isFillViewport = true
+                setBackgroundColor(Color.rgb(0x14, 0x11, 0x11))
+                addView(it)
+            }
+        }
+        val content: View = if (listScroll == null) scroll else LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(listScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        }
+        // Android 15 draws apps edge to edge: keep content clear of the system bars
+        // (and of a side navigation bar or camera cut-out in landscape).
+        content.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = if (Build.VERSION.SDK_INT >= 30) {
+                insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    .let { intArrayOf(it.left, it.top, it.right, it.bottom) }
             } else {
                 @Suppress("DEPRECATION")
-                insets.systemWindowInsetTop to insets.systemWindowInsetBottom
+                intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             }
-            root.setPadding(pad, top + pad, pad, bottom + pad)
+            val (left, top, right, bottom) = bars.toList()
+            if (list == null) {
+                root.setPadding(pad + left, top + pad, pad + right, bottom + pad)
+            } else {
+                list.setPadding(pad + left, top + pad, pad, bottom + pad)
+                root.setPadding(pad * 2, top + pad, pad * 2 + right, bottom + pad)
+            }
             insets
         }
-        setContentView(scroll)
+        setContentView(content)
 
         showStation(Stations.all[selected])
         status.text = "Connecting…"
@@ -601,6 +637,7 @@ class MainActivity : Activity() {
             tile.alpha = if (i == selected) 1f else 0.8f
         }
         dots.text = Stations.all.indices.joinToString(" ") { if (it == selected) "●" else "○" }
+        stationList?.update(selected, if (playing) selected else null)
     }
 
     private fun refresh() {

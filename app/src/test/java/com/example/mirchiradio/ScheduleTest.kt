@@ -66,4 +66,19 @@ class ScheduleTest {
         assertEquals("Freedom Hour", Schedule.current("radio-city", ist(12, 17, 15))?.name)
         assertEquals("Aathi Soodi", Schedule.current("hello-fm", ist(13, 6))?.name)
     }
+
+    @Test fun progressAndEnd() {
+        val diary = Schedule.current("hello-fm", ist(7, 22))!!
+        assertEquals("Diary", diary.name)
+        assertEquals(0.5f, Schedule.progress(diary, ist(7, 22)), 0.001f)
+        assertEquals("till 11:00 PM", Schedule.endLabel(diary))
+        // Raakozhi runs 11 PM - 2 AM: 12:30 AM is halfway.
+        val late = Schedule.current("hello-fm", ist(8, 0, 30))!!
+        assertEquals("Raakozhi", late.name)
+        assertEquals(0.5f, Schedule.progress(late, ist(8, 0, 30)), 0.001f)
+        assertEquals(0f, Schedule.progress(late, ist(7, 23)), 0.001f)
+        assertEquals("till 2:00 AM", Schedule.endLabel(late))
+        val club = Schedule.current("radio-mirchi", ist(11, 21, 30))!!
+        assertEquals("till 12:00 AM", Schedule.endLabel(club))
+    }
 }
