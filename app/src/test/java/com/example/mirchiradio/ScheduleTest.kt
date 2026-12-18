@@ -81,4 +81,32 @@ class ScheduleTest {
         val club = Schedule.current("radio-mirchi", ist(11, 21, 30))!!
         assertEquals("till 12:00 AM", Schedule.endLabel(club))
     }
+
+    @Test fun nextWithRj() {
+        val label = Schedule.nextLabel("suryan-fm", ist(7, 8, 15), withRj = true)!!
+        assert(label.startsWith("Next: Blade No. 1 at 9:00 AM · RJ ")) { label }
+    }
+
+    @Test fun daySchedule() {
+        val fri = Schedule.daySchedule("radio-mirchi", java.time.DayOfWeek.FRIDAY)
+        val semma = fri.first { it.name == "Semma Evening" }
+        val club = fri.first { it.name == "Club Mirchi" }
+        assertEquals(club.start, semma.end)
+        assertEquals(fri.sortedBy { it.start }, fri)
+        assertEquals(0, Schedule.daySchedule("radio-mirchi", java.time.DayOfWeek.SUNDAY).size)
+        // Same line-up as the web player's test.
+        assertEquals(9, Schedule.daySchedule("hello-fm", java.time.DayOfWeek.FRIDAY).size)
+    }
+
+    @Test fun ranges() {
+        assertEquals("7:00 – 11:00 AM", Schedule.formatRange(420, 660))
+        assertEquals("11:00 PM – 2:00 AM", Schedule.formatRange(1380, 1560))
+        assertEquals("11:00 AM – 1:00 PM", Schedule.formatRange(660, 780))
+    }
+
+    @Test fun minutesLeft() {
+        val late = Schedule.current("hello-fm", ist(8, 0, 30))!!
+        assertEquals(90, Schedule.minutesLeft(late, ist(8, 0, 30)))
+        assertEquals(180, Schedule.minutesLeft(late, ist(7, 23)))
+    }
 }

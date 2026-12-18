@@ -6,8 +6,12 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Plays in the background with notification and lock-screen controls.
 - Shows up in Android Auto as a media app; next/previous switches station; voice ("play Suryan FM").
 - Shows each station's logo, the current program and RJ (from a built-in weekly schedule) and the next show.
-- Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a grid of logos, one Play/Stop button,
-  and a background that takes its colour from the station's logo.
+- Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a big Play/Stop button with
+  previous/next, and a background that takes its colour from the station's logo.
+- Three tabs: **Live** (every station's current show, RJ and how far through it is), **Schedules** (each station's
+  shows for any day of the week, with the one on air marked) and **Favourites** (stations you starred).
+- Star a station in the list, or tap the heart in the player, to add it to Favourites.
+- Sleep timer (15, 30 or 60 minutes, or the end of the current show) and a volume slider.
 - Plays on Wi-Fi speakers: Google Cast (Nest, "Chromecast built-in") and DLNA/UPnP (Sonos, Denon/HEOS,
   Yamaha, Bose, smart TVs). The speaker streams by itself, so the phone can leave. (Not Amazon Echo or
   HomePod: they don't accept either.)
@@ -36,12 +40,12 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   </tr>
 </table>
 
-**Tablets and foldables:** on a wide screen, an *On air now* list sits on the left (each station's
-current show, how far through it is, and when it ends) and the player on the right. Tap a row to play
-it, or swipe the logos. The Android app (unfolded foldable, tablet in landscape) and the web player
+**Tablets and foldables:** on a wide screen, the Live / Schedules / Favourites tabs sit on the left
+(each station's current show, how far through it is, and when it ends) and the player on the right.
+Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, tablet in landscape) and the web player
 (820 px and wider) both do this.
 
-<img width="820" alt="Wide layout: On air now station list on the left, logo carousel and Play/Stop on the right" src="screenshots/wide-layout.jpg" />
+<img width="820" alt="Wide layout: Live, Schedules and Favourites tabs on the left, logo carousel, Play/Stop and Record on the right" src="screenshots/wide-layout.jpg" />
 
 ## Download
 
@@ -107,13 +111,13 @@ Tips:
 
 ## Record a station
 
-Tap **● Record** under Play/Stop (Android app). It starts playing the station if it isn't already, and
-shows the recording time and file size (`12:34 · 11.2 MB`) with a bar towards the 1-hour limit. Tap
-**■ Stop recording** to save it.
+Tap the red button in the **Record live** panel under Play/Stop (Android app). It starts playing the
+station if it isn't already, and shows the recording time and file size (`12:34 · 11.2 MB`) with a bar
+towards the 1-hour limit. Tap the button again (now a square) to stop and save it.
 
 - Recordings go to **Music/Tamil Radio** on the phone, named like
-  `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3`, and show up in music apps. Tap **Open** under
-  the button to play the one you just made.
+  `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3`, and show up in music apps. Tap **Open** in
+  the panel to play the one you just made.
 - The file is the station's own stream, not re-encoded: AAC (`.aac`) for most stations, MP3 for Suryan.
   An hour is about 56 MB for Mirchi, Radio City and Big FM, 28 MB for Hello FM and 11 MB for Suryan.
 - Recording stops on its own after **1 hour**, when you stop playback or change station, or if the
@@ -130,8 +134,10 @@ shows the recording time and file size (`12:34 · 11.2 MB`) with a bar towards t
 | `app/src/main/java/.../Schedule.kt` | Weekly program schedules (India time) and their sources |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
-| `app/src/main/java/.../LogoTile.kt` | Station logo buttons (gradient, shadow, selection border) |
-| `app/src/main/java/.../StationList.kt` | *On air now* list for tablets and foldables |
+| `app/src/main/java/.../StationList.kt` | Live and Favourites lists (station rows with show progress and star); shared colours |
+| `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
+| `app/src/main/java/.../Favourites.kt` | Starred stations, kept on the phone |
+| `app/src/main/java/.../SleepTimer.kt` | Sleep timer |
 | `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
 | `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |
 | `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |

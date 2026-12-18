@@ -34,46 +34,67 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 
 /**
- * Phone screen, top to bottom: artwork (song cover or station logo; swipe it left
- * or right to change station), page dots, what's on (station, show/RJ, status,
- * next show), a full-width Play/Stop button, and a grid of station logos.
- * Tapping a logo switches to that station and plays it.
- * Wide screens (tablets, unfolded foldables): an "On air now" station list on the
- * left ([StationList]) replaces the logo grid, and the player sits on the right.
+ * The main screen. A top bar (title, time, cast, share) over two parts:
+ *  - the player: station logos in a carousel (swipe, or the previous/next buttons),
+ *    LIVE badge, current and next show, favourite, Play/Stop, sleep timer, and a
+ *    panel with Record and the volume;
+ *  - the station list, in tabs: Live (every station and what's on), Schedules (a
+ *    station's day) and Favourites (starred stations).
+ * Phones stack them (player first); wide screens (tablets, unfolded foldables) put
+ * the list on the left and the player on the right, split at the fold.
  */
 class MainActivity : Activity() {
 
-    /** Background: a gradient from the artwork's main colour; fades on change. */
-    private var bgColors = StationColors.gradientFor(StationColors.DEFAULT)
-    private val bgDrawable = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, bgColors)
+    /** Background: dark, with a glow in the station logo's colour behind the player; fades on change. */
+    private var glowColor = Color.TRANSPARENT
+    private val glow = GradientDrawable().apply { gradientType = GradientDrawable.RADIAL_GRADIENT }
+    private val bgDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Ui.BASE_LIGHT, Ui.BASE)), glow))
     private var bgAnimator: android.animation.ValueAnimator? = null
     private val colorCache = mutableMapOf<Int, Int>()
-    private val dim = Color.rgb(0xC8, 0xA0, 0xA0)
 
     private lateinit var carousel: Carousel
-    /** Decoded station logos, by station index (for the carousel). */
-    private val logoBitmaps = mutableMapOf<Int, android.graphics.Bitmap?>()
+    private lateinit var headerSub: TextView
     private lateinit var title: TextView
+    private lateinit var liveBadge: TextView
     private lateinit var artist: TextView
     private lateinit var status: TextView
     private lateinit var next: TextView
     private lateinit var dots: TextView
-    private lateinit var playButton: TextView
-    private lateinit var recordButton: TextView
+    private lateinit var favButton: ImageView
+    private lateinit var playButton: FrameLayout
+    private lateinit var playIcon: ImageView
+    private lateinit var sleepButton: FrameLayout
+    private lateinit var sleepBadge: TextView
+    private lateinit var recordButton: FrameLayout
+    private lateinit var recordDot: View
+    private lateinit var recordTitle: TextView
     private lateinit var recordInfo: TextView
     private lateinit var recordBar: android.widget.ProgressBar
+    private lateinit var volume: android.widget.SeekBar
     private var recordBlink = false
     private val onRecorder: () -> Unit = { updateRecording() }
     private lateinit var updateButton: TextView
     private lateinit var castButton: ImageView
     private val onSpeakers: () -> Unit = { refresh() }
-    private val tiles = mutableListOf<LogoTile>()
-    /** The left-hand station list on wide screens (tablets, unfolded foldables); else null. */
-    private var stationList: StationList? = null
+    private val onFavourites: () -> Unit = { updateButtons(lastPlaying) }
+    private val onSleep: () -> Unit = { updateSleep() }
+    private lateinit var tabs: List<LinearLayout>
+    private lateinit var liveList: StationList
+    private lateinit var favList: StationList
+    private lateinit var scheduleView: ScheduleView
+    private var tab = 0
     /** The station shown/selected; follows the player once it has stations loaded. */
     private var selected = 0
+    private var lastPlaying = false
     private var shownArt: ByteArray? = null
     private var dp = 1f
+    /** The volume slider controls a Wi-Fi speaker (0-100) rather than the phone. */
+    private var volumeOnSpeaker = false
+    private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
+    private val volumeChanged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) { if (!volumeOnSpeaker) readVolume() }
+    }
 
     private val ui = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -86,6 +107,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Stations.init(this)
+        Favourites.init(this)
         Speakers.init(this)
         if (Build.VERSION.SDK_INT >= 33) {
             // So the playback notification (with its stop button) is shown.
@@ -99,184 +121,302 @@ class MainActivity : Activity() {
         val cfg = resources.configuration
         val wide = cfg.screenWidthDp >= 600 && cfg.screenWidthDp >= cfg.screenHeightDp * 0.8f
         val screenW = resources.displayMetrics.widthPixels.let { if (wide) it / 2 else it }
-
         selected = Stations.lastIndex(this)
+        tab = getSharedPreferences("radio", MODE_PRIVATE).getInt("tab", 0)
 
-        // Artwork: a carousel of station logos; swipe or tap a side logo to change station.
-        val artSize = if (wide) minOf((screenW * 0.55f).toInt(), (screenH * 0.38f).toInt())
-            else minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
-        carousel = Carousel(this, artSize, Stations.all.size) { i ->
-            logoBitmaps.getOrPut(i) {
-                Stations.logo(Stations.all[i]).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-            }
+        glow.gradientRadius = maxOf(resources.displayMetrics.widthPixels, screenH) * 0.55f
+        glow.setGradientCenter(if (wide) 0.75f else 0.5f, if (wide) 0.4f else 0.22f)
+        glow.colors = intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)
+
+        // ---- Top bar: title, "Chennai · 5 stations live · time", cast, share ----
+        headerSub = Ui.text(this, 13f, Ui.DIM)
+        val iconSize = (40 * dp).toInt()
+        fun roundButton(res: Int, label: String, onClick: () -> Unit) = ImageView(this).apply {
+            setImageResource(res)
+            scaleType = ImageView.ScaleType.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x1A, 255, 255, 255)) }
+            contentDescription = label
+            isClickable = true
+            setOnClickListener { onClick() }
         }
-        carousel.onSwipe = { direction -> onCarouselSwipe(direction) }
-        dots = text(12f, dim).apply { letterSpacing = 0.3f; setPadding(0, 0, 0, (10 * dp).toInt()) }
-        title = text(22f, Color.WHITE, bold = true)
-        artist = text(15f, Color.rgb(0xF0, 0xD0, 0xD0))
-        status = text(13f, dim).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }
-        next = text(13f, dim)
+        castButton = roundButton(R.drawable.ic_cast, "Play on a Wi-Fi speaker") { showSpeakerDialog() }
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(Ui.icon(this@MainActivity, R.drawable.ic_live, Color.argb(0xCC, 255, 255, 255)),
+                LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(Ui.text(this@MainActivity, 20f, Color.WHITE, bold = true).apply { text = "Tamil Radio" })
+                addView(headerSub)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(castButton, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
+            addView(roundButton(R.drawable.ic_share, "Share Tamil Radio") { shareApp() }, LinearLayout.LayoutParams(iconSize, iconSize))
+        }
 
-        // The one Play/Stop button: full width, white, rounded.
-        playButton = TextView(this).apply {
+        // ---- Player ----
+        val artSize = if (wide) minOf((screenW * 0.55f).toInt(), (screenH * 0.36f).toInt())
+            else minOf((screenW * 0.62f).toInt(), (screenH * 0.30f).toInt())
+        carousel = Carousel(this, artSize, Stations.all.size) { i -> Ui.logo(i) }
+        carousel.onSwipe = { direction -> onCarouselSwipe(direction) }
+        dots = text(11f, Ui.FAINT).apply { letterSpacing = 0.3f; setPadding(0, (2 * dp).toInt(), 0, (6 * dp).toInt()) }
+        title = text(24f, Color.WHITE, bold = true)
+        liveBadge = Ui.text(this, 13f, Color.WHITE, bold = true).apply {
+            text = "●  LIVE"
+            letterSpacing = 0.04f
+            setPadding((9 * dp).toInt(), (3 * dp).toInt(), (9 * dp).toInt(), (3 * dp).toInt())
+            background = Ui.card(dp, radius = 7f, fill = Ui.LIVE, stroke = Ui.LIVE, strokeDp = 0f)
+            visibility = View.GONE
+        }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(bgColors[0])
-            background = GradientDrawable().apply { cornerRadius = 28 * dp; setColor(Color.WHITE) }
-            elevation = 6 * dp
+            addView(title)
+            addView(liveBadge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { marginStart = (10 * dp).toInt() })
+        }
+        artist = text(17f, Color.WHITE, bold = true).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }
+        status = text(13f, Ui.DIM).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }
+        next = Ui.text(this, 14f, Color.argb(0xDD, 255, 255, 255), lines = 2).apply {
+            setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+            background = Ui.card(dp, radius = 14f, strokeDp = 1f)
+        }
+        val reportLink = text(12f, Ui.FAINT).apply {
+            text = "Wrong show? Tell us what's on"
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+            isClickable = true
+            setOnClickListener { showReportDialog() }
+        }
+
+        // Controls: favourite, previous, Play/Stop, next, sleep timer.
+        fun control(res: Int, label: String, size: Float, onClick: () -> Unit) = Ui.icon(this, res, Color.argb(0xDD, 255, 255, 255)).apply {
+            val p = ((48 - size) / 2 * dp).toInt()
+            setPadding(p, p, p, p)
+            contentDescription = label
+            isClickable = true
+            background = with(TypedValue()) {
+                theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, this, true)
+                getDrawable(resourceId)
+            }
+            setOnClickListener { onClick() }
+        }
+        favButton = control(R.drawable.ic_heart, "Favourite", 28f) {
+            val st = Stations.all[selected]
+            toast(if (Favourites.toggle(st.id)) "${st.title} added to Favourites" else "Removed from Favourites")
+        }
+        playIcon = Ui.icon(this, R.drawable.ic_play, Ui.BASE_LIGHT)
+        playButton = FrameLayout(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+            elevation = 8 * dp
             isClickable = true
             setOnClickListener { togglePlay() }
+            addView(playIcon, FrameLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt(), Gravity.CENTER))
+        }
+        sleepBadge = Ui.text(this, 10f, Ui.BASE, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding((5 * dp).toInt(), 0, (5 * dp).toInt(), 0)
+            background = Ui.card(dp, radius = 9f, fill = Color.WHITE, stroke = Color.WHITE, strokeDp = 0f)
+            visibility = View.GONE
+        }
+        sleepButton = FrameLayout(this).apply {
+            addView(control(R.drawable.ic_timer, "Sleep timer", 28f) { showSleepDialog() }, FrameLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()))
+            addView(sleepBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, (18 * dp).toInt(), Gravity.END or Gravity.TOP))
+            clipChildren = false
+        }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            val gap = (10 * dp).toInt()
+            fun lp(size: Int) = LinearLayout.LayoutParams(size, size).apply { marginStart = gap; marginEnd = gap }
+            addView(favButton, lp((48 * dp).toInt()))
+            addView(control(R.drawable.ic_skip_prev, "Previous station", 34f) { carousel.slideTo(-1) }, lp((48 * dp).toInt()))
+            addView(playButton, lp((76 * dp).toInt()))
+            addView(control(R.drawable.ic_skip_next, "Next station", 34f) { carousel.slideTo(1) }, lp((48 * dp).toInt()))
+            addView(sleepButton, lp((48 * dp).toInt()))
         }
 
-        // Record: under Play/Stop. Shows time and size while recording, then where it was saved.
-        recordButton = TextView(this).apply {
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                cornerRadius = 24 * dp
-                setColor(Color.argb(0x26, 255, 255, 255))
-                setStroke((1.5f * dp).toInt(), Color.argb(0xCC, 255, 255, 255))
-            }
+        // Panel: Record (time and size while recording) and volume.
+        recordDot = View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(REC_RED) }
+        }
+        recordButton = FrameLayout(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x40, 0xFF, 0x4D, 0x4D)) }
+            addView(recordDot, FrameLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt(), Gravity.CENTER))
             isClickable = true
+            contentDescription = "Record"
             setOnClickListener { onRecordTapped() }
         }
-        recordInfo = text(13f, Color.WHITE).apply {
-            setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
-        }
+        recordTitle = Ui.text(this, 16f, Color.WHITE, bold = true)
+        recordInfo = Ui.text(this, 13f, Ui.DIM, lines = 3)
         recordBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = (Recording.LIMIT_MS / 1000).toInt()
             progressTintList = android.content.res.ColorStateList.valueOf(REC_RED)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(0x40, 255, 255, 255))
         }
-
-        // Station logos, 3 per row.
-        val cols = 3
-        val gap = (10 * dp).toInt()
-        val tileSize = (screenW - 2 * pad - (cols - 1) * gap) / cols
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        Stations.all.chunked(cols).forEachIndexed { rowIndex, rowStations ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL }
-            rowStations.forEachIndexed { col, s ->
-                val index = rowIndex * cols + col
-                row.addView(stationTile(s, index), LinearLayout.LayoutParams(tileSize, tileSize).apply {
-                    if (col > 0) leftMargin = gap
-                })
-            }
-            grid.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { if (rowIndex > 0) topMargin = gap })
-        }
-
-        // Top row: installed version (left), share (right).
-        val version = installedVersion()
-        val topBar = FrameLayout(this).apply {
-            addView(text(12f, dim).apply { text = "v$version"; gravity = Gravity.START or Gravity.CENTER_VERTICAL },
-                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.START))
-            val shareSize = (40 * dp).toInt()
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_share)
-                scaleType = ImageView.ScaleType.CENTER
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x33, 255, 255, 255)) }
-                contentDescription = "Share Tamil Radio"
-                isClickable = true
-                setOnClickListener { shareApp() }
-            }, FrameLayout.LayoutParams(shareSize, shareSize, Gravity.END or Gravity.CENTER_VERTICAL))
-            castButton = ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_cast)
-                scaleType = ImageView.ScaleType.CENTER
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x33, 255, 255, 255)) }
-                contentDescription = "Play on a Wi-Fi speaker"
-                isClickable = true
-                setOnClickListener { showSpeakerDialog() }
-            }
-            addView(castButton, FrameLayout.LayoutParams(shareSize, shareSize, Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = shareSize + (12 * dp).toInt()
+        volume = android.widget.SeekBar(this).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(0x50, 255, 255, 255))
+            contentDescription = "Volume"
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: android.widget.SeekBar, v: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    if (volumeOnSpeaker) Speakers.setVolume(v)
+                    else audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0)
+                }
+                override fun onStartTrackingTouch(b: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(b: android.widget.SeekBar) {}
             })
         }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
+            background = Ui.card(dp, radius = 18f, strokeDp = 1f)
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(recordButton, LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()))
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(recordTitle); addView(recordInfo)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = (14 * dp).toInt() })
+            })
+            addView(recordBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (4 * dp).toInt())
+                .apply { topMargin = (10 * dp).toInt() })
+            addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()).apply { topMargin = (12 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(Ui.icon(this@MainActivity, R.drawable.ic_volume, Ui.DIM), LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt()))
+                addView(volume, LinearLayout.LayoutParams(0, (40 * dp).toInt(), 1f))
+            })
+        }
+
         // Shown only when GitHub has a newer release than this one.
+        val version = installedVersion()
         updateButton = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                cornerRadius = 22 * dp
-                setColor(Color.argb(0x40, 255, 255, 255))
-                setStroke((1.5f * dp).toInt(), Color.WHITE)
-            }
+            background = Ui.card(dp, radius = 22f, fill = Color.argb(0x30, 255, 255, 255), stroke = Color.WHITE)
             setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
             isClickable = true
             visibility = View.GONE
         }
 
-        val root = LinearLayout(this).apply {
+        fun label(t: String) = Ui.text(this, 12f, Ui.FAINT).apply {
+            text = t.uppercase()
+            letterSpacing = 0.1f
+            setPadding(0, (18 * dp).toInt(), 0, (10 * dp).toInt())
+        }
+        val wideLp = { LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) }
+        val player = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             clipToPadding = false
-            addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (44 * dp).toInt()))
-            addView(updateButton, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = (4 * dp).toInt(); bottomMargin = (12 * dp).toInt() })
-            // Full screen width (past the page padding), so side logos run off the edges.
-            addView(carousel, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, artSize + (24 * dp).toInt()
-            ).apply { val edge = if (wide) 2 * pad else pad; leftMargin = -edge; rightMargin = -edge; bottomMargin = (4 * dp).toInt() })
+            clipChildren = false
+            addView(updateButton, wideLp().apply { topMargin = (12 * dp).toInt() })
+            addView(label("Now playing"), wideLp())
+            // Full pane width (past the padding), so side logos run off the edges.
+            val edge = if (wide) 2 * pad else pad
+            addView(carousel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, artSize + (24 * dp).toInt())
+                .apply { leftMargin = -edge; rightMargin = -edge })
             addView(dots)
-            addView(title); addView(artist); addView(status); addView(next)
-            addView(text(12f, dim).apply {
-                text = "Wrong show? Tell us what's on"
-                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-                setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
-                isClickable = true
-                setOnClickListener { showReportDialog() }
+            addView(titleRow); addView(artist); addView(status)
+            addView(next, wideLp().apply { topMargin = (14 * dp).toInt() })
+            addView(reportLink)
+            addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = (10 * dp).toInt(); bottomMargin = (12 * dp).toInt() })
+            addView(panel, wideLp())
+            addView(text(12f, Ui.FAINT).apply {
+                text = "v$version · Times are India time · Schedules are unofficial"
+                setPadding(0, (14 * dp).toInt(), 0, (8 * dp).toInt())
             })
-            addView(playButton, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
-            ).apply { topMargin = (16 * dp).toInt(); bottomMargin = (12 * dp).toInt() })
-            addView(recordButton, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (48 * dp).toInt()
-            ))
-            addView(recordInfo, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-            addView(recordBar, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (4 * dp).toInt()
-            ).apply { leftMargin = (8 * dp).toInt(); rightMargin = (8 * dp).toInt(); topMargin = (4 * dp).toInt() })
-            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, (20 * dp).toInt()))
-            if (!wide) addView(grid, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
         }
-        if (wide) {
-            tiles.clear()                            // the list replaces the logo grid
-            // Centre the player in its pane when there's room to spare.
-            root.gravity = Gravity.CENTER
-        }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            background = bgDrawable
-            addView(root)
-        }
-        val list = if (wide) StationList(this) { i -> pickStation(i) } else null
-        stationList = list
-        val listScroll = list?.let {
-            ScrollView(this).apply {
-                isFillViewport = true
-                setBackgroundColor(Color.rgb(0x14, 0x11, 0x11))
-                addView(it)
+
+        // ---- Station list, in tabs ----
+        liveList = StationList(this, favouritesOnly = false) { i -> pickStation(i) }
+        favList = StationList(this, favouritesOnly = true) { i -> pickStation(i) }
+        scheduleView = ScheduleView(this)
+        tabs = listOf(
+            "Live (${Stations.all.size})" to R.drawable.ic_live,
+            "Schedules" to R.drawable.ic_calendar,
+            "Favourites" to R.drawable.ic_heart,
+        ).mapIndexed { i, (name, icon) ->
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding((4 * dp).toInt(), (10 * dp).toInt(), (4 * dp).toInt(), (10 * dp).toInt())
+                addView(Ui.icon(this@MainActivity, icon, Ui.DIM), LinearLayout.LayoutParams((18 * dp).toInt(), (18 * dp).toInt())
+                    .apply { marginEnd = (6 * dp).toInt() })
+                addView(Ui.text(this@MainActivity, 14f, Ui.DIM).apply { text = name })
+                contentDescription = name
+                isClickable = true
+                setOnClickListener { showTab(i) }
             }
         }
-        val content: View = if (listScroll == null) scroll else LinearLayout(this).apply {
+        val tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(listScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-            addView(scroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            val p = (4 * dp).toInt()
+            setPadding(p, p, p, p)
+            background = Ui.card(dp, radius = 14f, strokeDp = 1f)
+            tabs.forEach { addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label("On air now"))
+            addView(tabBar, wideLp().apply { bottomMargin = (14 * dp).toInt() })
+            addView(liveList); addView(scheduleView); addView(favList)
+        }
+
+        // ---- Put it together ----
+        val divider = { View(this).apply { setBackgroundColor(Ui.LINE) } }
+        val body: View
+        val pads: (Int, Int, Int) -> Unit   // left, right, bottom insets
+        if (wide) {
+            val listScroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+            val playerScroll = ScrollView(this).apply {
+                isFillViewport = true
+                addView(FrameLayout(this@MainActivity).apply {
+                    addView(player, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                })
+            }
+            body = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(listScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                addView(divider(), LinearLayout.LayoutParams((1 * dp).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
+                addView(playerScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            }
+            pads = { left, right, bottom ->
+                list.setPadding(pad + left, 0, pad, bottom + pad)
+                player.setPadding(pad * 2, 0, pad * 2 + right, bottom + pad)
+            }
+        } else {
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                addView(player); addView(list)
+            }
+            body = ScrollView(this).apply { addView(column) }
+            pads = { left, right, bottom ->
+                player.setPadding(pad + left, 0, pad + right, 0)
+                list.setPadding(pad + left, 0, pad + right, bottom + pad)
+            }
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bgDrawable
+            addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(divider(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()))
+            addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
         // Android 15 draws apps edge to edge: keep content clear of the system bars
         // (and of a side navigation bar or camera cut-out in landscape).
-        content.setOnApplyWindowInsetsListener { _, insets ->
+        root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = if (Build.VERSION.SDK_INT >= 30) {
                 insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                     .let { intArrayOf(it.left, it.top, it.right, it.bottom) }
@@ -286,22 +426,94 @@ class MainActivity : Activity() {
                     insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             }
             val (left, top, right, bottom) = bars.toList()
-            if (list == null) {
-                root.setPadding(pad + left, top + pad, pad + right, bottom + pad)
-            } else {
-                list.setPadding(pad + left, top + pad, pad, bottom + pad)
-                root.setPadding(pad * 2, top + pad, pad * 2 + right, bottom + pad)
-            }
+            topBar.setPadding(pad + left, top + (12 * dp).toInt(), pad + right, (12 * dp).toInt())
+            pads(left, right, bottom)
             insets
         }
-        setContentView(content)
+        // Until the system reports its bars (insets), pad as if there were none.
+        topBar.setPadding(pad, (12 * dp).toInt(), pad, (12 * dp).toInt())
+        pads(0, 0, 0)
+        setContentView(root)
 
+        showTab(tab)
         showStation(Stations.all[selected])
         status.text = "Connecting…"
         playButton.isEnabled = false
         updateButtons(playing = false)
         updateRecording()
+        updateSleep()
         checkForUpdate(version)
+    }
+
+    private fun showTab(i: Int) {
+        tab = i
+        getSharedPreferences("radio", MODE_PRIVATE).edit().putInt("tab", i).apply()
+        tabs.forEachIndexed { k, t ->
+            val on = k == i
+            (t.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(if (on) Color.WHITE else Ui.DIM)
+            (t.getChildAt(1) as TextView).apply {
+                setTextColor(if (on) Color.WHITE else Ui.DIM)
+                typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            }
+            t.background = if (on) Ui.card(dp, radius = 10f, fill = Color.argb(0x22, 255, 255, 255), stroke = Color.TRANSPARENT, strokeDp = 0f) else null
+            t.isSelected = on
+        }
+        liveList.visibility = if (i == 0) View.VISIBLE else View.GONE
+        scheduleView.visibility = if (i == 1) View.VISIBLE else View.GONE
+        favList.visibility = if (i == 2) View.VISIBLE else View.GONE
+        if (i == 1) scheduleView.update(selected)
+    }
+
+    private fun toast(msg: String) = android.widget.Toast.makeText(this, msg,
+        if (msg.length > 60) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
+
+    /** Sleep timer: 15 min, 30 min, 1 hour, or the end of the show; or off. */
+    private fun showSleepDialog() {
+        val show = Schedule.current(Stations.all[selected].id)
+        val options = mutableListOf("15 minutes" to 15, "30 minutes" to 30, "1 hour" to 60)
+        if (show != null) options += "End of this show (${Schedule.endLabel(show).removePrefix("till ")})" to -1
+        if (SleepTimer.isSet) options += "Turn off timer" to 0
+        android.app.AlertDialog.Builder(this)
+            .setTitle(if (SleepTimer.isSet) "Sleep timer: stops in ${SleepTimer.minutesLeft} min" else "Stop playing after")
+            .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+                when (val m = options[which].second) {
+                    0 -> { SleepTimer.cancel(); toast("Sleep timer off") }
+                    else -> {
+                        val minutes = if (m == -1) Schedule.minutesLeft(show!!) else m
+                        SleepTimer.set(minutes)
+                        val at = Schedule.now().plusMinutes(minutes.toLong())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+                        toast("Sleep timer: stops at $at India time")
+                    }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun updateSleep() {
+        val on = SleepTimer.isSet
+        sleepBadge.text = if (on) "${SleepTimer.minutesLeft}m" else ""
+        sleepBadge.visibility = if (on) View.VISIBLE else View.GONE
+        (sleepButton.getChildAt(0) as ImageView).imageTintList =
+            android.content.res.ColorStateList.valueOf(if (on) Ui.LIVE else Color.argb(0xDD, 255, 255, 255))
+        sleepButton.getChildAt(0).contentDescription =
+            if (on) "Sleep timer: stops in ${SleepTimer.minutesLeft} minutes" else "Sleep timer"
+    }
+
+    /** Points the volume slider at the phone (music volume) or the Wi-Fi speaker. */
+    private fun readVolume() {
+        val onSpeaker = Speakers.target != null
+        volumeOnSpeaker = onSpeaker
+        if (onSpeaker) {
+            volume.max = 100
+            Speakers.readVolume { v -> if (v != null && volumeOnSpeaker) volume.progress = v }
+            volume.contentDescription = "Speaker volume"
+        } else {
+            volume.max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            volume.progress = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            volume.contentDescription = "Volume"
+        }
     }
 
     private fun installedVersion(): String =
@@ -488,24 +700,6 @@ class MainActivity : Activity() {
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
 
-    /** A logo tile (gradient, shadow, white border when selected). */
-    private fun stationTile(s: Station, index: Int): LogoTile {
-        val bmp = Stations.logo(s).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-        return LogoTile(this, bmp).apply {
-            contentDescription = s.title
-            isEnabled = false
-            setOnClickListener { pickStation(index) }
-            tiles += this
-        }
-    }
-
-    private fun rounded(v: View, radius: Float) {
-        v.clipToOutline = true
-        v.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, o: Outline) = o.setRoundRect(0, 0, view.width, view.height, radius)
-        }
-    }
-
     private fun text(sp: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         setTextColor(color)
@@ -527,7 +721,6 @@ class MainActivity : Activity() {
                     }
                 })
                 playButton.isEnabled = true
-                tiles.forEach { it.isEnabled = true }
                 ui.post(tick)
             }, MoreExecutors.directExecutor())
         }
@@ -537,13 +730,26 @@ class MainActivity : Activity() {
         super.onResume()
         Speakers.addListener(onSpeakers)
         Recorder.addListener(onRecorder)
+        Favourites.addListener(onFavourites)
+        SleepTimer.addListener(onSleep)
+        // Keeps the slider in step with the phone's volume buttons.
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(volumeChanged, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"), RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(volumeChanged, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"))
+        }
+        readVolume()
         refresh()
         updateRecording()
+        updateSleep()
     }
 
     override fun onPause() {
         Speakers.removeListener(onSpeakers)
         Recorder.removeListener(onRecorder)
+        Favourites.removeListener(onFavourites)
+        SleepTimer.removeListener(onSleep)
+        unregisterReceiver(volumeChanged)
         super.onPause()
     }
 
@@ -574,7 +780,7 @@ class MainActivity : Activity() {
     /** The Play/Stop button: stops, or plays the selected station. */
     private fun togglePlay() {
         Speakers.target?.let { speaker ->
-            if (Speakers.isActive) Speakers.stop() else Speakers.play(speaker, selected)
+            if (Speakers.isActive) { Speakers.stop(); SleepTimer.cancel() } else Speakers.play(speaker, selected)
             return
         }
         val c = controller ?: return
@@ -616,49 +822,56 @@ class MainActivity : Activity() {
         else toast("To record, allow Tamil Radio to save files to your Music folder.")
     }
 
-    private fun toast(msg: String) = android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
 
-    /** The Record button and the line under it: live time and size, or what was saved. */
+    /** The Record panel: live time and size while recording, then what was saved. */
     private fun updateRecording() {
-        val dot = { color: Int, rest: String ->
-            android.text.SpannableString("●  $rest").apply {
-                setSpan(android.text.style.ForegroundColorSpan(color), 0, 1, 0)
-            }
-        }
         val time = Recording.duration(Recorder.elapsedMs)
         val size = Recording.size(Recorder.bytes)
+        fun dot(square: Boolean) {
+            recordDot.background = GradientDrawable().apply {
+                if (square) cornerRadius = 3 * dp else shape = GradientDrawable.OVAL
+                setColor(REC_RED)
+            }
+            recordDot.layoutParams = (recordDot.layoutParams as FrameLayout.LayoutParams).apply {
+                width = ((if (square) 18 else 22) * dp).toInt(); height = width
+            }
+        }
         when (Recorder.state) {
             Recorder.State.RECORDING -> {
-                recordButton.text = "■   Stop recording"
+                dot(square = true)
+                recordBlink = !recordBlink
+                recordButton.alpha = 1f
                 recordButton.contentDescription = "Stop recording"
                 recordButton.isEnabled = true
-                recordBlink = !recordBlink
-                recordInfo.text = dot(if (recordBlink) REC_RED else Color.TRANSPARENT,
-                    "Recording ${Stations.all[Recorder.stationIndex].title}\n$time · $size   (max ${Recording.duration(Recording.LIMIT_MS)})")
+                recordTitle.text = android.text.SpannableString("Recording  ●").apply {
+                    setSpan(android.text.style.ForegroundColorSpan(if (recordBlink) REC_RED else Color.TRANSPARENT), length - 1, length, 0)
+                }
+                recordInfo.text = "$time · $size · ${Stations.all[Recorder.stationIndex].title}\nStops by itself at ${Recording.duration(Recording.LIMIT_MS)}"
                 recordInfo.contentDescription = "Recording, $time, $size"
                 recordInfo.isClickable = false
-                recordInfo.visibility = View.VISIBLE
                 recordBar.progress = (Recorder.elapsedMs / 1000).toInt()
                 recordBar.visibility = View.VISIBLE
             }
             Recorder.State.SAVING -> {
-                recordButton.text = "Saving…"
                 recordButton.isEnabled = false
+                recordButton.alpha = 0.5f
+                recordTitle.text = "Saving…"
                 recordInfo.text = "$time · $size"
-                recordBar.visibility = View.VISIBLE
             }
             Recorder.State.IDLE -> {
-                recordButton.text = dot(REC_RED, "Record")
+                dot(square = false)
+                recordButton.alpha = 1f
                 recordButton.contentDescription = "Record"
                 recordButton.isEnabled = true
                 recordBar.visibility = View.GONE
+                recordTitle.text = "Record live"
                 val saved = Recorder.lastSaved
                 val lines = listOfNotNull(
                     Recorder.message,
                     saved?.let { "Saved $time · $size to Music/${Recorder.FOLDER}" + if (it.uri != null) " · Open" else "" },
                 )
-                recordInfo.text = lines.joinToString("\n")
-                recordInfo.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+                recordInfo.text = lines.joinToString("\n").ifEmpty { "Saves to Music/${Recorder.FOLDER}, up to 1 hour" }
+                recordInfo.contentDescription = null
                 recordInfo.isClickable = saved?.uri != null
                 recordInfo.setOnClickListener { saved?.let(::openRecording) }
             }
@@ -721,15 +934,15 @@ class MainActivity : Activity() {
     private fun currentIndex(c: MediaController): Int =
         if (c.mediaItemCount == 0) -1 else Stations.indexOf(c.currentMediaItem?.mediaId)
 
-    /** Fades the background (and the Play/Stop text) to new gradient colours. */
-    private fun setBackground(to: IntArray, animate: Boolean) {
+    /** Fades the glow behind the player to the station's colour. */
+    private fun setGlow(rgb: Int, animate: Boolean) {
         bgAnimator?.cancel()
-        val from = bgColors.copyOf()
+        val to = Color.argb(0x70, Color.red(rgb), Color.green(rgb), Color.blue(rgb))
+        val from = glowColor
         val argb = android.animation.ArgbEvaluator()
         fun apply(f: Float) {
-            bgColors = IntArray(to.size) { argb.evaluate(f, from[it], to[it]) as Int }
-            bgDrawable.colors = bgColors
-            playButton.setTextColor(bgColors[0])
+            glowColor = argb.evaluate(f, from, to) as Int
+            glow.colors = intArrayOf(glowColor, Color.TRANSPARENT)
         }
         if (!animate) { apply(1f); return }
         bgAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
@@ -746,7 +959,7 @@ class MainActivity : Activity() {
             val first = shownArt == null
             shownArt = bytes
             val rgb = colorCache.getOrPut(bytes.contentHashCode()) { StationColors.primaryOf(it) }
-            setBackground(StationColors.gradientFor(rgb), animate = !first)
+            setGlow(rgb, animate = !first)
         }
     }
 
@@ -754,38 +967,51 @@ class MainActivity : Activity() {
     private fun showStation(st: Station) {
         title.text = st.title
         artist.text = Stations.subtitleNow(st)
-        next.text = Schedule.nextLabel(st.id).orEmpty()
+        setNext(st)
         showArt(Stations.logo(st))
     }
 
+    private fun setNext(st: Station) {
+        next.text = Schedule.nextLabel(st.id, withRj = true).orEmpty()
+        next.visibility = if (next.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun updateButtons(playing: Boolean) {
-        playButton.text = if (playing) "■   Stop" else "▶   Play"
+        lastPlaying = playing
+        playIcon.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         playButton.contentDescription = if (playing) "Stop" else "Play"
-        tiles.forEachIndexed { i, tile ->
-            tile.selectedStation = i == selected
-            tile.alpha = if (i == selected) 1f else 0.8f
-        }
         dots.text = Stations.all.indices.joinToString(" ") { if (it == selected) "●" else "○" }
-        stationList?.update(selected, if (playing) selected else null)
+        val st = Stations.all[selected]
+        val fav = st.id in Favourites
+        favButton.setImageResource(if (fav) R.drawable.ic_heart_filled else R.drawable.ic_heart)
+        favButton.imageTintList = android.content.res.ColorStateList.valueOf(if (fav) Ui.LIVE else Color.argb(0xDD, 255, 255, 255))
+        favButton.contentDescription = if (fav) "Remove ${st.title} from Favourites" else "Add ${st.title} to Favourites"
+        headerSub.text = "Chennai · ${Stations.all.size} stations live · " +
+            Schedule.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)) + " IST"
+        liveList.update(selected, if (playing) selected else null)
+        favList.update(selected, if (playing) selected else null)
+        if (tab == 1) scheduleView.update(selected)
     }
 
     private fun refresh() {
         castButton.setImageResource(if (Speakers.target != null) R.drawable.ic_cast_connected else R.drawable.ic_cast)
+        if (volumeOnSpeaker != (Speakers.target != null)) readVolume()
+        updateSleep()
         Speakers.target?.let { speaker ->
             updateButtons(playing = Speakers.isActive)
             val station = Stations.all[selected]
             title.text = station.title
             artist.text = Stations.subtitleNow(station)
-            next.text = Schedule.nextLabel(station.id).orEmpty()
+            setNext(station)
             showArt(Stations.logo(station))
+            liveBadge.visibility = if (Speakers.state == Speakers.State.PLAYING) View.VISIBLE else View.GONE
             status.text = when (Speakers.state) {
                 Speakers.State.CONNECTING -> "Connecting to ${speaker.name}…"
-                Speakers.State.PLAYING -> "● Live on ${speaker.name}"
+                Speakers.State.PLAYING -> "Playing on ${speaker.name}"
                 Speakers.State.ERROR -> Speakers.message ?: "Couldn't play on ${speaker.name}."
                 Speakers.State.IDLE -> "Ready to play on ${speaker.name}"
             }
             playButton.isEnabled = true
-            tiles.forEach { it.isEnabled = true }
             return
         }
         val c = controller ?: return
@@ -797,14 +1023,15 @@ class MainActivity : Activity() {
         val md = c.currentMediaItem?.mediaMetadata?.takeIf { currentIndex(c) == selected }
         title.text = md?.title ?: station.title
         artist.text = md?.artist ?: Stations.subtitleNow(station)
-        next.text = Schedule.nextLabel(station.id).orEmpty()
+        setNext(station)
         showArt(md?.artworkData ?: Stations.logo(station))
+        liveBadge.visibility = if (playing && c.isPlaying) View.VISIBLE else View.GONE
 
         if (c.playerError != null && !playing) return
         status.text = when {
             !playing -> "Stopped"
             c.playbackState == Player.STATE_BUFFERING -> "Buffering…"
-            c.isPlaying -> "● Live"
+            c.isPlaying -> "Playing live"
             else -> "Starting…"
         }
     }

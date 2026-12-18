@@ -136,8 +136,8 @@ object Schedule {
 
     private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
-    /** "Next: Blade No. 1 at 9:00 AM" (adds the day when it isn't today). */
-    fun nextLabel(stationId: String, at: ZonedDateTime = now()): String? {
+    /** "Next: Blade No. 1 at 9:00 AM" (adds the day when it isn't today, and " · RJ" if [withRj]). */
+    fun nextLabel(stationId: String, at: ZonedDateTime = now(), withRj: Boolean = false): String? {
         val (show, start) = next(stationId, at) ?: return null
         val local = at.withZoneSameInstant(IST)
         val day = when (start.toLocalDate()) {
@@ -145,7 +145,7 @@ object Schedule {
             local.toLocalDate().plusDays(1) -> "tomorrow "
             else -> start.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH) + " "
         }
-        return "Next: ${show.name} ${day}at ${start.format(TIME)}"
+        return "Next: ${show.name} ${day}at ${start.format(TIME)}" + if (withRj && show.rj.isNotEmpty()) " · ${show.rj}" else ""
     }
 
     /** How far through [show] we are at [at]: 0..1 (handles shows past midnight). */
@@ -160,5 +160,32 @@ object Schedule {
     fun endLabel(show: Show): String {
         val end = show.end % (24 * 60)
         return "till " + java.time.LocalTime.of(end / 60, end % 60).format(TIME)
+    }
+
+    /** Minutes from [at] until [show] ends. */
+    fun minutesLeft(show: Show, at: ZonedDateTime = now()): Int {
+        val local = at.withZoneSameInstant(IST)
+        var minute = local.hour * 60 + local.minute
+        if (minute < show.start) minute += 24 * 60
+        return (show.end - minute).coerceAtLeast(0)
+    }
+
+    /**
+     * The day's line-up, in start order. Where two shows overlap, the later one is on
+     * air from its start, so the earlier one is shown ending there.
+     */
+    fun daySchedule(stationId: String, day: DayOfWeek): List<Show> {
+        val list = shows[stationId].orEmpty().filter { day in it.days }.sortedBy { it.start }
+        return list.mapIndexed { i, s ->
+            val next = list.getOrNull(i + 1)
+            if (next != null && next.start < s.end) s.copy(end = next.start) else s
+        }
+    }
+
+    /** "7:00 – 11:00 AM" or "11:00 PM – 2:00 AM". */
+    fun formatRange(start: Int, end: Int): String {
+        fun fmt(m: Int) = (m % (24 * 60)).let { java.time.LocalTime.of(it / 60, it % 60).format(TIME) }
+        val a = fmt(start); val b = fmt(end)
+        return (if (a.takeLast(2) == b.takeLast(2)) a.dropLast(3) else a) + " – " + b
     }
 }

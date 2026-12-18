@@ -84,7 +84,11 @@ class PlaybackService : MediaLibraryService() {
 
             // Stop (or anything else that stops playback) ends a recording too.
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (!playWhenReady) Recorder.stop()
+                if (!playWhenReady) {
+                    Recorder.stop()
+                    // Stopped by hand: the sleep timer has nothing left to do (unless a speaker plays).
+                    if (Speakers.target == null) SleepTimer.cancel()
+                }
             }
 
             override fun onMetadata(metadata: Metadata) {
@@ -117,6 +121,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
+        SleepTimer.onExpire = { exo.pause(); exo.stop() }
         main.post(scheduleTick)
     }
 
@@ -190,6 +195,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         Recorder.stop()
+        SleepTimer.onExpire = null
         main.removeCallbacks(scheduleTick)
         io.shutdownNow()
         session?.run {
