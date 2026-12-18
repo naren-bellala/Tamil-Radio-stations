@@ -59,6 +59,11 @@ class MainActivity : Activity() {
     private lateinit var next: TextView
     private lateinit var dots: TextView
     private lateinit var playButton: TextView
+    private lateinit var recordButton: TextView
+    private lateinit var recordInfo: TextView
+    private lateinit var recordBar: android.widget.ProgressBar
+    private var recordBlink = false
+    private val onRecorder: () -> Unit = { updateRecording() }
     private lateinit var updateButton: TextView
     private lateinit var castButton: ImageView
     private val onSpeakers: () -> Unit = { refresh() }
@@ -122,6 +127,29 @@ class MainActivity : Activity() {
             elevation = 6 * dp
             isClickable = true
             setOnClickListener { togglePlay() }
+        }
+
+        // Record: under Play/Stop. Shows time and size while recording, then where it was saved.
+        recordButton = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = 24 * dp
+                setColor(Color.argb(0x26, 255, 255, 255))
+                setStroke((1.5f * dp).toInt(), Color.argb(0xCC, 255, 255, 255))
+            }
+            isClickable = true
+            setOnClickListener { onRecordTapped() }
+        }
+        recordInfo = text(13f, Color.WHITE).apply {
+            setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+        }
+        recordBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = (Recording.LIMIT_MS / 1000).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(REC_RED)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(0x40, 255, 255, 255))
         }
 
         // Station logos, 3 per row.
@@ -207,7 +235,17 @@ class MainActivity : Activity() {
             })
             addView(playButton, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, (56 * dp).toInt()
-            ).apply { topMargin = (16 * dp).toInt(); bottomMargin = (20 * dp).toInt() })
+            ).apply { topMargin = (16 * dp).toInt(); bottomMargin = (12 * dp).toInt() })
+            addView(recordButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (48 * dp).toInt()
+            ))
+            addView(recordInfo, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(recordBar, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (4 * dp).toInt()
+            ).apply { leftMargin = (8 * dp).toInt(); rightMargin = (8 * dp).toInt(); topMargin = (4 * dp).toInt() })
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, (20 * dp).toInt()))
             if (!wide) addView(grid, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
@@ -262,6 +300,7 @@ class MainActivity : Activity() {
         status.text = "Connecting…"
         playButton.isEnabled = false
         updateButtons(playing = false)
+        updateRecording()
         checkForUpdate(version)
     }
 
@@ -497,11 +536,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Speakers.addListener(onSpeakers)
+        Recorder.addListener(onRecorder)
         refresh()
+        updateRecording()
     }
 
     override fun onPause() {
         Speakers.removeListener(onSpeakers)
+        Recorder.removeListener(onRecorder)
         super.onPause()
     }
 
@@ -543,6 +585,93 @@ class MainActivity : Activity() {
             c.stop()
         } else {
             play(c, selected)
+        }
+    }
+
+    /** Record / Stop recording. Recording goes with playback on this phone, so it starts playing too. */
+    private fun onRecordTapped() {
+        when (Recorder.state) {
+            Recorder.State.RECORDING -> { Recorder.stop(); return }
+            Recorder.State.SAVING -> return
+            Recorder.State.IDLE -> {}
+        }
+        if (Speakers.target != null) {
+            toast("Recording works when playing on this phone. Pick \"This phone\" in the speaker list first.")
+            return
+        }
+        if (Build.VERSION.SDK_INT < 29 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_STORAGE)
+            return
+        }
+        val c = controller ?: return
+        if (!isActive(c) || currentIndex(c) != selected) play(c, selected)
+        Recorder.start(this, selected)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_STORAGE) return
+        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) onRecordTapped()
+        else toast("To record, allow Tamil Radio to save files to your Music folder.")
+    }
+
+    private fun toast(msg: String) = android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+
+    /** The Record button and the line under it: live time and size, or what was saved. */
+    private fun updateRecording() {
+        val dot = { color: Int, rest: String ->
+            android.text.SpannableString("●  $rest").apply {
+                setSpan(android.text.style.ForegroundColorSpan(color), 0, 1, 0)
+            }
+        }
+        val time = Recording.duration(Recorder.elapsedMs)
+        val size = Recording.size(Recorder.bytes)
+        when (Recorder.state) {
+            Recorder.State.RECORDING -> {
+                recordButton.text = "■   Stop recording"
+                recordButton.contentDescription = "Stop recording"
+                recordButton.isEnabled = true
+                recordBlink = !recordBlink
+                recordInfo.text = dot(if (recordBlink) REC_RED else Color.TRANSPARENT,
+                    "Recording ${Stations.all[Recorder.stationIndex].title}\n$time · $size   (max ${Recording.duration(Recording.LIMIT_MS)})")
+                recordInfo.contentDescription = "Recording, $time, $size"
+                recordInfo.isClickable = false
+                recordInfo.visibility = View.VISIBLE
+                recordBar.progress = (Recorder.elapsedMs / 1000).toInt()
+                recordBar.visibility = View.VISIBLE
+            }
+            Recorder.State.SAVING -> {
+                recordButton.text = "Saving…"
+                recordButton.isEnabled = false
+                recordInfo.text = "$time · $size"
+                recordBar.visibility = View.VISIBLE
+            }
+            Recorder.State.IDLE -> {
+                recordButton.text = dot(REC_RED, "Record")
+                recordButton.contentDescription = "Record"
+                recordButton.isEnabled = true
+                recordBar.visibility = View.GONE
+                val saved = Recorder.lastSaved
+                val lines = listOfNotNull(
+                    Recorder.message,
+                    saved?.let { "Saved $time · $size to Music/${Recorder.FOLDER}" + if (it.uri != null) " · Open" else "" },
+                )
+                recordInfo.text = lines.joinToString("\n")
+                recordInfo.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+                recordInfo.isClickable = saved?.uri != null
+                recordInfo.setOnClickListener { saved?.let(::openRecording) }
+            }
+        }
+    }
+
+    private fun openRecording(saved: Recorder.Saved) {
+        val uri = saved.uri ?: return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, saved.mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (e: ActivityNotFoundException) {
+            toast("No app found to play ${saved.name}. It's in Music/${Recorder.FOLDER}.")
         }
     }
 
@@ -678,5 +807,10 @@ class MainActivity : Activity() {
             c.isPlaying -> "● Live"
             else -> "Starting…"
         }
+    }
+
+    private companion object {
+        const val REQUEST_STORAGE = 7
+        val REC_RED = Color.rgb(0xFF, 0x4D, 0x4D)
     }
 }

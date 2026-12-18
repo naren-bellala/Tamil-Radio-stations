@@ -13,6 +13,7 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   HomePod: they don't accept either.)
 - Listeners can report the show that's really on ("Wrong show?"); you approve reports on the relay's
   review page and update the schedule (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
+- Records a station to the phone's Music folder (up to an hour), showing the time and file size as it goes.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
 ## Screenshots
@@ -104,6 +105,23 @@ Tips:
   Bluetooth speakers (pair them in Android's Bluetooth settings instead).
 - Wi-Fi speakers are an Android app feature; browsers can't reach speakers on the home network.
 
+## Record a station
+
+Tap **● Record** under Play/Stop (Android app). It starts playing the station if it isn't already, and
+shows the recording time and file size (`12:34 · 11.2 MB`) with a bar towards the 1-hour limit. Tap
+**■ Stop recording** to save it.
+
+- Recordings go to **Music/Tamil Radio** on the phone, named like
+  `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3`, and show up in music apps. Tap **Open** under
+  the button to play the one you just made.
+- The file is the station's own stream, not re-encoded: AAC (`.aac`) for most stations, MP3 for Suryan.
+  An hour is about 56 MB for Mirchi, Radio City and Big FM, 28 MB for Hello FM and 11 MB for Suryan.
+- Recording stops on its own after **1 hour**, when you stop playback or change station, or if the
+  stream drops (what was recorded is kept). It keeps going with the screen off.
+- Android 10 and later need no permission for this. Android 8 and 9 ask once for access to storage.
+- It reads the stream over a second connection while you listen, so it uses twice the data while recording.
+- It records only while playing on the phone, not on a Wi-Fi speaker.
+
 ## Where things are
 
 | File | What |
@@ -117,6 +135,7 @@ Tips:
 | `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
 | `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |
 | `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |
+| `app/src/main/java/.../Recorder.kt`, `Recording.kt` | Recording a station to Music/Tamil Radio |
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |

@@ -77,6 +77,14 @@ class PlaybackService : MediaLibraryService() {
                 item?.mediaId?.let { Stations.saveLast(this@PlaybackService, it) }
                 // Song info belongs to the station that was playing; clear it elsewhere.
                 shownSong.keys.filter { it != exo.currentMediaItemIndex }.forEach(::showStation)
+                // A recording is of one station: changing station ends it.
+                if (Recorder.state == Recorder.State.RECORDING &&
+                    Stations.all.getOrNull(Recorder.stationIndex)?.id != item?.mediaId) Recorder.stop()
+            }
+
+            // Stop (or anything else that stops playback) ends a recording too.
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) Recorder.stop()
             }
 
             override fun onMetadata(metadata: Metadata) {
@@ -181,6 +189,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        Recorder.stop()
         main.removeCallbacks(scheduleTick)
         io.shutdownNow()
         session?.run {
