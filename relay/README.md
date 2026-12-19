@@ -40,9 +40,16 @@ The app and the web page have a "Wrong show? Tell us what's on" link under the p
 the Schedules tab a ✎ on every show (to correct its name, RJ or times) and "Add a missing show".
 Each report says which kind it is: heard live (with the time it was sent), a correction (the show
 as listed and the times it should have) or a new show (its day and times). Reports are stored by
-this Worker, and you approve or reject them at **`https://<your-worker>.workers.dev/admin`**.
-Approving doesn't change the app by itself: copy the approved list from that page, update
-`Schedule.kt` (then run `tools/gen_web_data.py` and release), and mark them done.
+this Worker, and you review them at **`https://<your-worker>.workers.dev/admin`**.
+
+Each report opens as a form, filled in from what the listener sent: name, RJ, times, days, and
+which listed show it replaces (by its start time), or "just remove that listed show". Fix anything
+that's off and press **Apply**, or **Reject**. Applied changes are kept by the Worker and served
+to everyone at `/schedule`; the app (from v2.8) and the web page lay them over the built-in
+schedule, so they show up within about an hour, with no release. The app keeps a copy, so they
+also work offline and in Android Auto. **Live changes** on the same page lists what's applied,
+with **Undo**. Now and then you can fold them into `Schedule.kt` with **Copy list**; that's
+optional.
 
 Set up once, in the Cloudflare dashboard:
 
@@ -54,9 +61,9 @@ Set up once, in the Cloudflare dashboard:
 4. **Edit code**: paste the latest [`worker.js`](worker.js) and **Deploy**.
 5. Open `/admin` on your Worker's address and enter the key. It's remembered on that device.
 
-What's kept: station, the show listed, what the listener typed, India time, and whether it came
+What's kept for a report: station, the show listed, what the listener typed, India time, and whether it came
 from the app or the web. No names or IP addresses. Each address can send 10 reports an hour.
-On the free plan KV allows 1,000 writes a day (each report uses 2), which is plenty.
+On the free plan KV allows 1,000 writes a day (each report uses 2), which is plenty. Applying or undoing a change uses 2 more. Up to 500 changes can be live.
 
 ## Test
 

@@ -494,7 +494,9 @@
     const s = STATIONS[selected];
     const show = L.currentShow(s, new Date());
     const { day, minute } = L.istNow(new Date());
-    reportFor = { station: s.id, listed: show ? `${show.name} · ${show.rj}` : "", kind: "now" };
+    // The listed show's slot, on the day it started (a show past midnight began yesterday).
+    const slot = show && { day: minute < show.start ? (day + 5) % 7 + 1 : day, start: show.start, end: show.end };
+    reportFor = { station: s.id, listed: show ? `${show.name} · ${show.rj}` : "", kind: "now", nowSlot: slot };
     openReport("What's on right now?", `${s.title} · ${DAYS[day]} ${L.formatTime(minute)} India time` +
       (show ? ` · We list: ${show.name} (${show.rj})` : " · Nothing listed now"),
       { notePlaceholder: "e.g. it starts at 7 PM, not 6" });
@@ -505,8 +507,9 @@
     const suggested = $("rShow").value.trim();
     if (suggested.length < 2) { $("rErr").textContent = "Please type the show's name."; return; }
     const rj = $("rRj").value.trim(), note = $("rNote").value.trim();
-    const { kind, day, slot, was, station, listed } = reportFor;
+    const { kind, day, slot, was, station, listed, nowSlot } = reportFor;
     const body = { station, listed, suggested, rj, note, app: "web" };
+    if (nowSlot) body.slot = nowSlot;
     if (kind !== "now") {
       const change = L.slotFrom(day, $("rStart").value, $("rEnd").value);
       if (!change) { $("rErr").textContent = "Please give when it starts and ends (not the same time)."; return; }
@@ -542,6 +545,27 @@
     renderSchedule();
   }));
   setStatus(relayReady ? "Tap Play to listen" : "Relay not set up yet: add its address to config.js");
+  // ---- Schedule changes the owner approved (served by the relay) -----------------
+  // Laid over the schedule built into data.js. The last copy is kept in this browser,
+  // so it applies at once; a fresh one is fetched on each visit.
+  const BASE = STATIONS.map((s) => ({ ...s }));
+  function useChanges(changes) {
+    const next = L.applyChanges(BASE, changes);
+    STATIONS.forEach((s, i) => { s.shows = next[i].shows; });
+  }
+  try { useChanges(JSON.parse(localStorage.getItem("tr.changes") || "[]")); } catch (e) { /* ignore a bad copy */ }
+  if (relayReady) {
+    fetch(`${RELAY}/schedule`).then((r) => (r.ok ? r.json() : null)).then((data) => {
+      if (!data || !Array.isArray(data.changes)) return;
+      const text = JSON.stringify(data.changes);
+      if (text === (localStorage.getItem("tr.changes") || "[]")) return;
+      localStorage.setItem("tr.changes", text);
+      useChanges(data.changes);
+      render();
+      renderSchedule();
+    }).catch(() => {});
+  }
+
   showTab(TABS[localStorage.getItem("tr.tab")] ? localStorage.getItem("tr.tab") : "tabLive");
   render();
   setInterval(render, 30000); // follow the schedule as shows change

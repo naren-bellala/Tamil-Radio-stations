@@ -148,6 +148,33 @@
     return `${sameHalf ? a.slice(0, -3) : a} – ${b}`;
   }
 
+  /**
+   * The schedule with the owner's approved changes (from the relay's /schedule) laid
+   * over it, in order. A change, for one station on some days: the listed show starting
+   * at `replaces` comes off those days, then {name, rj, start, end} goes on them (no
+   * name: just the removal). Changes that don't make sense are skipped. Doesn't
+   * modify `stations`.
+   */
+  function applyChanges(stations, changes) {
+    const out = new Map(stations.map((s) => [s.id, { ...s, shows: s.shows.map((x) => ({ ...x, days: [...x.days] })) }]));
+    const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+    for (const c of Array.isArray(changes) ? changes : []) {
+      const st = c && out.get(c.station);
+      if (!st || !Array.isArray(c.days) || !c.days.length || !c.days.every((d) => int(d, 1, 7))) continue;
+      const replaces = int(c.replaces, 0, 1439) ? c.replaces : null;
+      const adds = typeof c.name === "string" && c.name.length > 0;
+      if (adds && !(int(c.start, 0, 1439) && int(c.end, 1, 2880) && c.end > c.start)) continue;
+      if (!adds && replaces === null) continue;
+      if (replaces !== null) {
+        st.shows = st.shows
+          .map((x) => (x.start === replaces ? { ...x, days: x.days.filter((d) => !c.days.includes(d)) } : x))
+          .filter((x) => x.days.length);
+      }
+      if (adds) st.shows.push({ name: c.name, rj: typeof c.rj === "string" ? c.rj : "", days: [...c.days], start: c.start, end: c.end });
+    }
+    return stations.map((s) => out.get(s.id));
+  }
+
   /** "HH:MM" (24-hour, for an <input type="time">) for a minute of the day. */
   function toClock(minute) {
     const m = ((minute % 1440) + 1440) % 1440;
@@ -175,7 +202,7 @@
     return date.getTime() + (show.end - m) * 60000 - date.getSeconds() * 1000;
   }
 
-  const api = { toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+  const api = { applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;
 })(this);

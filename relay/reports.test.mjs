@@ -160,6 +160,75 @@ assert.equal([...e.REPORTS.m.keys()].filter((k) => k.startsWith("report:")).leng
     'Big FM 92.7 · Tue 10:15 AM (India time), heard live: listed "X", should be "Y"', "older reports have no kind");
 }
 
+// ---- Applying changes: served at /schedule for the app and the web page ----
+e = env();
+let sch = await worker.fetch(new Request(R + "/schedule"), e);
+assert.equal(sch.status, 200);
+assert.equal(sch.headers.get("Access-Control-Allow-Origin"), "*");
+assert.match(sch.headers.get("Cache-Control"), /max-age=300/);
+assert.deepEqual(await sch.json(), { changes: [] });
+
+await worker.fetch(post("/report", edit), e);
+const rid = (await (await worker.fetch(admin("/admin/reports"), e)).json()).reports[0].id;
+const fix = { station: "big-fm", days: [1, 2, 3, 4, 5], replaces: 600, name: "BIG Madras Café", rj: "RJ Vignesh", start: 600, end: 690 };
+assert.equal((await worker.fetch(admin("/admin/apply", "POST", { change: fix }, "wrong"), e)).status, 401, "owner only");
+r = await worker.fetch(admin("/admin/apply", "POST", { report: rid, change: { ...fix, days: [5, 1, 5, 3, 2, 4] }, from: "a report" }), e);
+assert.equal(r.status, 200);
+const applied = (await r.json()).change;
+assert.ok(applied.id && applied.at);
+assert.deepEqual(applied.days, [1, 2, 3, 4, 5], "days sorted, no repeats");
+assert.equal((await (await worker.fetch(admin("/admin/reports"), e)).json()).reports.length, 0, "its report is cleared");
+let served = (await (await worker.fetch(new Request(R + "/schedule"), e)).json()).changes;
+assert.equal(served.length, 1);
+assert.deepEqual({ ...served[0], id: 0, at: 0 }, { id: 0, at: 0, ...fix, from: "a report" });
+// A removal, and a new show running past midnight.
+assert.equal((await worker.fetch(admin("/admin/apply", "POST", { change: { station: "hello-fm", days: [7], replaces: 1380, name: "" } }), e)).status, 200);
+assert.equal((await worker.fetch(admin("/admin/apply", "POST", { change: { station: "hello-fm", days: [6], replaces: null, name: "Night Drive", rj: "", start: 1410, end: 1500 } }), e)).status, 200);
+served = (await (await worker.fetch(new Request(R + "/schedule"), e)).json()).changes;
+assert.deepEqual(served.map((c) => [c.station, c.name, c.start, c.end]), [["big-fm", "BIG Madras Café", 600, 690], ["hello-fm", "", null, null], ["hello-fm", "Night Drive", 1410, 1500]]);
+// Bad changes are refused, and nothing is added.
+for (const bad of [
+  { ...fix, station: "bbc" },
+  { ...fix, days: [] },
+  { ...fix, days: [0] },
+  { ...fix, replaces: 1440 },
+  { ...fix, name: "x" },
+  { ...fix, name: "", replaces: null },
+  { ...fix, start: 700, end: 690 },
+  { ...fix, start: null },
+  { ...fix, end: 3000 },
+  { ...fix, rj: "r".repeat(61) },
+]) assert.equal((await worker.fetch(admin("/admin/apply", "POST", { change: bad }), e)).status, 400, JSON.stringify(bad).slice(0, 80));
+assert.equal((await (await worker.fetch(admin("/admin/changes"), e)).json()).changes.length, 3);
+// Undo.
+assert.equal((await worker.fetch(admin("/admin/changes/" + served[1].id + "/undo", "POST"), e)).status, 200);
+assert.equal((await worker.fetch(admin("/admin/changes/nope/undo", "POST"), e)).status, 404);
+assert.deepEqual((await (await worker.fetch(new Request(R + "/schedule"), e)).json()).changes.map((c) => c.name), ["BIG Madras Café", "Night Drive"]);
+// "Wrong show?" can now say which listed show it was about.
+assert.equal((await worker.fetch(post("/report", { ...good, slot: { day: 3, start: 1260, end: 1380 } }), e)).status, 201);
+assert.equal((await worker.fetch(post("/report", { ...good, slot: { day: 3 } }), e)).status, 400);
+
+// The review page's form starts from the report, and describes changes in words.
+{
+  const html = await (await worker.fetch(new Request(R + "/admin"), e)).text();
+  const js = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const doc = { getElementById: () => ({ hidden: false, value: "", textContent: "", replaceChildren() {}, append() {} }), createElement: () => ({ append() {} }) };
+  const fn = new Function("document", "localStorage", "navigator", "fetch", js + "; return { proposal, describe };");
+  const { proposal, describe } = fn(doc, { getItem: () => "", setItem() {}, removeItem() {} }, {}, async () => ({}));
+  assert.deepEqual(proposal({ station: "big-fm", kind: "edit", suggested: "A", rj: "B", slot: { day: 5, start: 600, end: 720 }, change: { day: 5, start: 600, end: 690 } }),
+    { station: "big-fm", name: "A", rj: "B", days: [5], replaces: 600, start: 600, end: 690 });
+  assert.deepEqual(proposal({ station: "big-fm", kind: "add", suggested: "A", rj: "", change: { day: 6, start: 1410, end: 1500 } }),
+    { station: "big-fm", name: "A", rj: "", days: [6], replaces: null, start: 1410, end: 1500 });
+  assert.deepEqual(proposal({ station: "big-fm", kind: "now", suggested: "A", rj: "", day: 2, minute: 700, slot: { day: 2, start: 600, end: 720 } }),
+    { station: "big-fm", name: "A", rj: "", days: [2], replaces: 600, start: 600, end: 720 });
+  assert.deepEqual(proposal({ station: "big-fm", suggested: "A", day: 2, minute: 700 }),
+    { station: "big-fm", name: "A", rj: "", days: [2], replaces: null, start: null, end: null }, "older reports: times to fill in");
+  assert.equal(describe(fix, "Big FM 92.7"), 'Big FM 92.7 · Mon–Fri: the show at 10:00 AM becomes "BIG Madras Café" (RJ Vignesh), 10:00 AM – 11:30 AM');
+  assert.equal(describe({ station: "hello-fm", days: [7], replaces: 1380, name: "" }, "Hello FM 106.4"), "Hello FM 106.4 · Sun: remove the show at 11:00 PM");
+  assert.equal(describe({ station: "hello-fm", days: [5, 6], replaces: null, name: "Night Drive", rj: "", start: 1410, end: 1500 }, "Hello FM 106.4"),
+    'Hello FM 106.4 · Fri, Sat: add "Night Drive", 11:30 PM – 1:00 AM');
+}
+
 // Streams still work alongside.
 globalThis.fetch = async () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "Content-Type": "audio/aacp" } });
 assert.equal((await worker.fetch(new Request(R + "/1"), e)).status, 200);

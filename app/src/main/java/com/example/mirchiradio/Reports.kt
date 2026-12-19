@@ -44,11 +44,10 @@ object Reports {
             "note" to note.trim().take(200),
             "app" to "android",
         ).map { (k, v) -> "\"$k\":${quote(v)}" }.toMutableList()
-        if (kind != Kind.NOW) {
-            fields += "\"kind\":\"${kind.name.lowercase()}\""
-            slot?.let { fields += "\"slot\":${it.json()}" }
-            change?.let { fields += "\"change\":${it.json()}" }
-        }
+        if (kind != Kind.NOW) fields += "\"kind\":\"${kind.name.lowercase()}\""
+        // A "now" report can carry the listed show's slot too, so it can be applied.
+        slot?.let { fields += "\"slot\":${it.json()}" }
+        if (kind != Kind.NOW) change?.let { fields += "\"change\":${it.json()}" }
         return "{" + fields.joinToString(",") + "}"
     }
 

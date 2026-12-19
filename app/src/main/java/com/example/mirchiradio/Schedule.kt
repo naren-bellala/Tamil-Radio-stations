@@ -47,7 +47,8 @@ object Schedule {
     private operator fun DayOfWeek.rangeTo(o: DayOfWeek): Set<DayOfWeek> =
         DayOfWeek.values().filter { it.value in this.value..o.value }.toSet()
 
-    private val shows: Map<String, List<Show>> = mapOf(
+    /** The schedule as typed in here; [shows] is this with the owner's approved changes. */
+    val base: Map<String, List<Show>> = mapOf(
         "radio-mirchi" to listOf(
             Show("Hello Chennai", "RJ Mirchi Suchi", MON_SAT, t(7), t(12)),
             Show("12 to 2 with Mirchi Ash", "RJ Mirchi Ash", MON_SAT, t(12), t(14)),
@@ -101,6 +102,11 @@ object Schedule {
             Show("Raakozhi", "RJ Vishnu", DAILY, t(23), t(26)),        // 11 PM - 2 AM
         ),
     )
+
+    @Volatile private var shows: Map<String, List<Show>> = base
+
+    /** Lays [changes] (from the relay, see [ScheduleChanges]) over [base]. */
+    fun use(changes: List<ScheduleChanges.Change>) { shows = ScheduleChanges.apply(base, changes) }
 
     fun now(): ZonedDateTime = ZonedDateTime.now(IST)
 

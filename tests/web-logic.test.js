@@ -62,6 +62,37 @@ for (const rgb of [[0xb7,0x1c,0x1c],[0xff,0xd6,0],[0xff,0xc1,0x07],[0x15,0x65,0x
 const img = (fill, n, patch, k) => { const a = []; for (let i = 0; i < n; i++) a.push(...(i < k ? patch : fill), 255); return a; };
 assert.deepEqual(L.primaryColor(img([200, 20, 20], 100, [255, 255, 255], 10)), [200, 20, 20]);
 assert.deepEqual(L.primaryColor(img([255, 255, 255], 100, [20, 60, 200], 30)), [20, 60, 200]);
+// Approved changes from the relay, laid over the built-in schedule.
+{
+  const big = ctx.window.TR_STATIONS.find((x) => x.id === "big-fm");
+  const changes = [
+    // Weekdays: BIG Madras Café (10 AM) now ends at 11:30.
+    { station: "big-fm", days: [1, 2, 3, 4, 5], replaces: 600, name: "BIG Madras Café", rj: "RJ V", start: 600, end: 690 },
+    // Sunday: Time Pass (12 PM) is gone.
+    { station: "big-fm", days: [7], replaces: 720, name: "" },
+    // Saturday: a new late show past midnight.
+    { station: "big-fm", days: [6], replaces: null, name: "Night Drive", rj: "", start: 1410, end: 1500 },
+    // Nonsense is skipped.
+    { station: "nope", days: [1], name: "X", start: 0, end: 60 },
+    { station: "big-fm", days: [], name: "X", start: 0, end: 60 },
+    { station: "big-fm", days: [1], name: "X", start: 60, end: 60 },
+    { station: "big-fm", days: [1], name: "" },
+  ];
+  const after = L.applyChanges(ctx.window.TR_STATIONS, changes);
+  const b = after.find((x) => x.id === "big-fm");
+  const fri = L.daySchedule(b, 5).map((x) => `${x.name} ${x.start}-${x.end} ${x.rj}`);
+  assert.ok(fri.includes("BIG Madras Café 600-690 RJ V"), fri.join("; "));
+  assert.equal(fri.filter((x) => x.startsWith("BIG Madras Café")).length, 1, "the old one is off Friday");
+  assert.ok(!L.daySchedule(b, 7).some((x) => x.name === "Time Pass"));
+  assert.ok(L.daySchedule(b, 6).some((x) => x.name === "Night Drive" && x.end === 1500));
+  // Night Drive is on air at 12:30 AM Sunday morning (it started Saturday).
+  assert.equal(L.currentShow(b, ist(13, 0, 30)).name, "Night Drive");
+  // Other stations, and the original list, are untouched.
+  const J = JSON.stringify;
+  assert.equal(J(after.find((x) => x.id === "hello-fm")), J(ctx.window.TR_STATIONS.find((x) => x.id === "hello-fm")));
+  assert.ok(big.shows.some((x) => x.name === "Time Pass" && x.days.includes(7)));
+  assert.equal(J(L.applyChanges(ctx.window.TR_STATIONS, null)), J(ctx.window.TR_STATIONS));
+}
 // Times for correcting a show in the Schedules tab.
 assert.equal(L.toClock(420), "07:00"); assert.equal(L.toClock(1560), "02:00"); assert.equal(L.toClock(1439), "23:59");
 assert.deepEqual(L.slotFrom(5, "07:00", "09:30"), { day: 5, start: 420, end: 570 });

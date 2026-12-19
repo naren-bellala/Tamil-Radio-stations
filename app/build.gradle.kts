@@ -48,4 +48,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast-framework:22.1.0")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json, for unit tests (Android's copy is only a stub off the phone).
+    testImplementation("org.json:json:20240303")
 }

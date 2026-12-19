@@ -107,6 +107,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Stations.init(this)
+        ScheduleChanges.load(this)
         Speakers.init(this)
         if (Build.VERSION.SDK_INT >= 33) {
             // So the playback notification (with its stop button) is shown.
@@ -772,7 +773,13 @@ class MainActivity : Activity() {
                 Reports.problem(show.text.toString())?.let { error.text = it; return@setOnClickListener }
                 send.isEnabled = false
                 error.text = ""
-                val body = Reports.payload(st.id, listed?.label(), show.text.toString(), rj.text.toString(), note.text.toString())
+                // The day the listed show started: yesterday if it runs on past midnight.
+                val slot = listed?.let {
+                    val minute = now.hour * 60 + now.minute
+                    val day = if (minute < it.start) now.dayOfWeek.minus(1) else now.dayOfWeek
+                    Reports.Slot(day.value, it.start, it.end)
+                }
+                val body = Reports.payload(st.id, listed?.label(), show.text.toString(), rj.text.toString(), note.text.toString(), slot = slot)
                 Thread {
                     val code = Reports.send(body)
                     runOnUiThread {
@@ -833,6 +840,15 @@ class MainActivity : Activity() {
         readVolume()
         refresh()
         updateRecording()
+        // Schedule corrections approved on the relay; redraw if any arrived.
+        ScheduleChanges.refresh(this) {
+            ui.post {
+                if (isDestroyed) return@post
+                showStation(Stations.all[selected])
+                refresh()
+                if (tab == 1) scheduleView.update(selected)
+            }
+        }
         updateSleep()
         if (tab == 2) recordingsView.update(Recordings.list(this))
     }

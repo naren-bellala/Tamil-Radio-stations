@@ -60,6 +60,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         Stations.init(this)
+        ScheduleChanges.load(this)
+        ScheduleChanges.refresh(this)
         exo = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder()
