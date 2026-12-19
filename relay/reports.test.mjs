@@ -109,6 +109,57 @@ assert.match(r.headers.get("Content-Type"), /text\/html/);
 const page = await r.text();
 assert.ok(page.includes("Schedule reports") && !page.includes("s3cret-key") && !page.includes("Hello Chennai"));
 
+// ---- Correcting a show in the Schedules tab, or adding one ----
+e = env();
+const edit = { ...good, kind: "edit", listed: "Hello Thamizhaa · RJ Balaji", suggested: "Hello Thamizhaa", rj: "RJ Balaji",
+  slot: { day: 5, start: 420, end: 600 }, change: { day: 5, start: 420, end: 540 } };
+assert.equal((await worker.fetch(post("/report", edit), e)).status, 201);
+const addShow = { ...good, kind: "add", listed: "", suggested: "Night Drive", rj: "RJ Vijay", change: { day: 6, start: 1380, end: 1560 } };
+assert.equal((await worker.fetch(post("/report", addShow), e)).status, 201);
+const saved = [...e.REPORTS.m.entries()].filter(([k]) => k.startsWith("report:")).map(([, v]) => JSON.parse(v));
+const ed = saved.find((x) => x.kind === "edit"), ad = saved.find((x) => x.kind === "add");
+assert.deepEqual([ed.day, ed.minute, ed.slot, ed.change], [5, 420, { day: 5, start: 420, end: 600 }, { day: 5, start: 420, end: 540 }]);
+assert.deepEqual([ad.day, ad.minute, ad.slot, ad.change.end], [6, 1380, undefined, 1560], "an add has no listed slot; runs past midnight");
+assert.equal(JSON.parse([...e.REPORTS.m.entries()].find(([k]) => k.startsWith("report:"))[1]).status, "pending");
+// A plain "what's on now" report is kind "now", as before.
+await worker.fetch(post("/report", good), e);
+assert.ok([...e.REPORTS.m.values()].some((v) => v.includes('"kind":"now"')));
+// Bad kinds and times: nothing stored.
+e = env();
+for (const bad of [
+  { ...edit, kind: "delete" },
+  { ...edit, slot: undefined },
+  { ...edit, change: undefined },
+  { ...addShow, change: undefined },
+  { ...edit, change: { day: 8, start: 420, end: 540 } },
+  { ...edit, change: { day: 5, start: 600, end: 540 } },
+  { ...edit, change: { day: 5, start: 420.5, end: 540 } },
+  { ...edit, change: { day: 5, start: -1, end: 540 } },
+  { ...edit, change: { day: 5, start: 0, end: 1500 } },
+  { ...edit, change: "7 to 9" },
+]) assert.equal((await worker.fetch(post("/report", bad), e)).status, 400, JSON.stringify(bad).slice(0, 80));
+assert.equal([...e.REPORTS.m.keys()].filter((k) => k.startsWith("report:")).length, 0);
+
+// The review page's script runs: build its list line for each kind with a stand-in page.
+{
+  const html = await (await worker.fetch(new Request(R + "/admin"), e)).text();
+  const js = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const els = {};
+  const doc = { getElementById: (id) => (els[id] ||= { hidden: false, value: "", textContent: "", replaceChildren() {}, append() {} }), createElement: () => ({ append() {} }) };
+  const store = { getItem: () => "", setItem() {}, removeItem() {} };
+  const fn = new Function("document", "localStorage", "navigator", "fetch", js + "; return line;");
+  const line = fn(doc, store, {}, async () => ({}));
+  const T = (x) => line({ stationTitle: "Big FM 92.7", rj: "", note: "", listed: "", ...x });
+  assert.equal(T({ kind: "edit", listed: "Hello Thamizhaa · RJ Balaji", suggested: "Hello Thamizhaa", rj: "RJ Balaji", slot: { day: 5, start: 420, end: 600 }, change: { day: 5, start: 420, end: 540 } }),
+    'Big FM 92.7 · Fri 7:00 AM – 10:00 AM (India time): listed "Hello Thamizhaa · RJ Balaji", should be "Hello Thamizhaa" (RJ Balaji) at 7:00 AM – 9:00 AM');
+  assert.equal(T({ kind: "edit", listed: "A · B", suggested: "C", slot: { day: 1, start: 60, end: 120 }, change: { day: 1, start: 60, end: 120 } }),
+    'Big FM 92.7 · Mon 1:00 AM – 2:00 AM (India time): listed "A · B", should be "C"', "same times: not repeated");
+  assert.equal(T({ kind: "add", suggested: "Night Drive", rj: "RJ Vijay", note: "weekends", change: { day: 6, start: 1380, end: 1560 } }),
+    'Big FM 92.7 · Sat (India time), new show: add "Night Drive" (RJ Vijay) at 11:00 PM – 2:00 AM · note: weekends');
+  assert.equal(T({ day: 2, minute: 615, listed: "X", suggested: "Y" }),
+    'Big FM 92.7 · Tue 10:15 AM (India time), heard live: listed "X", should be "Y"', "older reports have no kind");
+}
+
 // Streams still work alongside.
 globalThis.fetch = async () => new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "Content-Type": "audio/aacp" } });
 assert.equal((await worker.fetch(new Request(R + "/1"), e)).status, 200);

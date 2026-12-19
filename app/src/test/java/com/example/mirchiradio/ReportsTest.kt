@@ -38,4 +38,26 @@ class ReportsTest {
         assertTrue(Reports.outcome(-1).contains("connection"))
         assertTrue(Reports.outcome(429).contains("later"))
     }
+
+    @Test fun scheduleCorrections() {
+        assertEquals(
+            """{"station":"big-fm","listed":"Hello Thamizhaa · RJ Balaji","suggested":"Hello Thamizhaa","rj":"RJ Balaji","note":"","app":"android",""" +
+                """"kind":"edit","slot":{"day":5,"start":420,"end":600},"change":{"day":5,"start":420,"end":540}}""",
+            Reports.payload("big-fm", "Hello Thamizhaa · RJ Balaji", "Hello Thamizhaa", "RJ Balaji", "",
+                Reports.Kind.EDIT, Reports.Slot(5, 420, 600), Reports.Slot(5, 420, 540)),
+        )
+        assertEquals(
+            """{"station":"hello-fm","listed":"","suggested":"Night Drive","rj":"","note":"","app":"android",""" +
+                """"kind":"add","change":{"day":6,"start":1380,"end":1560}}""",
+            Reports.payload("hello-fm", null, "Night Drive", "", "", Reports.Kind.ADD, change = Reports.Slot(6, 1380, 1560)),
+        )
+    }
+
+    @Test fun times() {
+        assertEquals(Reports.Slot(1, 420, 540), Reports.times(1, 420, 540))
+        assertEquals(Reports.Slot(6, 1380, 1560), Reports.times(6, 1380, 120))  // ends after midnight
+        assertEquals(Reports.Slot(3, 1380, 1440), Reports.times(3, 1380, 0))  // ends at midnight
+        assertEquals(Reports.Slot(3, 1380, 1560), Reports.times(3, 1380, 1560))  // already past 1440
+        assertNull(Reports.times(2, 600, 600))
+    }
 }

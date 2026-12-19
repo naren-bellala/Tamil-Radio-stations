@@ -130,7 +130,10 @@ export default {
 };
 
 // ---- Schedule reports ------------------------------------------------------------
-// Listeners say what's really on air; the owner approves or rejects each report on
+// Listeners say what's really on air (kind "now"), correct a show in the Schedules
+// tab ("edit": its name, RJ or times) or add a missing one ("add"). Times are minutes
+// after midnight, India time, as in the app (an end past 1440 runs past midnight).
+// The owner approves or rejects each report on
 // /admin and updates the schedule in the app by hand. Reports are kept in KV:
 //   report:<time>-<random>  -> JSON report (status "pending" or "approved")
 //   rl:<address>:<hour>     -> reports sent from that address this hour (rate limit)
@@ -167,6 +170,14 @@ function text(v, max, required = false) {
   return t;
 }
 
+/** A slot {day: 1-7, start, end} with whole minutes, or null if invalid. */
+function slotOf(v) {
+  if (!v || typeof v !== "object") return null;
+  const ok = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+  if (!ok(v.day, 1, 7) || !ok(v.start, 0, 1439) || !ok(v.end, 1, 2880) || v.end <= v.start || v.end - v.start > 1440) return null;
+  return { day: v.day, start: v.start, end: v.end };
+}
+
 function sameText(a, b) {
   // Compares without returning early, so the key can't be guessed by timing.
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -198,8 +209,15 @@ async function reports(request, env, path) {
     const rj = text(body.rj, 60);
     const note = text(body.note, 200);
     const app = body.app === "android" ? "android" : "web";
-    if (!station || suggested === null || listed === null || rj === null || note === null) {
+    const kind = body.kind === undefined ? "now" : ["now", "edit", "add"].includes(body.kind) ? body.kind : null;
+    if (!station || suggested === null || listed === null || rj === null || note === null || kind === null) {
       return json({ error: "Please give the station and the show name (2–80 characters)." }, 400);
+    }
+    // edit: the slot as listed, and its times as they should be; add: the new show's times.
+    const slot = kind === "edit" ? slotOf(body.slot) : null;
+    const change = kind === "now" ? null : slotOf(body.change);
+    if ((kind === "edit" && !slot) || (kind !== "now" && !change)) {
+      return json({ error: "Please check the show's day and times." }, 400);
     }
 
     const now = new Date();
@@ -209,9 +227,12 @@ async function reports(request, env, path) {
     if (sent >= LIMIT_PER_HOUR) return json({ error: "Thanks, that's plenty for now. Please try again later." }, 429);
     await kv.put(rlKey, String(sent + 1), { expirationTtl: 3600 });
 
-    const { day, minute } = istNow(now);
+    // day and minute: when it was heard ("now"), or the listed slot's start (edit, add).
+    const { day, minute } = kind === "now" ? istNow(now) : { day: (slot || change).day, minute: (slot || change).start };
     const id = `report:${now.toISOString()}-${Math.random().toString(36).slice(2, 8)}`;
-    const report = { station, listed, suggested, rj, note, app, day, minute, at: now.toISOString(), status: "pending" };
+    const report = { station, kind, listed, suggested, rj, note, app, day, minute, at: now.toISOString(), status: "pending" };
+    if (slot) report.slot = slot;
+    if (change) report.change = change;
     await kv.put(id, JSON.stringify(report));
     return json({ ok: true }, 201);
   }
@@ -294,7 +315,20 @@ const ADMIN_PAGE = `<!DOCTYPE html>
 </div>
 <script>
 const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const time = (m) => { const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0"); return (h % 12 || 12) + ":" + mm + (h < 12 ? " AM" : " PM"); };
+const time = (m) => { m %= 1440; const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0"); return (h % 12 || 12) + ":" + mm + (h < 12 ? " AM" : " PM"); };
+const range = (s) => time(s.start) + " – " + time(s.end);
+const sameTimes = (a, b) => a && b && a.start === b.start && a.end === b.end;
+/** Where the report is about, and the new times if they changed. */
+function when(r) {
+  if (r.kind === "edit") return DAYS[r.slot.day] + " " + range(r.slot) + " (India time)";
+  if (r.kind === "add") return DAYS[r.change.day] + " (India time), new show";
+  return DAYS[r.day] + " " + time(r.minute) + " (India time), heard live";
+}
+function newTimes(r) {
+  if (r.kind === "add") return range(r.change);
+  if (r.kind === "edit" && !sameTimes(r.slot, r.change)) return range(r.change);
+  return "";
+}
 const $ = (id) => document.getElementById(id);
 let key = localStorage.getItem("tr.adminKey") || "";
 
@@ -307,14 +341,16 @@ async function api(path, opts = {}) {
 function show(loggedIn, msg) { $("login").hidden = loggedIn; $("app").hidden = !loggedIn; $("err").textContent = msg || ""; }
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
 function line(r) {
-  return r.stationTitle + " · " + DAYS[r.day] + " " + time(r.minute) + " (India time): " +
-    (r.listed ? "listed \\"" + r.listed + "\\", " : "") + "actually \\"" + r.suggested + "\\"" +
-    (r.rj ? " (" + r.rj + ")" : "") + (r.note ? " · note: " + r.note : "");
+  const t = newTimes(r);
+  return r.stationTitle + " · " + when(r) + ": " +
+    (r.listed ? "listed \\"" + r.listed + "\\", " : "") + (r.kind === "add" ? "add \\"" : "should be \\"") + r.suggested + "\\"" +
+    (r.rj ? " (" + r.rj + ")" : "") + (t ? " at " + t : "") + (r.note ? " · note: " + r.note : "");
 }
 function card(r) {
   const c = el("div", "card");
-  c.append(el("div", "meta", r.stationTitle + " · " + DAYS[r.day] + " " + time(r.minute) + " India time · sent " + new Date(r.at).toLocaleString() + " · " + r.app));
-  c.append(el("div", "sug", r.suggested + (r.rj ? " · " + r.rj : "")));
+  c.append(el("div", "meta", r.stationTitle + " · " + when(r) + " · sent " + new Date(r.at).toLocaleString() + " · " + r.app));
+  const t = newTimes(r);
+  c.append(el("div", "sug", (r.kind === "add" ? "Add: " : "") + r.suggested + (r.rj ? " · " + r.rj : "") + (t ? " · " + t : "")));
   if (r.listed) { const w = el("div", "meta"); w.append("Listed as: ", el("span", "was", r.listed)); c.append(w); }
   if (r.note) c.append(el("div", "meta", "Note: " + r.note));
   const row = el("div", "row");

@@ -62,6 +62,14 @@ for (const rgb of [[0xb7,0x1c,0x1c],[0xff,0xd6,0],[0xff,0xc1,0x07],[0x15,0x65,0x
 const img = (fill, n, patch, k) => { const a = []; for (let i = 0; i < n; i++) a.push(...(i < k ? patch : fill), 255); return a; };
 assert.deepEqual(L.primaryColor(img([200, 20, 20], 100, [255, 255, 255], 10)), [200, 20, 20]);
 assert.deepEqual(L.primaryColor(img([255, 255, 255], 100, [20, 60, 200], 30)), [20, 60, 200]);
+// Times for correcting a show in the Schedules tab.
+assert.equal(L.toClock(420), "07:00"); assert.equal(L.toClock(1560), "02:00"); assert.equal(L.toClock(1439), "23:59");
+assert.deepEqual(L.slotFrom(5, "07:00", "09:30"), { day: 5, start: 420, end: 570 });
+assert.deepEqual(L.slotFrom(6, "23:00", "02:00"), { day: 6, start: 1380, end: 1560 });
+assert.deepEqual(L.slotFrom(3, "23:00", "00:00"), { day: 3, start: 1380, end: 1440 });
+assert.equal(L.slotFrom(1, "07:00", "07:00"), null);
+assert.equal(L.slotFrom(1, "", "07:00"), null);
+assert.equal(L.slotFrom(1, "25:00", "07:00"), null);
 // Next show with its RJ.
 assert.match(L.nextLabel(st["suryan-fm"], ist(7, 8, 15), true), /^Next: Blade No\. 1 at 9:00 AM · RJ \S/);
 

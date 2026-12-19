@@ -148,6 +148,24 @@
     return `${sameHalf ? a.slice(0, -3) : a} – ${b}`;
   }
 
+  /** "HH:MM" (24-hour, for an <input type="time">) for a minute of the day. */
+  function toClock(minute) {
+    const m = ((minute % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  }
+
+  /**
+   * A show's slot from two "HH:MM" times: an end at or before the start runs past
+   * midnight (23:00-02:00 is 1380..1560). Null if a time is missing or both are equal.
+   */
+  function slotFrom(day, start, end) {
+    const parse = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+    const a = parse(start); let b = parse(end);
+    if (a === null || b === null || a === b) return null;
+    if (b < a) b += 1440;
+    return { day, start: a, end: b };
+  }
+
   /** When a sleep timer set at `date` should stop: after `minutes`, or at the end of `show`. */
   function sleepDeadline(date, minutes, show) {
     if (minutes !== "show") return date.getTime() + minutes * 60000;
@@ -157,7 +175,7 @@
     return date.getTime() + (show.end - m) * 60000 - date.getSeconds() * 1000;
   }
 
-  const api = { istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+  const api = { toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;
 })(this);

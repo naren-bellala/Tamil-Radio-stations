@@ -14,9 +14,13 @@ import java.util.Locale
 
 /**
  * The Schedules tab: pick a station (its logo) and a day; lists that day's shows with
- * their times (India time), marking the one on air now.
+ * their times (India time), marking the one on air now. The pencil on a show, or "Add a
+ * missing show", calls [onEdit] (station, day, the show or null) to suggest a correction.
  */
-class ScheduleView(context: Context) : LinearLayout(context) {
+class ScheduleView(
+    context: Context,
+    private val onEdit: (Int, DayOfWeek, Show?) -> Unit,
+) : LinearLayout(context) {
 
     private val dp = resources.displayMetrics.density
     /** null = follow the station selected in the player / today. */
@@ -66,7 +70,7 @@ class ScheduleView(context: Context) : LinearLayout(context) {
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (10 * dp).toInt(); bottomMargin = (10 * dp).toInt() })
         addView(slots)
         addView(Ui.text(context, 12f, Ui.FAINT, lines = 2).apply {
-            text = "India time. Unofficial: tap \"Wrong show?\" in the player if it's off."
+            text = "India time, unofficial. Tap ✎ to correct a show; changes are checked before they appear."
             setPadding((2 * dp).toInt(), (4 * dp).toInt(), 0, 0)
         })
     }
@@ -95,19 +99,31 @@ class ScheduleView(context: Context) : LinearLayout(context) {
         val list = Schedule.daySchedule(st.id, d)
         if (list.isEmpty()) {
             slots.addView(slot("", "No shows listed for ${d.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}",
-                "${st.title} plays music and shows we don't have times for.", false, Ui.LINE))
-            return
+                "${st.title} plays music and shows we don't have times for.", false, Ui.LINE, null))
         }
         val onAir = Schedule.current(st.id, now)
         for (s in list) {
             val live = d == today && onAir != null && onAir.name == s.name && onAir.start == s.start
-            slots.addView(slot(Schedule.formatRange(s.start, s.end), s.name, s.rj, live, Ui.accent(i)))
+            slots.addView(slot(Schedule.formatRange(s.start, s.end), s.name, s.rj, live, Ui.accent(i)) { onEdit(i, d, s) })
         }
+        slots.addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            background = Ui.card(dp, radius = 14f, fill = Color.TRANSPARENT, stroke = Ui.LINE, strokeDp = 1f)
+            addView(Ui.icon(context, R.drawable.ic_add, Ui.DIM), LayoutParams((20 * dp).toInt(), (20 * dp).toInt()).apply { marginEnd = (6 * dp).toInt() })
+            addView(Ui.text(context, 14f, Ui.DIM).apply { text = "Add a missing show" })
+            contentDescription = "Add a missing show on ${d.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onEdit(i, d, null) }
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() })
     }
 
-    private fun slot(time: String, name: String, rj: String, live: Boolean, accent: Int) = LinearLayout(context).apply {
+    private fun slot(time: String, name: String, rj: String, live: Boolean, accent: Int, edit: (() -> Unit)?) = LinearLayout(context).apply {
         orientation = HORIZONTAL
-        setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding((14 * dp).toInt(), (12 * dp).toInt(), (if (edit != null) 2 else 14).let { (it * dp).toInt() }, (12 * dp).toInt())
         background = Ui.card(dp, radius = 14f,
             fill = if (live) Color.argb(0x14, 255, 255, 255) else Ui.PANEL,
             stroke = if (live) accent else Ui.LINE, strokeDp = if (live) 1.5f else 1f)
@@ -128,6 +144,18 @@ class ScheduleView(context: Context) : LinearLayout(context) {
             })
             addView(Ui.text(context, 13f, Ui.DIM, lines = 2).apply { text = rj })
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (edit != null) addView(Ui.icon(context, R.drawable.ic_edit, Ui.FAINT).apply {
+            val p = (12 * dp).toInt()
+            setPadding(p, p, p, p)
+            contentDescription = "Correct $name"
+            isClickable = true
+            isFocusable = true
+            background = with(android.util.TypedValue()) {
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, this, true)
+                context.getDrawable(resourceId)
+            }
+            setOnClickListener { edit() }
+        }, LayoutParams((44 * dp).toInt(), (44 * dp).toInt()))
         contentDescription = "$time, $name, $rj" + if (live) ", on air now" else ""
     }.also { v ->
         v.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = (8 * dp).toInt() }

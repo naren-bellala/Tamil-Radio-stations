@@ -36,7 +36,10 @@ Or from a computer with Node: `npx wrangler deploy` in this folder (uses `wrangl
 
 ## Schedule reports (listeners correct the show name)
 
-The app and the web page have a "Wrong show? Tell us what's on" link. Reports are stored by
+The app and the web page have a "Wrong show? Tell us what's on" link under the player, and in
+the Schedules tab a ✎ on every show (to correct its name, RJ or times) and "Add a missing show".
+Each report says which kind it is: heard live (with the time it was sent), a correction (the show
+as listed and the times it should have) or a new show (its day and times). Reports are stored by
 this Worker, and you approve or reject them at **`https://<your-worker>.workers.dev/admin`**.
 Approving doesn't change the app by itself: copy the approved list from that page, update
 `Schedule.kt` (then run `tools/gen_web_data.py` and release), and mark them done.

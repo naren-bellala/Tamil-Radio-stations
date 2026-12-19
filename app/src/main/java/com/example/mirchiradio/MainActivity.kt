@@ -337,7 +337,7 @@ class MainActivity : Activity() {
             onDelete = ::confirmDelete,
             onAllow = { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST) },
         )
-        scheduleView = ScheduleView(this)
+        scheduleView = ScheduleView(this) { i, day, show -> showScheduleDialog(i, day, show) }
         tabs = listOf(
             "Live (${Stations.all.size})" to R.drawable.ic_live,
             "Schedules" to R.drawable.ic_calendar,
@@ -638,6 +638,100 @@ class MainActivity : Activity() {
      * "What's on right now?": the listener types the real show name; it goes to the
      * relay for the owner to approve (see Reports).
      */
+    /**
+     * Correct a show in the Schedules tab (its name, RJ or times), or add one that's
+     * missing ([show] null). It goes to the owner for review, like "Wrong show?".
+     */
+    private fun showScheduleDialog(station: Int, day: java.time.DayOfWeek, show: Show?) {
+        val st = Stations.all[station]
+        val p = (20 * dp).toInt()
+        val dayName = day.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val timeFmt = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)
+        fun label(m: Int?) = m?.let { java.time.LocalTime.of((it / 60) % 24, it % 60).format(timeFmt) } ?: "Pick a time"
+        fun field(hint: String, value: String, max: Int, lines: Int = 1) = android.widget.EditText(this).apply {
+            this.hint = hint
+            setText(value)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(max))
+            if (lines == 1) isSingleLine = true else { minLines = lines; gravity = Gravity.TOP or Gravity.START }
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+                (if (lines > 1) android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
+        }
+        val name = field("Show name, e.g. Hello Chennai", show?.name.orEmpty(), 80)
+        val rj = field("RJ (optional)", show?.rj.orEmpty(), 60)
+        val note = field(if (show == null) "Which days? Anything else? (optional)" else "Anything else? e.g. weekdays only (optional)", "", 200, lines = 2)
+        var start: Int? = show?.start
+        var end: Int? = show?.end?.let { it % (24 * 60) }
+        fun timeButton(title: String, get: () -> Int?, set: (Int) -> Unit) = android.widget.Button(this).apply {
+            isAllCaps = false
+            fun refresh() { text = "$title: ${label(get())}" }
+            refresh()
+            setOnClickListener {
+                val m = get() ?: 12 * 60
+                android.app.TimePickerDialog(this@MainActivity, { _, h, min -> set(h * 60 + min); refresh() }, m / 60 % 24, m % 60, false).show()
+            }
+        }
+        val startButton = timeButton("Starts", { start }) { start = it }
+        val endButton = timeButton("Ends", { end }) { end = it }
+        val error = TextView(this).apply { setTextColor(Color.rgb(0xC6, 0x28, 0x28)); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(p, (8 * dp).toInt(), p, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "${st.title} · $dayName, India time\n" +
+                    (show?.let { "We list: ${it.name} (${it.rj.ifEmpty { "no RJ" }}), ${Schedule.formatRange(it.start, it.end)}" }
+                        ?: "A show we don't list yet")
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(0, 0, 0, (8 * dp).toInt())
+            })
+            addView(name); addView(rj)
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(startButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(endButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            })
+            addView(note); addView(error)
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(if (show == null) "Add a missing show" else "Correct this show")
+            .setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Send", null)        // set below, so a mistake keeps the dialog open
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            val send = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            send.setOnClickListener {
+                Reports.problem(name.text.toString())?.let { error.text = it; return@setOnClickListener }
+                val s0 = start; val e0 = end
+                if (s0 == null || e0 == null) { error.text = "Please pick when it starts and ends."; return@setOnClickListener }
+                val change = Reports.times(day.value, s0, e0) ?: run { error.text = "It can't start and end at the same time."; return@setOnClickListener }
+                val listedSlot = show?.let { Reports.Slot(day.value, it.start, it.end) }
+                if (show != null && name.text.toString().trim() == show.name && rj.text.toString().trim() == show.rj &&
+                    change == listedSlot && note.text.isBlank()) {
+                    error.text = "Change the name, RJ or times first."
+                    return@setOnClickListener
+                }
+                send.isEnabled = false
+                error.text = ""
+                val body = Reports.payload(st.id, show?.label(), name.text.toString(), rj.text.toString(), note.text.toString(),
+                    if (show == null) Reports.Kind.ADD else Reports.Kind.EDIT, listedSlot, change)
+                Thread {
+                    val code = Reports.send(body)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        if (code == 200 || code == 201) {
+                            dialog.dismiss()
+                            android.widget.Toast.makeText(this, Reports.outcome(code), android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            error.text = Reports.outcome(code)
+                            send.isEnabled = true
+                        }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
+    }
+
     private fun showReportDialog() {
         val st = Stations.all[selected]
         val listed = Schedule.current(st.id)

@@ -174,11 +174,27 @@
   .days button[aria-pressed="true"] { background: #fff; color: var(--base0); font-weight: 600; border-color: #fff; }
   .sched { list-style: none; margin: 0; padding: 0; }
   .sched li {
-    display: grid; grid-template-columns: 148px 1fr; gap: 2px 12px; padding: 12px 14px; margin-bottom: 8px;
+    display: grid; grid-template-columns: 148px 1fr auto; gap: 2px 12px; padding: 12px 6px 12px 14px; margin-bottom: 8px;
     border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
   }
   .sched .time { grid-row: span 2; font-size: 13px; color: var(--dim); padding-top: 2px; }
-  .sched .sname { font-weight: 600; }
+  .sched .sname { font-weight: 600; grid-column: 2; }
+  .sched .rj { grid-column: 2; }
+  .sched .edit {
+    grid-column: 3; grid-row: 1 / span 2; align-self: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
+    background: none; cursor: pointer; display: grid; place-items: center;
+  }
+  .sched .edit:hover { background: rgba(255,255,255,.08); }
+  .sched .edit svg { width: 22px; height: 22px; fill: var(--faint); }
+  .add-show {
+    display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 12px; margin-bottom: 8px;
+    font: 14px system-ui, sans-serif; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
+  }
+  .add-show svg { width: 20px; height: 20px; fill: var(--dim); }
+  .add-show:hover { background: rgba(255,255,255,.05); }
+  dialog .times { display: flex; gap: 10px; }
+  dialog .times > div { flex: 1; }
+  dialog .times[hidden] { display: none; }
   .sched .rj { font-size: 13px; color: var(--dim); }
   .sched li.now { border-color: var(--c); background: rgba(255,255,255,.08); }
   .sched li.now .sname::after {
@@ -290,7 +306,8 @@
     <div class="chips" id="schedStations" aria-label="Station"></div>
     <div class="days" id="schedDays" aria-label="Day"></div>
     <ol class="sched" id="schedList"></ol>
-    <p class="sched-note">India time. Unofficial: tap "Wrong show?" in the player if it's off.</p>
+    <button class="add-show" id="addShow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>Add a missing show</button>
+    <p class="sched-note">India time, unofficial. Tap ✎ to correct a show; changes are checked before they appear.</p>
   </div>
 </aside>
 </div>
@@ -319,6 +336,10 @@
     <input id="rShow" maxlength="80" required autocomplete="off" placeholder="e.g. Hello Chennai">
     <label for="rRj">RJ (optional)</label>
     <input id="rRj" maxlength="60" autocomplete="off" placeholder="e.g. RJ Ram">
+    <div class="times" id="rTimes" hidden>
+      <div><label for="rStart">Starts (India time)</label><input id="rStart" type="time"></div>
+      <div><label for="rEnd">Ends</label><input id="rEnd" type="time"></div>
+    </div>
     <label for="rNote">Anything else? (optional)</label>
     <textarea id="rNote" maxlength="200" placeholder="e.g. it starts at 7 PM, not 6"></textarea>
     <p class="err" id="rErr" role="alert"></p>

@@ -15,7 +15,8 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Plays on Wi-Fi speakers: Google Cast (Nest, "Chromecast built-in") and DLNA/UPnP (Sonos, Denon/HEOS,
   Yamaha, Bose, smart TVs). The speaker streams by itself, so the phone can leave. (Not Amazon Echo or
   HomePod: they don't accept either.)
-- Listeners can report the show that's really on ("Wrong show?"); you approve reports on the relay's
+- Listeners can report the show that's really on ("Wrong show?"), correct any show's name, RJ or times
+  with the ✎ in the Schedules tab, or add a missing show; you approve reports on the relay's
   review page and update the schedule (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
 - Records a station to the phone's Music folder (up to an hour) with the red button next to Play, showing the
   time and file size as it goes.

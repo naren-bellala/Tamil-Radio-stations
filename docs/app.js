@@ -122,16 +122,20 @@
     const slots = L.daySchedule(s, day);
     if (!slots.length) {
       list.innerHTML = `<li class="empty-slot"><span class="time"></span><span class="sname">No shows listed for ${DAY_LONG[day]}</span><span class="rj">${s.title} plays music and shows we don't have times for.</span></li>`;
-      return;
     }
+    $("addShow").onclick = () => openEdit(i, day, null);
+    $("addShow").setAttribute("aria-label", `Add a missing show on ${DAY_LONG[day]}`);
     for (const slot of slots) {
       const li = document.createElement("li");
       const live = day === today && onAir && onAir.name === slot.name && onAir.start === slot.start;
       li.className = live ? "now" : "";
-      li.innerHTML = '<span class="time"></span><span class="sname"></span><span class="rj"></span>';
+      li.innerHTML = '<span class="time"></span><span class="sname"></span><span class="rj"></span>' +
+        '<button class="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>';
       li.children[0].textContent = L.formatRange(slot.start, slot.end);
       li.children[1].textContent = slot.name;
       li.children[2].textContent = slot.rj;
+      li.children[3].setAttribute("aria-label", `Correct ${slot.name}`);
+      li.children[3].addEventListener("click", () => openEdit(i, day, slot));
       list.appendChild(li);
     }
   }
@@ -458,24 +462,59 @@
   // the report goes to the relay, where the owner approves it and updates the app.
 
   const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  // What the open form is about: { station, listed, kind, day, slot (the show as listed) }.
   let reportFor = null;
-  $("reportBtn").addEventListener("click", () => {
-    const s = STATIONS[selected];
-    const show = L.currentShow(s, new Date());
-    const { day, minute } = L.istNow(new Date());
-    reportFor = { station: s.id, listed: show ? `${show.name} · ${show.rj}` : "" };
-    $("reportCtx").textContent = `${s.title} · ${DAYS[day]} ${L.formatTime(minute)} India time` +
-      (show ? ` · We list: ${show.name} (${show.rj})` : " · Nothing listed now");
+  function openReport(title, ctx, values) {
+    $("reportTitle").textContent = title;
+    $("reportCtx").textContent = ctx;
+    $("rShow").value = values.name || "";
+    $("rRj").value = values.rj || "";
+    $("rNote").value = "";
+    $("rNote").placeholder = values.notePlaceholder;
+    $("rTimes").hidden = !values.times;
+    $("rStart").value = values.start || "";
+    $("rEnd").value = values.end || "";
     $("rErr").textContent = "";
     $("rSend").disabled = false;
     $("report").showModal();
     $("rShow").focus();
+  }
+  /** The Schedules tab's pencil (a listed show) or "Add a missing show" (slot null). */
+  function openEdit(i, day, slot) {
+    const s = STATIONS[i];
+    reportFor = { station: s.id, listed: slot ? `${slot.name} · ${slot.rj}` : "", kind: slot ? "edit" : "add", day,
+      slot: slot ? { day, start: slot.start, end: slot.end } : null, was: slot };
+    openReport(slot ? "Correct this show" : "Add a missing show",
+      `${s.title} · ${DAY_LONG[day]}, India time · ` +
+        (slot ? `We list: ${slot.name} (${slot.rj || "no RJ"}), ${L.formatRange(slot.start, slot.end)}` : "A show we don't list yet"),
+      { name: slot?.name, rj: slot?.rj, times: true, start: slot ? L.toClock(slot.start) : "", end: slot ? L.toClock(slot.end) : "",
+        notePlaceholder: slot ? "e.g. weekdays only" : "e.g. which days it's on" });
+  }
+  $("reportBtn").addEventListener("click", () => {
+    const s = STATIONS[selected];
+    const show = L.currentShow(s, new Date());
+    const { day, minute } = L.istNow(new Date());
+    reportFor = { station: s.id, listed: show ? `${show.name} · ${show.rj}` : "", kind: "now" };
+    openReport("What's on right now?", `${s.title} · ${DAYS[day]} ${L.formatTime(minute)} India time` +
+      (show ? ` · We list: ${show.name} (${show.rj})` : " · Nothing listed now"),
+      { notePlaceholder: "e.g. it starts at 7 PM, not 6" });
   });
   $("rCancel").addEventListener("click", () => $("report").close());
   $("reportForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const suggested = $("rShow").value.trim();
     if (suggested.length < 2) { $("rErr").textContent = "Please type the show's name."; return; }
+    const rj = $("rRj").value.trim(), note = $("rNote").value.trim();
+    const { kind, day, slot, was, station, listed } = reportFor;
+    const body = { station, listed, suggested, rj, note, app: "web" };
+    if (kind !== "now") {
+      const change = L.slotFrom(day, $("rStart").value, $("rEnd").value);
+      if (!change) { $("rErr").textContent = "Please give when it starts and ends (not the same time)."; return; }
+      if (was && suggested === was.name && rj === was.rj && change.start === slot.start && change.end === slot.end && !note) {
+        $("rErr").textContent = "Change the name, RJ or times first."; return;
+      }
+      Object.assign(body, { kind, change }, slot ? { slot } : {});
+    }
     if (!relayReady) { $("rErr").textContent = "Reports aren't set up yet."; return; }
     $("rSend").disabled = true;
     $("rErr").textContent = "";
@@ -483,7 +522,7 @@
       const r = await fetch(`${RELAY}/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...reportFor, suggested, rj: $("rRj").value.trim(), note: $("rNote").value.trim(), app: "web" }),
+        body: JSON.stringify(body),
       });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Couldn't send. Please try again.");
       $("report").close();
