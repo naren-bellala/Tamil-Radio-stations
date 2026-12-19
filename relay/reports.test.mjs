@@ -186,6 +186,9 @@ assert.equal((await worker.fetch(admin("/admin/apply", "POST", { change: { stati
 assert.equal((await worker.fetch(admin("/admin/apply", "POST", { change: { station: "hello-fm", days: [6], replaces: null, name: "Night Drive", rj: "", start: 1410, end: 1500 } }), e)).status, 200);
 served = (await (await worker.fetch(new Request(R + "/schedule"), e)).json()).changes;
 assert.deepEqual(served.map((c) => [c.station, c.name, c.start, c.end]), [["big-fm", "BIG Madras Café", 600, 690], ["hello-fm", "", null, null], ["hello-fm", "Night Drive", 1410, 1500]]);
+// A new show is served as replacing any listed show at its start, so v2.8 shows it in place of that one.
+assert.equal(served[2].replaces, 1410);
+assert.equal((await (await worker.fetch(admin("/admin/changes"), e)).json()).changes[2].replaces, null, "stored as applied");
 // Bad changes are refused, and nothing is added.
 for (const bad of [
   { ...fix, station: "bbc" },

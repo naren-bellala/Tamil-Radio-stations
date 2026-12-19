@@ -60,10 +60,10 @@ object ScheduleChanges {
         val out = base.mapValues { it.value.toMutableList() }.toMutableMap()
         for (c in changes) {
             val list = out[c.station] ?: continue
-            if (c.replaces != null) {
-                val kept = list.mapNotNull { s -> if (s.start == c.replaces) s.copy(days = s.days - c.days).takeIf { it.days.isNotEmpty() } else s }
-                list.clear(); list.addAll(kept)
-            }
+            // The listed show it replaces, and any at the new start: a show there takes its place.
+            fun gone(s: Show) = s.start == c.replaces || (c.name.isNotEmpty() && s.start == c.start)
+            val kept = list.mapNotNull { s -> if (gone(s)) s.copy(days = s.days - c.days).takeIf { it.days.isNotEmpty() } else s }
+            list.clear(); list.addAll(kept)
             if (c.name.isNotEmpty()) list += Show(c.name, c.rj, c.days, c.start, c.end)
         }
         return out

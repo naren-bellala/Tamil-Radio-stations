@@ -165,11 +165,11 @@
       const adds = typeof c.name === "string" && c.name.length > 0;
       if (adds && !(int(c.start, 0, 1439) && int(c.end, 1, 2880) && c.end > c.start)) continue;
       if (!adds && replaces === null) continue;
-      if (replaces !== null) {
-        st.shows = st.shows
-          .map((x) => (x.start === replaces ? { ...x, days: x.days.filter((d) => !c.days.includes(d)) } : x))
-          .filter((x) => x.days.length);
-      }
+      // The listed show it replaces, and any at the new start: a show there takes its place.
+      const gone = (x) => x.start === replaces || (adds && x.start === c.start);
+      st.shows = st.shows
+        .map((x) => (gone(x) ? { ...x, days: x.days.filter((d) => !c.days.includes(d)) } : x))
+        .filter((x) => x.days.length);
       if (adds) st.shows.push({ name: c.name, rj: typeof c.rj === "string" ? c.rj : "", days: [...c.days], start: c.start, end: c.end });
     }
     return stations.map((s) => out.get(s.id));

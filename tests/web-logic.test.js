@@ -92,6 +92,14 @@ assert.deepEqual(L.primaryColor(img([255, 255, 255], 100, [20, 60, 200], 30)), [
   assert.equal(J(after.find((x) => x.id === "hello-fm")), J(ctx.window.TR_STATIONS.find((x) => x.id === "hello-fm")));
   assert.ok(big.shows.some((x) => x.name === "Time Pass" && x.days.includes(7)));
   assert.equal(J(L.applyChanges(ctx.window.TR_STATIONS, null)), J(ctx.window.TR_STATIONS));
+  // A show added at a listed show's start takes its place that day: Night Drive, not Club Mirchi
+  // (7 PM - 12 AM), on Saturdays.
+  const m = L.applyChanges(ctx.window.TR_STATIONS, [
+    { station: "radio-mirchi", days: [6], replaces: null, name: "Night Drive", rj: "", start: 1140, end: 1440 },
+  ]).find((x) => x.id === "radio-mirchi");
+  assert.deepEqual(L.daySchedule(m, 6).filter((x) => x.start === 1140).map((x) => x.name).join(), "Night Drive");
+  assert.equal(L.currentShow(m, ist(19, 20, 0)).name, "Night Drive", "Saturday 8 PM");
+  assert.equal(L.currentShow(m, ist(18, 20, 0)).name, "Club Mirchi", "Friday 8 PM");
 }
 // Times for correcting a show in the Schedules tab.
 assert.equal(L.toClock(420), "07:00"); assert.equal(L.toClock(1560), "02:00"); assert.equal(L.toClock(1439), "23:59");

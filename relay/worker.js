@@ -226,7 +226,10 @@ async function reports(request, env, path) {
 
   if (path === "/schedule") {
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed" }, 405);
-    const changes = JSON.parse((await kv.get(CHANGES)) || "[]");
+    // A show at the same start as a listed one takes its place on those days, so an added
+    // show doesn't end up hidden behind the listed one (apps from v2.8 read "replaces").
+    const changes = JSON.parse((await kv.get(CHANGES)) || "[]")
+      .map((c) => (c.name && c.replaces == null ? { ...c, replaces: c.start } : c));
     return new Response(JSON.stringify({ changes }), {
       headers: { ...corsHeaders(), "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
     });

@@ -52,6 +52,15 @@ class ScheduleChangesTest {
         assertTrue(Schedule.daySchedule("big-fm", SUNDAY).any { it.name == "Time Pass" })
     }
 
+    @Test fun addedAtAListedStart() {
+        // Night Drive added for Saturdays 7 PM - 12 AM, where Club Mirchi is listed.
+        Schedule.use(listOf(ScheduleChanges.Change("radio-mirchi", setOf(SATURDAY), null, "Night Drive", "", 1140, 1440)))
+        assertEquals(listOf("Night Drive"), Schedule.daySchedule("radio-mirchi", SATURDAY).filter { it.start == 1140 }.map { it.name })
+        assertEquals("Night Drive", Schedule.current("radio-mirchi", ZonedDateTime.of(2026, 12, 19, 20, 0, 0, 0, Schedule.IST))?.name)
+        assertEquals("Club Mirchi", Schedule.current("radio-mirchi", ZonedDateTime.of(2026, 12, 18, 20, 0, 0, 0, Schedule.IST))?.name)
+        Schedule.use(emptyList())
+    }
+
     private operator fun java.time.DayOfWeek.rangeTo(o: java.time.DayOfWeek) =
         java.time.DayOfWeek.values().filter { it.value in value..o.value }.toSet()
 }
