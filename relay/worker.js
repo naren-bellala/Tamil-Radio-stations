@@ -371,6 +371,10 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   .days { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .days label { font-size: 14px; color: #222; }
   .msg { color: #c62828; font-size: 13px; }
+  .will { font-size: 14px; background: #f3efe9; border-radius: 8px; padding: 8px 10px; }
+  .will.warn { background: #fdecea; }
+  input:disabled { background: #eee; color: #999; }
+  select { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
   .empty { color: #777; }
   textarea { width: 100%; height: 120px; font-size: 13px; }
 </style></head><body><main>
@@ -385,6 +389,10 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   <h2>Waiting for review</h2>
   <p class="meta">Check each one, fix it if needed, then Apply: the app and the web page show it within about an hour, no update needed.</p>
   <div id="pending"></div>
+  <h2>Make a change yourself</h2>
+  <p class="meta">Correct a show, add one or remove one without waiting for a report.</p>
+  <div class="row"><select id="newStation"></select><button class="plain" id="newChange">New change</button></div>
+  <div id="own"></div>
   <h2>Live changes</h2>
   <p class="meta">Applied on top of the schedule built into the app. Undo takes one back.</p>
   <div id="changes"></div>
@@ -452,6 +460,18 @@ function describe(c, title) {
     "\\"" + c.name + "\\"" + (c.rj ? " (" + c.rj + ")" : "") + ", " + range(c);
 }
 
+/** What a change from the form will do, in words, and whether it looks wrong. */
+function preview(c, title) {
+  if (!c.days.length) return { text: "nothing yet: tick at least one day.", warn: true };
+  if (!c.name) {
+    if (c.replaces === null) return { text: "nothing yet: give a show name, or the start of the listed show to remove.", warn: true };
+    return { text: describe(c, title) + " (nothing in its place).", warn: true };
+  }
+  if (c.start === null || c.end === null) return { text: "nothing yet: set when it starts and ends.", warn: true };
+  const long = c.end - c.start > 12 * 60;
+  return { text: describe(c, title) + (long ? ". That's over 12 hours: check AM and PM." : "."), warn: long };
+}
+
 /** The editable form under a report; on Apply it sends the change. */
 function form(r, done) {
   const p = proposal(r);
@@ -464,10 +484,11 @@ function form(r, done) {
   const days = el("div", "days");
   const boxes = DAYS.slice(1).map((d, i) => { const b = Object.assign(el("input"), { type: "checkbox", checked: p.days.includes(i + 1) }); const l = el("label"); l.append(b, " " + d); days.append(l); return b; });
   field("Days", days, true);
-  const replaces = field("Replaces the listed show starting at (empty: a new show)", Object.assign(el("input"), { type: "time", value: p.replaces === null ? "" : clock(p.replaces) }));
+  const replaces = field("Replaces the listed show starting at (empty: none; a show at the same start is replaced anyway)", Object.assign(el("input"), { type: "time", value: p.replaces === null ? "" : clock(p.replaces) }));
   const remove = Object.assign(el("input"), { type: "checkbox" });
-  const rl = el("label"); rl.append(remove, " Just remove that listed show");
+  const rl = el("label"); rl.append(remove, " Only remove that listed show (nothing goes in its place)");
   field("", rl);
+  const will = el("div", "will wide"); f.append(will);
   const msg = el("div", "msg wide"); f.append(msg);
   f.read = () => {
     const rep = parseClock(replaces.value);
@@ -477,6 +498,16 @@ function form(r, done) {
     if (s !== null && e !== null && e <= s) e += 1440;     // runs past midnight
     return { ...c, name: name.value.trim(), rj: rj.value.trim(), start: s, end: e };
   };
+  // Says in words what Apply will do, as the form is changed.
+  const update = () => {
+    for (const i of [name, rj, start, end]) i.disabled = remove.checked;
+    const w = preview(f.read(), stationTitle(r.station));
+    will.textContent = "Apply will: " + w.text;
+    will.className = "will wide" + (w.warn ? " warn" : "");
+  };
+  f.addEventListener("input", update);
+  f.addEventListener("change", update);
+  update();
   f.msg = msg;
   return f;
 }
@@ -516,8 +547,35 @@ function changeCard(ch, title) {
   return c;
 }
 
+let titles = {};
+function stationTitle(id) { return titles[id] || id; }
+/** A blank form for a change of your own, for one station. */
+function ownCard(station) {
+  const c = el("div", "card");
+  c.append(el("div", "sug", "New change · " + stationTitle(station)));
+  const f = form({ station, suggested: "", rj: "", day: (new Date(Date.now() + 330 * 60000).getUTCDay() + 6) % 7 + 1 });
+  c.append(f);
+  const row = el("div", "row");
+  const apply = el("button", "ok", "Apply to schedule");
+  apply.onclick = async () => {
+    apply.disabled = true; f.msg.textContent = "";
+    try { await api("/admin/apply", { method: "POST", body: JSON.stringify({ change: f.read(), from: "made on the review page" }) }); c.remove(); load(); }
+    catch (e) { apply.disabled = false; f.msg.textContent = e.message; }
+  };
+  const cancel = el("button", "plain", "Cancel");
+  cancel.onclick = () => c.remove();
+  row.append(apply, cancel);
+  c.append(row);
+  return c;
+}
+$("newChange").onclick = () => { if ($("newStation").value) $("own").prepend(ownCard($("newStation").value)); };
+
 async function load() {
   const [{ reports, stations }, { changes }] = await Promise.all([api("/admin/reports"), api("/admin/changes")]);
+  titles = stations;
+  if (!$("newStation").options.length) {
+    $("newStation").replaceChildren(...Object.entries(stations).map(([id, t]) => Object.assign(el("option", "", t), { value: id })));
+  }
   show(true);
   $("pending").replaceChildren(...(reports.length ? reports.map(reportCard) : [el("p", "empty", "Nothing waiting.")]));
   const newest = changes.slice().reverse();

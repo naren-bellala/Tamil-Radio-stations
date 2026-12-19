@@ -216,8 +216,8 @@ assert.equal((await worker.fetch(post("/report", { ...good, slot: { day: 3 } }),
   const html = await (await worker.fetch(new Request(R + "/admin"), e)).text();
   const js = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const doc = { getElementById: () => ({ hidden: false, value: "", textContent: "", replaceChildren() {}, append() {} }), createElement: () => ({ append() {} }) };
-  const fn = new Function("document", "localStorage", "navigator", "fetch", js + "; return { proposal, describe };");
-  const { proposal, describe } = fn(doc, { getItem: () => "", setItem() {}, removeItem() {} }, {}, async () => ({}));
+  const fn = new Function("document", "localStorage", "navigator", "fetch", js + "; return { proposal, describe, preview };");
+  const { proposal, describe, preview } = fn(doc, { getItem: () => "", setItem() {}, removeItem() {} }, {}, async () => ({}));
   assert.deepEqual(proposal({ station: "big-fm", kind: "edit", suggested: "A", rj: "B", slot: { day: 5, start: 600, end: 720 }, change: { day: 5, start: 600, end: 690 } }),
     { station: "big-fm", name: "A", rj: "B", days: [5], replaces: 600, start: 600, end: 690 });
   assert.deepEqual(proposal({ station: "big-fm", kind: "add", suggested: "A", rj: "", change: { day: 6, start: 1410, end: 1500 } }),
@@ -230,6 +230,16 @@ assert.equal((await worker.fetch(post("/report", { ...good, slot: { day: 3 } }),
   assert.equal(describe({ station: "hello-fm", days: [7], replaces: 1380, name: "" }, "Hello FM 106.4"), "Hello FM 106.4 · Sun: remove the show at 11:00 PM");
   assert.equal(describe({ station: "hello-fm", days: [5, 6], replaces: null, name: "Night Drive", rj: "", start: 1410, end: 1500 }, "Hello FM 106.4"),
     'Hello FM 106.4 · Fri, Sat: add "Night Drive", 11:30 PM – 1:00 AM');
+  // The form says what Apply will do, and flags what looks wrong.
+  const nd = { station: "radio-mirchi", days: [6], replaces: 1140, name: "Night Drive", rj: "Mirchi Jithu", start: 1140, end: 1440 };
+  assert.deepEqual(preview(nd, "Radio Mirchi 98.3"),
+    { text: 'Radio Mirchi 98.3 · Sat: the show at 7:00 PM becomes "Night Drive" (Mirchi Jithu), 7:00 PM – 12:00 AM.', warn: false });
+  assert.deepEqual(preview({ ...nd, name: "", rj: "", start: null, end: null }, "Radio Mirchi 98.3"),
+    { text: "Radio Mirchi 98.3 · Sat: remove the show at 7:00 PM (nothing in its place).", warn: true });
+  assert.equal(preview({ ...nd, start: 1260, end: 2160 }, "Radio Mirchi 98.3").warn, true, "9 PM - 12 PM: over 12 hours");
+  assert.match(preview({ ...nd, days: [] }).text, /tick at least one day/);
+  assert.match(preview({ ...nd, start: null }).text, /starts and ends/);
+  assert.match(preview({ ...nd, name: "", replaces: null }).text, /give a show name/);
 }
 
 // Streams still work alongside.

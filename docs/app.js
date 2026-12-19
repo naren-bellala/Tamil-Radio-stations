@@ -513,6 +513,7 @@
     if (kind !== "now") {
       const change = L.slotFrom(day, $("rStart").value, $("rEnd").value);
       if (!change) { $("rErr").textContent = "Please give when it starts and ends (not the same time)."; return; }
+      if (change.end - change.start > 12 * 60) { $("rErr").textContent = "That's over 12 hours: check AM and PM."; return; }
       if (was && suggested === was.name && rj === was.rj && change.start === slot.start && change.end === slot.end && !note) {
         $("rErr").textContent = "Change the name, RJ or times first."; return;
       }

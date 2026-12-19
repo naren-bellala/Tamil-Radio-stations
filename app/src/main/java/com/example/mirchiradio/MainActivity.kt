@@ -705,6 +705,7 @@ class MainActivity : Activity() {
                 val s0 = start; val e0 = end
                 if (s0 == null || e0 == null) { error.text = "Please pick when it starts and ends."; return@setOnClickListener }
                 val change = Reports.times(day.value, s0, e0) ?: run { error.text = "It can't start and end at the same time."; return@setOnClickListener }
+                if (change.end - change.start > 12 * 60) { error.text = "That's over 12 hours: check AM and PM."; return@setOnClickListener }
                 val listedSlot = show?.let { Reports.Slot(day.value, it.start, it.end) }
                 if (show != null && name.text.toString().trim() == show.name && rj.text.toString().trim() == show.rj &&
                     change == listedSlot && note.text.isBlank()) {

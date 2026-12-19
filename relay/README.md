@@ -44,7 +44,9 @@ this Worker, and you review them at **`https://<your-worker>.workers.dev/admin`*
 
 Each report opens as a form, filled in from what the listener sent: name, RJ, times, days, and
 which listed show it replaces (by its start time), or "just remove that listed show". Fix anything
-that's off and press **Apply**, or **Reject**. Applied changes are kept by the Worker and served
+that's off and press **Apply**, or **Reject**. Under each form a line says in words what Apply will
+do (and warns about a show over 12 hours, usually AM/PM mixed up). To make a change without a
+report, pick the station under **Make a change yourself** and press **New change**. Applied changes are kept by the Worker and served
 to everyone at `/schedule`; the app (from v2.8) and the web page lay them over the built-in
 schedule, so they show up within about an hour, with no release. The app keeps a copy, so they
 also work offline and in Android Auto. **Live changes** on the same page lists what's applied,
