@@ -5,7 +5,8 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 
 - Plays in the background with notification and lock-screen controls.
 - Shows up in Android Auto as a media app; next/previous switches station; voice ("play Suryan FM").
-- Shows each station's logo, the current program and RJ (from a built-in weekly schedule) and the next show.
+- Shows each station's logo, the current program and RJ (from a built-in weekly schedule, kept up to date by
+  listeners' corrections) and the next show.
 - Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a big Play/Stop button with
   previous/next, and a background that takes its colour from the station's logo.
 - Tabs: **Live** (every station's current show, RJ and how far through it is), **Schedules** (each station's
@@ -15,9 +16,10 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 - Plays on Wi-Fi speakers: Google Cast (Nest, "Chromecast built-in") and DLNA/UPnP (Sonos, Denon/HEOS,
   Yamaha, Bose, smart TVs). The speaker streams by itself, so the phone can leave. (Not Amazon Echo or
   HomePod: they don't accept either.)
-- Listeners can report the show that's really on ("Wrong show?"), correct any show's name, RJ or times
-  with the ✎ in the Schedules tab, or add a missing show. On the relay's review page you check each one and press Apply, and the
-  app and web page pick up the change within the hour, with no new release (see [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name)).
+- Listeners can fix the schedule: report the show that's really on ("Wrong show?"), correct any show's
+  name, RJ or times with the ✎ in the Schedules tab, or add a missing show. You check each report on the
+  relay's review page and press Apply; the app (v2.8 and later) and the web page pick up the change within
+  the hour, with no new release. See [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name).
 - Records a station to the phone's Music folder (up to an hour) with the red button next to Play, showing the
   time and file size as it goes.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
@@ -47,12 +49,12 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   </tr>
   <tr>
     <td align="center" valign="top"><img width="260" alt="Live tab: every station with its current show, RJ, end time and progress" src="screenshots/android-live.jpg" /></td>
-    <td align="center" valign="top"><img width="260" alt="Schedules tab: pick a station and a day to see its shows" src="screenshots/android-schedules.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Schedules tab: pick a station and a day to see its shows, with a pencil on each show to correct it and an Add a missing show button" src="screenshots/android-schedules.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Recordings tab: past recordings with station, show, date, length and size, and share and delete buttons" src="screenshots/android-recordings.jpg" /></td>
   </tr>
   <tr>
     <td valign="top">What's on every station now, and how far through the show it is. Tap one to play it.</td>
-    <td valign="top">Any station's shows for any day of the week, with the one on air marked.</td>
+    <td valign="top">Any station's shows for any day of the week, with the one on air marked. Tap ✎ to correct a show, or add a missing one.</td>
     <td valign="top">Your recordings (Android app): tap to play, or share or delete.</td>
   </tr>
 </table>
@@ -154,6 +156,8 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 |---|---|
 | `app/src/main/java/.../Stations.kt` | Station list: name, stream URL, logo |
 | `app/src/main/java/.../Schedule.kt` | Weekly program schedules (India time) and their sources |
+| `app/src/main/java/.../ScheduleChanges.kt` | Approved corrections from the relay, laid over `Schedule.kt` (a copy is kept for offline) |
+| `app/src/main/java/.../Reports.kt` | Sending "Wrong show?", correction and new-show reports to the relay |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
@@ -168,7 +172,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
 | `docs/` | Web player (`index.html`, `app.js`; `data.js` is generated) |
-| `relay/` | Cloudflare Worker that serves the streams over https for the web player |
+| `relay/` | Cloudflare Worker: streams over https for the web player, schedule reports, review page and applied changes |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
 
 To add a station: a line in `Stations.kt`, a logo in `drawable-nodpi/`, optionally a schedule in
@@ -189,7 +193,9 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 Web player tests (Node 18+): `node tests/web-logic.test.js`, `node relay/worker.test.mjs` and
 `node relay/reports.test.mjs`.
 After changing `Stations.kt` or `Schedule.kt`, run `python3 tools/gen_web_data.py` so the web
-page gets the same data.
+page gets the same data. Corrections applied on the relay's review page don't need either: they're
+served at `/schedule` and both apps lay them over the built-in schedule. If you fold them into
+`Schedule.kt` (the review page's **Copy list**), undo them on the review page once that release is out.
 
 ## Releasing
 
@@ -210,4 +216,5 @@ page. Don't publish APKs signed with it on an app store.
 ## Caveats
 
 - Schedules were typed in by hand from advertising-agency listings (bookmyad.com,
-  excellentpublicity.com), not official station schedules.
+  excellentpublicity.com), not official station schedules. Listeners' corrections, once you apply
+  them, fix them over time.
