@@ -76,7 +76,7 @@ Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tabl
 built-in tape deck. Everything works the same as in the usual look, and **Modern look** on the
 name plate switches back. The app remembers your choice; switching doesn't stop playback, a
 recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
-radio at its volume; never recorded or sent to a speaker). They follow Android's **Touch sounds** setting: on to hear them, off for silence.
+radio at its volume; never recorded or sent to a speaker).
 
 <table>
   <tr>

@@ -3,7 +3,6 @@ package com.example.mirchiradio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
-import android.provider.Settings
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
@@ -13,8 +12,7 @@ import kotlin.math.sin
 /**
  * The Radio look's clicks and clacks. The sounds are made here (no audio files),
  * played quietly over the radio at the media volume, on the phone only (never recorded
- * or cast), and only
- * while Android's "Touch sounds" setting is on.
+ * or cast). They always play, whatever Android's "Touch sounds" setting.
  */
 object RadioSounds {
     const val RATE = 44100
@@ -117,12 +115,7 @@ object RadioSounds {
 
     fun play(kind: Kind) {
         val p = pool ?: return
-        if (!touchSoundsOn()) return
         val id = synchronized(ids) { ids[kind] } ?: return
         p.play(id, 1f, 1f, 1, 0, 1f)
     }
-
-    private fun touchSoundsOn() = try {
-        Settings.System.getInt(app.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1) != 0
-    } catch (e: Exception) { true }
 }
