@@ -101,6 +101,11 @@ class MainActivity : Activity() {
         override fun run() { refresh(); ui.postDelayed(this, 30_000) }
     }
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    /** The Modern look's root; the Radio look ([radio]) is built the first time it's chosen. */
+    private lateinit var modernRoot: View
+    private var radio: RadioSkin? = null
+    private var wide = false
+    private var update: Updates.Release? = null
     private val controller: MediaController?
         get() = controllerFuture?.takeIf { it.isDone }?.get()
 
@@ -119,7 +124,7 @@ class MainActivity : Activity() {
         // Wide and not portrait-tall: station list on the left, player on the right,
         // split in half so the fold of a book-style foldable falls between them.
         val cfg = resources.configuration
-        val wide = cfg.screenWidthDp >= 600 && cfg.screenWidthDp >= cfg.screenHeightDp * 0.8f
+        wide = cfg.screenWidthDp >= 600 && cfg.screenWidthDp >= cfg.screenHeightDp * 0.8f
         val screenW = resources.displayMetrics.widthPixels.let { if (wide) it / 2 else it }
         selected = Stations.lastIndex(this)
         tab = getSharedPreferences("radio", MODE_PRIVATE).getInt("tab", 0)
@@ -150,6 +155,8 @@ class MainActivity : Activity() {
                 addView(Ui.text(this@MainActivity, 20f, Color.WHITE, bold = true).apply { text = "Tamil Radio" })
                 addView(headerSub)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(roundButton(R.drawable.ic_radio, "Switch to Radio look") { setLook(radio = true) },
+                LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
             addView(castButton, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
             addView(roundButton(R.drawable.ic_share, "Share Tamil Radio") { shareApp() }, LinearLayout.LayoutParams(iconSize, iconSize))
         }
@@ -258,6 +265,7 @@ class MainActivity : Activity() {
             contentDescription = "Volume"
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(b: android.widget.SeekBar, v: Int, fromUser: Boolean) {
+                    radio?.setVolume(v, b.max)
                     if (!fromUser) return
                     if (volumeOnSpeaker) Speakers.setVolume(v)
                     else audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0)
@@ -431,6 +439,7 @@ class MainActivity : Activity() {
         // Until the system reports its bars (insets), pad as if there were none.
         topBar.setPadding(pad, (12 * dp).toInt(), pad, (12 * dp).toInt())
         pads(0, 0, 0)
+        modernRoot = root
         setContentView(root)
 
         showTab(tab)
@@ -441,7 +450,80 @@ class MainActivity : Activity() {
         updateRecording()
         updateSleep()
         checkForUpdate(version)
+        if (getSharedPreferences("radio", MODE_PRIVATE).getString("look", "modern") == "radio") setLook(radio = true)
         if (savedInstanceState == null) Crash.pending(this)?.let { showCrashDialog(it) }
+    }
+
+    /** Switches between the Modern and Radio looks. Playback, recording and speakers carry on. */
+    private fun setLook(radio: Boolean) {
+        getSharedPreferences("radio", MODE_PRIVATE).edit().putString("look", if (radio) "radio" else "modern").apply()
+        if (!radio) {
+            this.radio?.closePanels()
+            setContentView(modernRoot)
+            modernRoot.requestApplyInsets()
+            return
+        }
+        val skin = this.radio ?: RadioSkin(this, wide, radioActions).also { this.radio = it }
+        setContentView(skin)
+        skin.requestApplyInsets()
+        renderRadio()
+        skin.renderRecording()
+        skin.renderSleep()
+        skin.setVolume(volume.progress, volume.max)
+        skin.refreshTapes()
+        update?.let { skin.showUpdate(it.version) }
+    }
+
+    /** Feeds the Radio look the same values the Modern look shows. */
+    private fun renderRadio() {
+        val r = radio ?: return
+        r.render(RadioState(
+            selected = selected,
+            playing = lastPlaying,
+            live = liveBadge.visibility == View.VISIBLE,
+            title = title.text.toString(),
+            subtitle = artist.text.toString(),
+            next = next.text.toString().takeIf { next.visibility == View.VISIBLE && it.isNotEmpty() },
+            status = status.text.toString(),
+            casting = Speakers.target != null,
+            playEnabled = playButton.isEnabled,
+        ))
+    }
+
+    private fun updateRecordings() {
+        if (tab == 2) recordingsView.update(Recordings.list(this))
+        radio?.refreshTapes()
+    }
+
+    private val radioActions = object : RadioSkin.Actions {
+        override fun pick(index: Int) = pickStation(index)
+        override fun tune(index: Int) = tuneTo(index)
+        override fun togglePlay() = this@MainActivity.togglePlay()
+        override fun record() = onRecordTapped()
+        override fun openSaved() { Recorder.lastSaved?.let { s -> s.uri?.let { openRecording(it, s.mime, s.name) } } }
+        override fun sleep() = showSleepDialog()
+        override fun cast() = showSpeakerDialog()
+        override fun share() = shareApp()
+        override fun wrongShow() = showReportDialog()
+        override fun editSchedule(station: Int, day: java.time.DayOfWeek, show: Show?) = showScheduleDialog(station, day, show)
+        override fun setVolume(level: Int) {
+            volume.progress = level
+            if (volumeOnSpeaker) Speakers.setVolume(level)
+            else audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, level, 0)
+        }
+        override fun openRecording(item: Recordings.Item) = openRecording(item.uri, item.mime, item.name)
+        override fun shareRecording(item: Recordings.Item) = this@MainActivity.shareRecording(item)
+        override fun deleteRecording(item: Recordings.Item) = confirmDelete(item)
+        override fun allowStorage() = requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST)
+        override fun useModern() = setLook(radio = false)
+        override fun openUpdate() { update?.let { openUpdatePage(it) } }
+    }
+
+    @Deprecated("Back closes the Radio look's drawer first")
+    override fun onBackPressed() {
+        if (radio?.parent != null && radio?.closePanels() == true) return
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     private fun showTab(i: Int) {
@@ -500,6 +582,7 @@ class MainActivity : Activity() {
             android.content.res.ColorStateList.valueOf(if (on) Ui.LIVE else Color.argb(0xDD, 255, 255, 255))
         sleepButton.getChildAt(0).contentDescription =
             if (on) "Sleep timer: stops in ${SleepTimer.minutesLeft} minutes" else "Sleep timer"
+        radio?.renderSleep()
     }
 
     /** Points the volume slider at the phone (music volume) or the Wi-Fi speaker. */
@@ -537,16 +620,21 @@ class MainActivity : Activity() {
                 if (isDestroyed) return@runOnUiThread
                 updateButton.text = "⬆  Update available: v${release.version}"
                 updateButton.contentDescription = "Update available, version ${release.version}. Opens the download page."
-                updateButton.setOnClickListener {
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)))
-                    } catch (e: ActivityNotFoundException) {
-                        status.text = release.pageUrl
-                    }
-                }
+                update = release
+                updateButton.setOnClickListener { openUpdatePage(release) }
                 updateButton.visibility = View.VISIBLE
+                radio?.showUpdate(release.version)
             }
         }.start()
+    }
+
+    private fun openUpdatePage(release: Updates.Release) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)))
+        } catch (e: ActivityNotFoundException) {
+            status.text = release.pageUrl
+            renderRadio()
+        }
     }
 
     /**
@@ -861,9 +949,11 @@ class MainActivity : Activity() {
                     override fun onEvents(player: Player, events: Player.Events) = refresh()
                     override fun onPlayerError(error: PlaybackException) {
                         status.text = "Stream error: ${error.errorCodeName}. Tap Play to retry."
+                        renderRadio()
                     }
                 })
                 playButton.isEnabled = true
+                renderRadio()
                 ui.post(tick)
             }, MoreExecutors.directExecutor())
         }
@@ -890,10 +980,11 @@ class MainActivity : Activity() {
                 showStation(Stations.all[selected])
                 refresh()
                 if (tab == 1) scheduleView.update(selected)
+                radio?.refreshSchedule()
             }
         }
         updateSleep()
-        if (tab == 2) recordingsView.update(Recordings.list(this))
+        updateRecordings()
     }
 
     override fun onPause() {
@@ -971,7 +1062,7 @@ class MainActivity : Activity() {
         val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
         when (requestCode) {
             REQUEST_STORAGE -> if (granted) onRecordTapped() else toast("To record, allow Tamil Radio to save files to your Music folder.")
-            REQUEST_LIST -> if (granted) recordingsView.update(Recordings.list(this))
+            REQUEST_LIST -> if (granted) updateRecordings()
         }
     }
 
@@ -979,7 +1070,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_DELETE) {
             if (resultCode == RESULT_OK) toast("Recording deleted")
-            recordingsView.update(Recordings.list(this))
+            updateRecordings()
         }
     }
 
@@ -999,7 +1090,7 @@ class MainActivity : Activity() {
                 try {
                     if (Recordings.delete(this, item, REQUEST_DELETE)) {
                         toast("Recording deleted")
-                        recordingsView.update(Recordings.list(this))
+                        updateRecordings()
                     }
                 } catch (e: Exception) {
                     toast("Couldn't delete it: ${e.message ?: e.javaClass.simpleName}")
@@ -1065,9 +1156,10 @@ class MainActivity : Activity() {
                 recordInfo.setOnClickListener { saved?.let { s -> s.uri?.let { u -> openRecording(u, s.mime, s.name) } } }
                 // Shown after a recording, until the next one; hidden before the first.
                 recordStatus.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-                if (tab == 2) recordingsView.update(Recordings.list(this))
+                updateRecordings()
             }
         }
+        radio?.renderRecording()
     }
 
     private fun openRecording(uri: Uri, mime: String, name: String) {
@@ -1080,8 +1172,10 @@ class MainActivity : Activity() {
     }
 
     /** The carousel moved to the next (+1) or previous (-1) station. */
-    private fun onCarouselSwipe(@Suppress("UNUSED_PARAMETER") direction: Int) {
-        val target = carousel.index
+    private fun onCarouselSwipe(@Suppress("UNUSED_PARAMETER") direction: Int) = tuneTo(carousel.index)
+
+    /** Moves to station [target]: switches live if something's playing, else just selects it. */
+    private fun tuneTo(target: Int) {
         Speakers.target?.let { speaker ->
             val wasPlaying = Speakers.isActive
             selectOnly(target)
@@ -1160,6 +1254,7 @@ class MainActivity : Activity() {
         artist.text = Stations.subtitleNow(st)
         setNext(st)
         showArt(Stations.logo(st))
+        renderRadio()
     }
 
     private fun setNext(st: Station) {
@@ -1176,9 +1271,15 @@ class MainActivity : Activity() {
             Schedule.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)) + " IST"
         liveList.update(selected, if (playing) selected else null)
         if (tab == 1) scheduleView.update(selected)
+        renderRadio()
     }
 
     private fun refresh() {
+        refreshModern()
+        renderRadio()
+    }
+
+    private fun refreshModern() {
         castButton.setImageResource(if (Speakers.target != null) R.drawable.ic_cast_connected else R.drawable.ic_cast)
         if (volumeOnSpeaker != (Speakers.target != null)) readVolume()
         updateSleep()
