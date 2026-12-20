@@ -3,6 +3,7 @@
 // The radio streams are plain http on port 8002, which browsers won't play on an
 // https page. This Worker passes them through over https:
 //   https://<your-worker>.workers.dev/1   ->   http://radios.crabdance.com:8002/1
+//   https://<your-worker>.workers.dev/1.mp4  the same AAC audio as MP4, for Cast speakers
 // Only the station channels below are relayed, so it can't be used as a general proxy.
 // Needs the "allow_custom_ports" compatibility flag (see wrangler.toml / README).
 //
@@ -81,6 +82,129 @@ function alignToFrames(body) {
   }));
 }
 
+// ---- MP4 for Cast speakers -----------------------------------------------------
+// Four stations send HE-AAC (AAC+) whose ADTS headers only describe the core: 22 kHz
+// AAC-LC. The rest (SBR, which doubles it to 44.1 kHz) is found while decoding. Some
+// Cast speakers (a Samsung soundbar, for one) play a few seconds and then give up when
+// it turns up. /<channel>.mp4 sends the same audio as fragmented MP4 whose header says
+// HE-AAC at 44.1 kHz from the start. The audio isn't re-encoded: each frame is copied
+// without its ADTS header. Fragments of about 2 seconds keep the CPU time down.
+
+const FRAMES_PER_FRAGMENT = 43;   // 2 s at 22.05 kHz
+const SAMPLE_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+
+function box(type, ...parts) {
+  let n = 8; for (const p of parts) n += p.length;
+  const out = new Uint8Array(n), v = new DataView(out.buffer);
+  v.setUint32(0, n); for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  let at = 8; for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+function bytes(...words) {         // [value, size in bytes] pairs, big-endian
+  const n = words.reduce((a, [, size]) => a + size, 0);
+  const out = new Uint8Array(n); let at = 0;
+  for (const [value, size] of words) {
+    for (let i = size - 1; i >= 0; i--) out[at + i] = Math.floor(value / 2 ** (8 * (size - 1 - i))) & 255;
+    at += size;
+  }
+  return out;
+}
+const full = (type, version, flags, ...parts) => box(type, bytes([version, 1], [flags, 3]), ...parts);
+const MATRIX = bytes([0x10000, 4], [0, 4], [0, 4], [0, 4], [0x10000, 4], [0, 4], [0, 4], [0, 4], [0x40000000, 4]);
+function descriptor(tag, ...parts) {
+  const body = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let at = 0;
+  for (const p of parts) { body.set(p, at); at += p.length; }
+  return Uint8Array.of(tag, body.length, ...body);      // all ours are under 128 bytes
+}
+
+/** AudioSpecificConfig: plain AAC, or HE-AAC (explicit SBR, double the rate). */
+export function audioConfig(profile, rateIndex, channels, sbr) {
+  if (!sbr) return Uint8Array.of(((profile + 1) << 3) | (rateIndex >> 1), ((rateIndex & 1) << 7) | (channels << 3));
+  // 5 (SBR) | rate | channels | output rate | 2 (AAC-LC) | 000, padded to 32 bits.
+  const bits = (5 << 27) | (rateIndex << 23) | (channels << 19) | ((rateIndex - 3) << 15) | (2 << 10);
+  return bytes([bits >>> 0, 4]);
+}
+
+/** ftyp + moov for one AAC track. */
+export function mp4Header(profile, rateIndex, channels, sbr) {
+  const rate = SAMPLE_RATES[rateIndex] * (sbr ? 2 : 1);
+  const asc = audioConfig(profile, rateIndex, channels, sbr);
+  const esds = full("esds", 0, 0, descriptor(3, bytes([1, 2], [0, 1]),
+    descriptor(4, bytes([0x40, 1], [0x15, 1], [0, 3], [0, 4], [0, 4]), descriptor(5, asc)),
+    descriptor(6, Uint8Array.of(2))));
+  const mp4a = box("mp4a", bytes([0, 6], [1, 2], [0, 8], [channels || 2, 2], [16, 2], [0, 4], [rate * 65536, 4]), esds);
+  const empty = (t) => full(t, 0, 0, bytes([0, 4]));
+  const stbl = box("stbl", full("stsd", 0, 0, bytes([1, 4]), mp4a), empty("stts"), empty("stsc"),
+    full("stsz", 0, 0, bytes([0, 4], [0, 4])), empty("stco"));
+  const minf = box("minf", full("smhd", 0, 0, bytes([0, 4])),
+    box("dinf", full("dref", 0, 0, bytes([1, 4]), full("url ", 0, 1))), stbl);
+  const mdia = box("mdia", full("mdhd", 0, 0, bytes([0, 4], [0, 4], [rate, 4], [0, 4], [0x55c4, 2], [0, 2])),
+    full("hdlr", 0, 0, bytes([0, 4]), new TextEncoder().encode("soun"), bytes([0, 12]), new TextEncoder().encode("Sound\0")), minf);
+  const trak = box("trak", full("tkhd", 0, 3, bytes([0, 4], [0, 4], [1, 4], [0, 4], [0, 4], [0, 8], [0, 2], [0, 2], [0x0100, 2], [0, 2]),
+    MATRIX, bytes([0, 4], [0, 4])), mdia);
+  const moov = box("moov", full("mvhd", 0, 0, bytes([0, 4], [0, 4], [1000, 4], [0, 4], [0x10000, 4], [0x0100, 2], [0, 10]),
+    MATRIX, bytes([0, 24], [2, 4])), trak,
+    box("mvex", full("trex", 0, 0, bytes([1, 4], [1, 4], [sbr ? 2048 : 1024, 4], [0, 4], [0, 4]))));
+  const ftyp = box("ftyp", new TextEncoder().encode("iso6"), bytes([0, 4]), new TextEncoder().encode("iso6mp41"));
+  const out = new Uint8Array(ftyp.length + moov.length); out.set(ftyp); out.set(moov, ftyp.length);
+  return out;
+}
+
+/** moof + mdat: `count` frames (raw AAC, sizes in `sizes`, back to back in `data`), the first at `time`. */
+function mp4Fragment(seq, time, sizes, count, data, dataLength) {
+  const trunLength = 20 + 4 * count, trafLength = 8 + 16 + 20 + trunLength, moofLength = 8 + 16 + trafLength;
+  const out = new Uint8Array(moofLength + 8 + dataLength), v = new DataView(out.buffer);
+  let at = 0;
+  const head = (n, t) => { v.setUint32(at, n); for (let i = 0; i < 4; i++) out[at + 4 + i] = t.charCodeAt(i); at += 8; };
+  head(moofLength, "moof");
+  head(16, "mfhd"); v.setUint32(at, 0); v.setUint32(at + 4, seq); at += 8;
+  head(trafLength, "traf");
+  head(16, "tfhd"); v.setUint32(at, 0x020000); v.setUint32(at + 4, 1); at += 8;               // default-base-is-moof
+  head(20, "tfdt"); v.setUint32(at, 0x01000000); v.setUint32(at + 4, Math.floor(time / 2 ** 32)); v.setUint32(at + 8, time >>> 0); at += 12;
+  head(trunLength, "trun"); v.setUint32(at, 0x000201); v.setUint32(at + 4, count); v.setUint32(at + 8, moofLength + 8); at += 12;
+  for (let i = 0; i < count; i++) { v.setUint32(at, sizes[i]); at += 4; }
+  head(8 + dataLength, "mdat");
+  out.set(data.subarray(0, dataLength), at);
+  return out;
+}
+
+/** Turns an ADTS (AAC) byte stream into fragmented MP4; `sbr` for HE-AAC. */
+export function toMp4(body, sbr) {
+  let pending = new Uint8Array(0), started = false, seq = 0, time = 0, duration = sbr ? 2048 : 1024;
+  let data = new Uint8Array(64 * 1024), dataLength = 0, count = 0;
+  const sizes = new Uint32Array(FRAMES_PER_FRAGMENT);
+  return body.pipeThrough(new TransformStream({
+    transform(chunk, out) {
+      let d = chunk;
+      if (pending.length) { d = new Uint8Array(pending.length + chunk.length); d.set(pending); d.set(chunk, pending.length); }
+      let k = 0;
+      while (k + 9 <= d.length) {
+        if (d[k] !== 0xff || (d[k + 1] & 0xf6) !== 0xf0) { k++; continue; }   // resync on anything else
+        const len = ((d[k + 3] & 3) << 11) | (d[k + 4] << 3) | (d[k + 5] >> 5);
+        const headerLength = d[k + 1] & 1 ? 7 : 9;
+        if (len <= headerLength || ((d[k + 2] >> 2) & 15) > 11) { k++; continue; }
+        if (k + len > d.length) break;
+        if (!started) {
+          started = true;
+          const rateIndex = (d[k + 2] >> 2) & 15;
+          if (rateIndex < 3) { sbr = false; duration = 1024; }            // no room to double it
+          out.enqueue(mp4Header(d[k + 2] >> 6, rateIndex, ((d[k + 2] & 1) << 2) | (d[k + 3] >> 6), sbr));
+        }
+        const n = len - headerLength;
+        if (dataLength + n > data.length) { const bigger = new Uint8Array(2 * (dataLength + n)); bigger.set(data.subarray(0, dataLength)); data = bigger; }
+        data.set(d.subarray(k + headerLength, k + len), dataLength);
+        dataLength += n; sizes[count++] = n;
+        k += len;
+        if (count === FRAMES_PER_FRAGMENT) {
+          out.enqueue(mp4Fragment(++seq, time, sizes, count, data, dataLength));
+          time += duration * count; count = 0; dataLength = 0;
+        }
+      }
+      pending = d.slice(k);
+    },
+  }));
+}
+
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -101,7 +225,9 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed", { status: 405, headers: corsHeaders() });
     }
-    const channel = path.replace(/^\/+|\/+$/g, "");
+    const name = path.replace(/^\/+|\/+$/g, "");
+    const mp4 = name.endsWith(".mp4");                  // for Cast speakers, see toMp4
+    const channel = mp4 ? name.slice(0, -4) : name;
     if (!CHANNELS.has(channel)) {
       return new Response("Not found", { status: 404, headers: corsHeaders() });
     }
@@ -119,10 +245,15 @@ export default {
     }
 
     const headers = new Headers(corsHeaders());
-    // The server says "audio/aacp"; browsers know "audio/aac".
-    const type = (upstream.headers.get("Content-Type") || "audio/aac").replace("audio/aacp", "audio/aac");
-    headers.set("Content-Type", type);
+    const upstreamType = upstream.headers.get("Content-Type") || "audio/aac";
     headers.set("Cache-Control", "no-store");
+    if (mp4 && upstreamType.startsWith("audio/aac")) {
+      headers.set("Content-Type", "audio/mp4");
+      // "audio/aacp" is HE-AAC: say so in the MP4 header.
+      return new Response(request.method === "HEAD" ? null : toMp4(upstream.body, upstreamType === "audio/aacp"), { status: 200, headers });
+    }
+    // The server says "audio/aacp"; browsers know "audio/aac". (An MP3 station's .mp4 is just its MP3.)
+    headers.set("Content-Type", upstreamType.replace("audio/aacp", "audio/aac"));
     // After the first whole frame the audio passes straight through, so it uses
     // almost no CPU time.
     return new Response(request.method === "HEAD" ? null : alignToFrames(upstream.body), { status: 200, headers });

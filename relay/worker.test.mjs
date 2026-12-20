@@ -1,6 +1,6 @@
 // Run: node relay/worker.test.mjs   (no dependencies; Node 18+)
 import assert from "node:assert/strict";
-import worker, { firstFrame } from "./worker.js";
+import worker, { firstFrame, audioConfig } from "./worker.js";
 
 const calls = [];
 globalThis.fetch = async (url, init) => {
@@ -63,5 +63,48 @@ for (const [stream, type] of [[aacStream, "audio/aacp"], [mp3Stream, "audio/mpeg
 const odd = new Uint8Array(70000).map((_, i) => i % 251);
 globalThis.fetch = async () => new Response(chunked(odd, 4096), { status: 200, headers: { "Content-Type": "audio/aac" } });
 assert.deepEqual(new Uint8Array(await (await worker.fetch(req("/1"))).arrayBuffer()), odd);
+
+// ---- /<channel>.mp4: the AAC audio as fragmented MP4, for Cast speakers. ----
+// Top-level boxes, and the boxes inside one.
+const boxes = (d, from = 0, to = d.length) => { const out = []; const v = new DataView(d.buffer, d.byteOffset);
+  for (let at = from; at + 8 <= to;) { const n = v.getUint32(at); out.push({ type: String.fromCharCode(...d.subarray(at + 4, at + 8)), at, n }); at += n; } return out; };
+const hex = (d) => [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+assert.equal(hex(audioConfig(1, 7, 2, true)), "2b920800", "HE-AAC: SBR, 22.05 kHz core, stereo, 44.1 kHz out, AAC-LC");
+assert.equal(hex(audioConfig(1, 7, 2, false)), "1390", "AAC-LC, 22.05 kHz, stereo");
+{
+  // 100 frames of different sizes, some with a CRC (9-byte header), joined mid-frame.
+  const frames = Array.from({ length: 100 }, (_, i) => {
+    const f = adts(200 + (i % 7) * 13);
+    for (let j = 7; j < f.length; j++) f[j] = (i + j) & 255;
+    if (i % 10 === 3) { f[1] = 0xf0; }                 // protection_absent = 0: header is 9 bytes
+    return f;
+  });
+  const payload = (f) => f.subarray(f[1] & 1 ? 7 : 9);
+  globalThis.fetch = async () => new Response(chunked(cat(junk, ...frames), 97), { status: 200, headers: { "Content-Type": "audio/aacp" } });
+  const res = await worker.fetch(req("/1.mp4"));
+  assert.equal(res.headers.get("Content-Type"), "audio/mp4");
+  const got = new Uint8Array(await res.arrayBuffer());
+  const top = boxes(got);
+  assert.deepEqual(top.map((b) => b.type), ["ftyp", "moov", "moof", "mdat", "moof", "mdat"], "header, then 2-second fragments (43 frames)");
+  assert.ok(hex(got.subarray(top[1].at, top[1].at + top[1].n)).includes("05042b920800"), "moov says HE-AAC");
+  const v = new DataView(got.buffer);
+  const all = [];
+  for (const [f, moof] of [[0, top[2]], [1, top[4]]]) {
+    const mdat = top[3 + 2 * f];
+    const traf = boxes(got, moof.at + 8, moof.at + moof.n).find((b) => b.type === "traf");
+    const inner = boxes(got, traf.at + 8, traf.at + traf.n);
+    const tfdt = inner.find((b) => b.type === "tfdt"), trun = inner.find((b) => b.type === "trun");
+    assert.equal(v.getUint32(tfdt.at + 16), f * 43 * 2048, "times run on");
+    assert.equal(v.getUint32(trun.at + 12), 43);
+    assert.equal(v.getUint32(trun.at + 16), mdat.at + 8 - moof.at, "data offset points into the mdat");
+    for (let i = 0; i < 43; i++) assert.equal(v.getUint32(trun.at + 20 + 4 * i), payload(frames[f * 43 + i]).length);
+    all.push(got.subarray(mdat.at + 8, mdat.at + mdat.n));
+  }
+  assert.deepEqual(cat(...all), cat(...frames.slice(0, 86).map(payload)), "the audio, copied without ADTS headers");
+  // An MP3 station's .mp4 is its MP3, as before; unknown names are still refused.
+  globalThis.fetch = async () => new Response(chunked(mp3Stream, 97), { status: 200, headers: { "Content-Type": "audio/mpeg" } });
+  assert.deepEqual(new Uint8Array(await (await worker.fetch(req("/2.mp4"))).arrayBuffer()), mp3Stream.slice(junk.length));
+  for (const bad of ["/9.mp4", "/1.mp3", "/.mp4", "/1.mp4.mp4"]) assert.equal((await worker.fetch(req(bad))).status, 404, bad);
+}
 
 console.log("relay tests passed");

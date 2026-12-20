@@ -325,24 +325,40 @@ object Speakers {
         cast?.sessionManager?.endCurrentSession(true)
     }
 
-    private fun loadOnCast(session: CastSession) {
+    /** True while the speaker is trying the MP4 version of an AAC station (see [castStream]). */
+    private var castTryingMp4 = false
+    private var fellBackAt = 0L
+
+    private fun loadOnCast(session: CastSession, mp4: Boolean = true) {
         val client = session.remoteMediaClient ?: run { set(State.ERROR, "The speaker isn't ready. Try again."); return }
         val st = Stations.all[stationIndex]
-        val channel = st.streamUrl.substringAfterLast('/')
+        val (url, type) = castStream(RELAY, st, mp4)
+        castTryingMp4 = type == "audio/mp4"
         val md = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
             putString(MediaMetadata.KEY_TITLE, st.title)
             putString(MediaMetadata.KEY_ARTIST, Stations.subtitleNow(st))
             addImage(WebImage(Uri.parse(logoUrl(stationIndex))))
         }
-        val info = MediaInfo.Builder("$RELAY/$channel")
+        val info = MediaInfo.Builder(url)
             .setStreamType(MediaInfo.STREAM_TYPE_LIVE)
-            .setContentType(StationFormat.of(st).mime)
+            .setContentType(type)
             .setMetadata(md)
             .build()
         client.unregisterCallback(castStatus)
         client.registerCallback(castStatus)
         client.load(MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build())
-            .setResultCallback { r -> if (!r.status.isSuccess && target is Speaker.Cast) set(State.ERROR, "The speaker couldn't play this station.") }
+            .setResultCallback { r -> if (!r.status.isSuccess && target is Speaker.Cast) castFailed(session) }
+    }
+
+    /** A speaker that won't take the MP4 gets the plain stream; otherwise it's an error. */
+    private fun castFailed(session: CastSession? = cast?.sessionManager?.currentCastSession) {
+        if (castTryingMp4 && session != null && session.isConnected) {
+            castTryingMp4 = false; fellBackAt = android.os.SystemClock.elapsedRealtime()
+            loadOnCast(session, mp4 = false)
+        } else if (android.os.SystemClock.elapsedRealtime() - fellBackAt > 5_000) {
+            // (Not the same failure reported twice, which would hide the fallback.)
+            set(State.ERROR, "The speaker couldn't play this station.")
+        }
     }
 
     private val castStatus = object : RemoteMediaClient.Callback() {
@@ -353,7 +369,7 @@ object Speakers {
                 MediaStatus.PLAYER_STATE_PLAYING -> set(State.PLAYING)
                 MediaStatus.PLAYER_STATE_BUFFERING, MediaStatus.PLAYER_STATE_LOADING -> if (state != State.PLAYING) set(State.CONNECTING)
                 MediaStatus.PLAYER_STATE_IDLE ->
-                    if (client.idleReason == MediaStatus.IDLE_REASON_ERROR) set(State.ERROR, "The speaker couldn't play this station.")
+                    if (client.idleReason == MediaStatus.IDLE_REASON_ERROR) castFailed()
                     else if (state == State.PLAYING) set(State.IDLE)
                 else -> {}
             }
@@ -379,4 +395,16 @@ object Speakers {
         override fun onSessionResumeFailed(session: CastSession, error: Int) {}
         override fun onSessionSuspended(session: CastSession, reason: Int) {}
     }
+}
+
+/**
+ * Where a Cast speaker gets [st]: the address on the relay and its type. AAC stations
+ * as MP4 when [mp4]: their HE-AAC stream only reveals itself while decoding, and some
+ * speakers (a Samsung soundbar) stop a few seconds in. The relay's .mp4 says what it is
+ * up front. The plain stream is the fallback.
+ */
+fun castStream(relay: String, st: Station, mp4: Boolean): Pair<String, String> {
+    val channel = st.streamUrl.substringAfterLast('/')
+    val format = StationFormat.of(st)
+    return if (mp4 && format == StationFormat.AAC) "$relay/$channel.mp4" to "audio/mp4" else "$relay/$channel" to format.mime
 }

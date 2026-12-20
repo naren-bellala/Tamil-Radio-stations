@@ -18,6 +18,13 @@ another site.
 | `/4` | Big FM 92.7 | AAC |
 | `/5` | Radio City 91.1 | AAC |
 
+The app also uses it for Google Cast speakers. Add `.mp4` to an AAC station's path (`/1.mp4`)
+to get the same audio as fragmented MP4. The AAC stations send HE-AAC (AAC+) whose frames only
+describe the 22 kHz core, and the rest turns up while decoding. Some Cast speakers (a Samsung
+Q-series soundbar, for one) play a few seconds and then stop with an error. The MP4 says
+"HE-AAC, 44.1 kHz" from the start. Nothing is re-encoded: each frame is copied as it is.
+`/2.mp4` (MP3) is just `/2`.
+
 ## Set it up (once, about 5 minutes, free)
 
 1. Sign up or sign in at **dash.cloudflare.com** (the free plan is enough: 100,000 requests a day).

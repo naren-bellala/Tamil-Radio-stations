@@ -122,6 +122,9 @@ speaker list has a volume slider. Pick **This phone** in the list to play on the
 Tips:
 - **Sonos groups:** if speakers are grouped in the Sonos app, pick the group's main speaker; the whole
   group plays. Picking another member shows "This speaker is in a group".
+- **Plays a few seconds, then "couldn't play this station"?** Some Cast speakers (a Samsung
+  Q-series soundbar, for one) choke on the AAC+ stations' format. From v2.9 the app sends those
+  stations to Cast speakers in a format they handle (MP4, through the relay).
 - **Speaker not listed?** Check the phone isn't on mobile data or a separate guest/IoT Wi-Fi, then
   open the list again (it searches for a few seconds).
 - **Not supported:** Amazon Echo and Apple HomePod (they accept neither Google Cast nor DLNA), and
