@@ -76,6 +76,7 @@ class PlaybackService : MediaLibraryService() {
         exo.repeatMode = Player.REPEAT_MODE_ALL // next on the last station wraps around
         exo.addListener(object : Player.Listener {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                Crash.note("player: station ${item?.mediaId}")
                 item?.mediaId?.let { Stations.saveLast(this@PlaybackService, it) }
                 // Song info belongs to the station that was playing; clear it elsewhere.
                 shownSong.keys.filter { it != exo.currentMediaItemIndex }.forEach(::showStation)
@@ -86,11 +87,16 @@ class PlaybackService : MediaLibraryService() {
 
             // Stop (or anything else that stops playback) ends a recording too.
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                Crash.note("player: ${if (playWhenReady) "play" else "stop"} ($reason)")
                 if (!playWhenReady) {
                     Recorder.stop()
                     // Stopped by hand: the sleep timer has nothing left to do (unless a speaker plays).
                     if (Speakers.target == null) SleepTimer.cancel()
                 }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                Crash.note("player: error ${error.errorCodeName}")
             }
 
             override fun onMetadata(metadata: Metadata) {

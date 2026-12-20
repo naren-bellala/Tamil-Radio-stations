@@ -216,8 +216,8 @@ assert.equal((await worker.fetch(post("/report", { ...good, slot: { day: 3 } }),
   const html = await (await worker.fetch(new Request(R + "/admin"), e)).text();
   const js = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const doc = { getElementById: () => ({ hidden: false, value: "", textContent: "", replaceChildren() {}, append() {} }), createElement: () => ({ append() {} }) };
-  const fn = new Function("document", "localStorage", "navigator", "fetch", js + "; return { proposal, describe, preview };");
-  const { proposal, describe, preview } = fn(doc, { getItem: () => "", setItem() {}, removeItem() {} }, {}, async () => ({}));
+  const fn = new Function("document", "localStorage", "navigator", "fetch", js + "; return { proposal, describe, preview, headline };");
+  const { proposal, describe, preview, headline } = fn(doc, { getItem: () => "", setItem() {}, removeItem() {} }, {}, async () => ({}));
   assert.deepEqual(proposal({ station: "big-fm", kind: "edit", suggested: "A", rj: "B", slot: { day: 5, start: 600, end: 720 }, change: { day: 5, start: 600, end: 690 } }),
     { station: "big-fm", name: "A", rj: "B", days: [5], replaces: 600, start: 600, end: 690 });
   assert.deepEqual(proposal({ station: "big-fm", kind: "add", suggested: "A", rj: "", change: { day: 6, start: 1410, end: 1500 } }),
@@ -240,6 +240,38 @@ assert.equal((await worker.fetch(post("/report", { ...good, slot: { day: 3 } }),
   assert.match(preview({ ...nd, days: [] }).text, /tick at least one day/);
   assert.match(preview({ ...nd, start: null }).text, /starts and ends/);
   assert.match(preview({ ...nd, name: "", replaces: null }).text, /give a show name/);
+  assert.equal(headline("java.lang.RuntimeException: boom\n\tat a.b(C.kt:1)\nCaused by: java.util.ConcurrentModificationException\n\tat x.y"), "java.util.ConcurrentModificationException");
+  assert.equal(headline("java.lang.IllegalStateException: x\n\tat a"), "java.lang.IllegalStateException: x");
+}
+
+// ---- Crash reports ----
+{
+  const e = env();
+  const crash = { app: "android", version: "2.9", device: "samsung SM-S928B", android: "15 (35)", kind: "crash", when: "2026-12-20 18:05",
+    trace: "java.util.ConcurrentModificationException\n\tat com.example.mirchiradio.Speakers.loadOnCast(Speakers.kt:350)", log: "18:00 cast load 1.mp4", note: "casting" };
+  assert.equal((await worker.fetch(post("/crash", crash), e)).status, 201);
+  assert.equal((await worker.fetch(post("/crash", { ...crash, trace: "" }), e)).status, 400, "needs the error");
+  assert.equal((await worker.fetch(post("/crash", "nope"), e)).status, 400);
+  assert.equal((await worker.fetch(post("/crash", { ...crash, trace: "x".repeat(50000) }), e)).status, 413);
+  assert.equal((await worker.fetch(new Request(R + "/crash"), e)).status, 405);
+  // Long fields are cut, unknown ones dropped.
+  assert.equal((await worker.fetch(post("/crash", { ...crash, note: "n".repeat(900), extra: "x" }), e)).status, 201);
+  // Owner only.
+  assert.equal((await worker.fetch(admin("/admin/crashes", "GET", undefined, "wrong"), e)).status, 401);
+  let list = (await (await worker.fetch(admin("/admin/crashes"), e)).json()).crashes;
+  assert.equal(list.length, 2);
+  const long = list.find((c) => c.note.length > 100);
+  assert.equal(long.note.length, 500);
+  assert.equal(long.extra, undefined);
+  assert.ok(list.every((c) => c.trace === crash.trace && c.at && c.id.startsWith("crash:")));
+  // Five an hour from one address.
+  for (let i = 0; i < 3; i++) assert.equal((await worker.fetch(post("/crash", crash), e)).status, 201);
+  assert.equal((await worker.fetch(post("/crash", crash), e)).status, 429);
+  // Delete.
+  assert.equal((await worker.fetch(admin("/admin/crashes/" + encodeURIComponent(long.id) + "/delete", "POST"), e)).status, 200);
+  assert.equal((await worker.fetch(admin("/admin/crashes/crash%3Anope/delete", "POST"), e)).status, 404);
+  assert.equal((await worker.fetch(admin("/admin/crashes/report%3Ax/delete", "POST"), e)).status, 404);
+  assert.equal((await (await worker.fetch(admin("/admin/crashes"), e)).json()).crashes.length, 4);
 }
 
 // Streams still work alongside.

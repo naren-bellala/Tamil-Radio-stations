@@ -88,8 +88,8 @@ object Reports {
     }
 
     /** Sends a report; blocking, so call it off the main thread. Returns the HTTP status or -1. */
-    fun send(body: String): Int = try {
-        val c = URL(ENDPOINT).openConnection() as HttpURLConnection
+    fun send(body: String, endpoint: String = ENDPOINT): Int = try {
+        val c = URL(endpoint).openConnection() as HttpURLConnection
         c.requestMethod = "POST"
         c.connectTimeout = 10_000
         c.readTimeout = 10_000

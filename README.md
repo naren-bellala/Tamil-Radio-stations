@@ -171,11 +171,12 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |
 | `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |
 | `app/src/main/java/.../Recorder.kt`, `Recording.kt` | Recording a station to Music/Tamil Radio |
+| `app/src/main/java/.../Crash.kt`, `App.kt` | Crash reports: saved on a crash, sent (if the listener agrees) to the relay next time |
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
 | `docs/` | Web player (`index.html`, `app.js`; `data.js` is generated) |
-| `relay/` | Cloudflare Worker: streams over https for the web player, schedule reports, review page and applied changes |
+| `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
 
 To add a station: a line in `Stations.kt`, a logo in `drawable-nodpi/`, optionally a schedule in

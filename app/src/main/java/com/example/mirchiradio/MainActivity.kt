@@ -441,6 +441,7 @@ class MainActivity : Activity() {
         updateRecording()
         updateSleep()
         checkForUpdate(version)
+        if (savedInstanceState == null) Crash.pending(this)?.let { showCrashDialog(it) }
     }
 
     private fun showTab(i: Int) {
@@ -732,6 +733,47 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
+    }
+
+    /** After a crash: ask whether to send the report, with an optional note. */
+    private fun showCrashDialog(report: org.json.JSONObject) {
+        val p = (20 * dp).toInt()
+        val note = android.widget.EditText(this).apply {
+            hint = "What were you doing? (optional)"
+            filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+            minLines = 2
+            gravity = Gravity.TOP or Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(p, (8 * dp).toInt(), p, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Send a crash report so it can be fixed? It has the error, the app's last few actions, " +
+                    "the app version and your phone model and Android version. Nothing personal."
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setPadding(0, 0, 0, (8 * dp).toInt())
+            })
+            addView(note)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(if (report.optString("kind") == "crash") "Tamil Radio closed unexpectedly" else "Tamil Radio stopped responding")
+            .setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Send") { _, _ ->
+                val text = note.text.toString()
+                val app = applicationContext
+                Thread {
+                    val ok = Crash.send(app, report, text)
+                    runOnUiThread {
+                        android.widget.Toast.makeText(app, if (ok) "Thanks, the crash report was sent." else "Couldn't send it. It'll ask again next time.",
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }.start()
+            }
+            .setNegativeButton("Don't send") { _, _ -> Crash.discard(this) }
+            .setCancelable(false)
+            .show()
     }
 
     private fun showReportDialog() {

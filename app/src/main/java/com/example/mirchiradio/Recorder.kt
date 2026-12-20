@@ -57,6 +57,7 @@ object Recorder {
 
     /** Starts recording station [index] (main thread). */
     fun start(ctx: Context, index: Int) {
+        Crash.note("recorder: start station ${index + 1}")
         if (isRecording) return
         state = State.RECORDING
         stationIndex = index

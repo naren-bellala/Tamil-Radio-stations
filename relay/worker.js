@@ -91,6 +91,7 @@ function alignToFrames(body) {
 // without its ADTS header. Fragments of about 2 seconds keep the CPU time down.
 
 const FRAMES_PER_FRAGMENT = 43;   // 2 s at 22.05 kHz
+const BATCH = 16 * 1024;          // about a second of a 128 kbps stream
 const SAMPLE_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
 
 function box(type, ...parts) {
@@ -170,20 +171,20 @@ function mp4Fragment(seq, time, sizes, count, data, dataLength) {
 
 /** Turns an ADTS (AAC) byte stream into fragmented MP4; `sbr` for HE-AAC. */
 export function toMp4(body, sbr) {
-  let pending = new Uint8Array(0), started = false, seq = 0, time = 0, duration = sbr ? 2048 : 1024;
+  // Network chunks are small; collect about a second's worth before looking at them.
+  let buf = new Uint8Array(64 * 1024), have = 0;
+  let started = false, seq = 0, time = 0, duration = sbr ? 2048 : 1024;
   let data = new Uint8Array(64 * 1024), dataLength = 0, count = 0;
   const sizes = new Uint32Array(FRAMES_PER_FRAGMENT);
-  return body.pipeThrough(new TransformStream({
-    transform(chunk, out) {
-      let d = chunk;
-      if (pending.length) { d = new Uint8Array(pending.length + chunk.length); d.set(pending); d.set(chunk, pending.length); }
+  function frames(out) {
+      const d = buf;
       let k = 0;
-      while (k + 9 <= d.length) {
+      while (k + 9 <= have) {
         if (d[k] !== 0xff || (d[k + 1] & 0xf6) !== 0xf0) { k++; continue; }   // resync on anything else
         const len = ((d[k + 3] & 3) << 11) | (d[k + 4] << 3) | (d[k + 5] >> 5);
         const headerLength = d[k + 1] & 1 ? 7 : 9;
         if (len <= headerLength || ((d[k + 2] >> 2) & 15) > 11) { k++; continue; }
-        if (k + len > d.length) break;
+        if (k + len > have) break;
         if (!started) {
           started = true;
           const rateIndex = (d[k + 2] >> 2) & 15;
@@ -200,8 +201,15 @@ export function toMp4(body, sbr) {
           time += duration * count; count = 0; dataLength = 0;
         }
       }
-      pending = d.slice(k);
+      buf.copyWithin(0, k, have); have -= k;
+  }
+  return body.pipeThrough(new TransformStream({
+    transform(chunk, out) {
+      if (have + chunk.length > buf.length) { const bigger = new Uint8Array(2 * (have + chunk.length)); bigger.set(buf.subarray(0, have)); buf = bigger; }
+      buf.set(chunk, have); have += chunk.length;
+      if (have >= BATCH) frames(out);
     },
+    flush(out) { frames(out); },
   }));
 }
 
@@ -216,7 +224,7 @@ function corsHeaders() {
 export default {
   async fetch(request, env = {}) {
     const path = new URL(request.url).pathname;
-    if (path === "/report" || path === "/schedule" || path === "/admin" || path.startsWith("/admin/")) {
+    if (path === "/report" || path === "/crash" || path === "/schedule" || path === "/admin" || path.startsWith("/admin/")) {
       return reports(request, env, path);
     }
     if (request.method === "OPTIONS") {
@@ -345,6 +353,35 @@ function sameText(a, b) {
   return diff === 0;
 }
 
+// ---- Crash reports ----------------------------------------------------------------
+// The app saves what went wrong when it crashes, and next time it opens asks whether to
+// send it. No names or IP addresses: the app version, the phone model and Android
+// version, the error and the app's last few actions. Kept for CRASH_DAYS days.
+//   crash:<time>-<random>  -> JSON crash report
+
+const MAX_CRASH_BODY = 40000;
+const CRASHES_PER_HOUR = 5;
+const CRASH_DAYS = 90;
+
+/** A crash report from the app, or an error string. */
+function crashOf(b) {
+  if (!b || typeof b !== "object") return "Not JSON";
+  const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+  const trace = str(b.trace, 16000);
+  if (trace.trim().length < 10) return "No error in the report";
+  return {
+    app: b.app === "android" ? "android" : "web",
+    version: str(b.version, 20),
+    device: str(b.device, 80),
+    android: str(b.android, 20),
+    kind: str(b.kind, 40) || "crash",
+    when: str(b.when, 40),
+    trace,
+    log: str(b.log, 8000),
+    note: str(b.note, 500).trim(),
+  };
+}
+
 async function reports(request, env, path) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: { ...corsHeaders(), "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" } });
@@ -407,6 +444,25 @@ async function reports(request, env, path) {
     return json({ ok: true }, 201);
   }
 
+  if (path === "/crash") {
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const raw = await request.text();
+    if (raw.length > MAX_CRASH_BODY) return json({ error: "Too long" }, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch (e) { return json({ error: "Not JSON" }, 400); }
+    const crash = crashOf(body);
+    if (typeof crash === "string") return json({ error: crash }, 400);
+    const now = new Date();
+    const who = request.headers.get("CF-Connecting-IP") || "unknown";
+    const rlKey = `rl:crash:${who}:${Math.floor(now.getTime() / 3600000)}`;
+    const sent = parseInt((await kv.get(rlKey)) || "0", 10);
+    if (sent >= CRASHES_PER_HOUR) return json({ error: "Thanks, that's plenty for now." }, 429);
+    await kv.put(rlKey, String(sent + 1), { expirationTtl: 3600 });
+    const id = `crash:${now.toISOString()}-${Math.random().toString(36).slice(2, 8)}`;
+    await kv.put(id, JSON.stringify({ ...crash, at: now.toISOString() }), { expirationTtl: CRASH_DAYS * 86400 });
+    return json({ ok: true }, 201);
+  }
+
   // ---- Owner only ----
   if (!env.ADMIN_KEY) return json({ error: "Set the ADMIN_KEY secret on the relay first." }, 503);
   const auth = request.headers.get("Authorization") || "";
@@ -454,6 +510,24 @@ async function reports(request, env, path) {
     const left = changes.filter((c) => c.id !== id);
     if (left.length === changes.length) return json({ error: "Not found" }, 404);
     await kv.put(CHANGES, JSON.stringify(left));
+    return json({ ok: true });
+  }
+
+  if (path === "/admin/crashes" && request.method === "GET") {
+    const page = await kv.list({ prefix: "crash:" });
+    const ids = page.keys.map((k) => k.name).sort().reverse().slice(0, 50);   // newest first
+    const out = [];
+    for (const id of ids) {
+      const v = await kv.get(id);
+      if (v) try { out.push({ id, ...JSON.parse(v) }); } catch (e) { /* skip */ }
+    }
+    return json({ crashes: out });
+  }
+  const del = path.match(/^\/admin\/crashes\/(.+)\/delete$/);
+  if (del && request.method === "POST") {
+    const id = decodeURIComponent(del[1]);
+    if (!id.startsWith("crash:") || !(await kv.get(id))) return json({ error: "Not found" }, 404);
+    await kv.delete(id);
     return json({ ok: true });
   }
 
@@ -508,6 +582,8 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   select { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
   .empty { color: #777; }
   textarea { width: 100%; height: 120px; font-size: 13px; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #f3efe9; border-radius: 8px; padding: 8px; max-height: 360px; overflow: auto; }
+  summary { cursor: pointer; color: #555; font-size: 14px; margin-top: 6px; }
 </style></head><body><main>
 <h1>Schedule reports</h1>
 <div id="login" hidden>
@@ -530,6 +606,9 @@ const ADMIN_PAGE = `<!DOCTYPE html>
   <p class="meta" id="foldHelp">To fold these into the app's own schedule (Schedule.kt) some day, copy this list.</p>
   <textarea id="export" readonly></textarea>
   <div class="row"><button class="plain" id="copy">Copy list</button></div>
+  <h2>Crash reports</h2>
+  <p class="meta">Sent from the app after it closed unexpectedly. Copy one to pass it on for fixing. Each is kept for 90 days.</p>
+  <div id="crashes"></div>
 </div>
 <script>
 const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -678,6 +757,33 @@ function changeCard(ch, title) {
   return c;
 }
 
+/** The first line of the error that matters: the exception, not the "Caused by" chain. */
+function headline(trace) {
+  const lines = trace.split("\\n").map((l) => l.trim()).filter(Boolean);
+  const cause = lines.filter((l) => l.startsWith("Caused by:")).pop();
+  return (cause || lines[0] || "").replace(/^Caused by: /, "").slice(0, 200);
+}
+function crashText(c) {
+  return "Tamil Radio " + c.version + " (" + c.app + ") on " + c.device + ", Android " + c.android + ", " + c.kind +
+    (c.when ? " at " + c.when : "") + (c.note ? "\\nNote: " + c.note : "") + "\\n\\n" + c.trace + (c.log ? "\\n\\nLast actions:\\n" + c.log : "");
+}
+function crashCard(c) {
+  const card = el("div", "card");
+  card.append(el("div", "meta", "v" + c.version + " · " + c.device + " · Android " + c.android + " · " + c.kind + " · " + new Date(c.at).toLocaleString()));
+  card.append(el("div", "sug", headline(c.trace)));
+  if (c.note) card.append(el("div", "meta", "Note: " + c.note));
+  const more = el("details"); more.append(el("summary", "", "Details"), el("pre", "", crashText(c)));
+  card.append(more);
+  const row = el("div", "row");
+  const copy = el("button", "plain", "Copy");
+  copy.onclick = () => navigator.clipboard.writeText(crashText(c)).then(() => { copy.textContent = "Copied"; });
+  const remove = el("button", "plain", "Delete");
+  remove.onclick = async () => { remove.disabled = true; try { await api("/admin/crashes/" + encodeURIComponent(c.id) + "/delete", { method: "POST" }); load(); } catch (e) { remove.disabled = false; alert(e.message); } };
+  row.append(copy, remove);
+  card.append(row);
+  return card;
+}
+
 let titles = {};
 function stationTitle(id) { return titles[id] || id; }
 /** A blank form for a change of your own, for one station. */
@@ -702,7 +808,8 @@ function ownCard(station) {
 $("newChange").onclick = () => { if ($("newStation").value) $("own").prepend(ownCard($("newStation").value)); };
 
 async function load() {
-  const [{ reports, stations }, { changes }] = await Promise.all([api("/admin/reports"), api("/admin/changes")]);
+  const [{ reports, stations }, { changes }, { crashes }] = await Promise.all([api("/admin/reports"), api("/admin/changes"), api("/admin/crashes")]);
+  $("crashes").replaceChildren(...(crashes.length ? crashes.map(crashCard) : [el("p", "empty", "None.")]));
   titles = stations;
   if (!$("newStation").options.length) {
     $("newStation").replaceChildren(...Object.entries(stations).map(([id, t]) => Object.assign(el("option", "", t), { value: id })));

@@ -223,6 +223,7 @@ object Speakers {
 
     /** Plays station [index] on [speaker] (and makes it the target). */
     fun play(speaker: Speaker, index: Int) {
+        Crash.note("speaker: play station ${index + 1} on ${speaker.javaClass.simpleName}")
         val previous = target
         if (previous is Speaker.Cast && speaker !is Speaker.Cast) endCastSession()
         target = speaker
@@ -325,15 +326,19 @@ object Speakers {
         cast?.sessionManager?.endCurrentSession(true)
     }
 
-    /** True while the speaker is trying the MP4 version of an AAC station (see [castStream]). */
-    private var castTryingMp4 = false
+    /** True while the speaker plays (or tries) the MP4 version of an AAC station (see [castStream]). */
+    private var castUsingMp4 = false
     private var fellBackAt = 0L
+    /** When the speaker last started playing, and recent reconnects after the stream dropped. */
+    private var castPlayingSince = 0L
+    private val reconnects = ArrayDeque<Long>()
 
     private fun loadOnCast(session: CastSession, mp4: Boolean = true) {
         val client = session.remoteMediaClient ?: run { set(State.ERROR, "The speaker isn't ready. Try again."); return }
-        val st = Stations.all[stationIndex]
+        val st = Stations.all.getOrNull(stationIndex) ?: return
         val (url, type) = castStream(RELAY, st, mp4)
-        castTryingMp4 = type == "audio/mp4"
+        castUsingMp4 = type == "audio/mp4"
+        Crash.note("cast: load $url")
         val md = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
             putString(MediaMetadata.KEY_TITLE, st.title)
             putString(MediaMetadata.KEY_ARTIST, Stations.subtitleNow(st))
@@ -347,13 +352,23 @@ object Speakers {
         client.unregisterCallback(castStatus)
         client.registerCallback(castStatus)
         client.load(MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).build())
-            .setResultCallback { r -> if (!r.status.isSuccess && target is Speaker.Cast) castFailed(session) }
+            .setResultCallback { r ->
+                if (!r.status.isSuccess && target is Speaker.Cast) {
+                    Crash.note("cast: load failed, status ${r.status.statusCode}")
+                    castFailed(session)
+                }
+            }
     }
 
-    /** A speaker that won't take the MP4 gets the plain stream; otherwise it's an error. */
-    private fun castFailed(session: CastSession? = cast?.sessionManager?.currentCastSession) {
-        if (castTryingMp4 && session != null && session.isConnected) {
-            castTryingMp4 = false; fellBackAt = android.os.SystemClock.elapsedRealtime()
+    /**
+     * A speaker that won't take the MP4 gets the plain stream; otherwise it's an error.
+     * Runs later, never inside the speaker's callbacks: loading changes their list.
+     */
+    private fun castFailed(session: CastSession? = cast?.sessionManager?.currentCastSession) = main.post {
+        if (target !is Speaker.Cast) return@post
+        if (castUsingMp4 && session != null && session.isConnected) {
+            Crash.note("cast: falling back to the plain stream")
+            castUsingMp4 = false; fellBackAt = android.os.SystemClock.elapsedRealtime()
             loadOnCast(session, mp4 = false)
         } else if (android.os.SystemClock.elapsedRealtime() - fellBackAt > 5_000) {
             // (Not the same failure reported twice, which would hide the fallback.)
@@ -361,16 +376,44 @@ object Speakers {
         }
     }
 
+    /**
+     * The speaker's stream ended after playing a while: a live station never ends, so the
+     * connection dropped. Load it again, up to 3 times in 10 minutes. False if not.
+     */
+    private fun reconnectCast(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (castPlayingSince == 0L || now - castPlayingSince < 20_000) return false
+        while (reconnects.isNotEmpty() && now - reconnects.first() > 10 * 60_000) reconnects.removeFirst()
+        if (reconnects.size >= 3) return false
+        reconnects.addLast(now)
+        castPlayingSince = 0L
+        val mp4 = castUsingMp4
+        Crash.note("cast: stream dropped, reconnecting")
+        main.post {
+            val session = cast?.sessionManager?.currentCastSession
+            if (target is Speaker.Cast && session != null && session.isConnected) { set(State.CONNECTING); loadOnCast(session, mp4) }
+        }
+        return true
+    }
+
     private val castStatus = object : RemoteMediaClient.Callback() {
+        private var last = ""
         override fun onStatusUpdated() {
             if (target !is Speaker.Cast) return
             val client = cast?.sessionManager?.currentCastSession?.remoteMediaClient ?: return
+            val now = "state ${client.playerState} idle ${client.idleReason}"
+            if (now != last) { last = now; Crash.note("cast: $now") }
             when (client.playerState) {
-                MediaStatus.PLAYER_STATE_PLAYING -> set(State.PLAYING)
+                MediaStatus.PLAYER_STATE_PLAYING -> {
+                    if (state != State.PLAYING) castPlayingSince = android.os.SystemClock.elapsedRealtime()
+                    set(State.PLAYING)
+                }
                 MediaStatus.PLAYER_STATE_BUFFERING, MediaStatus.PLAYER_STATE_LOADING -> if (state != State.PLAYING) set(State.CONNECTING)
-                MediaStatus.PLAYER_STATE_IDLE ->
-                    if (client.idleReason == MediaStatus.IDLE_REASON_ERROR) castFailed()
-                    else if (state == State.PLAYING) set(State.IDLE)
+                MediaStatus.PLAYER_STATE_IDLE -> when (client.idleReason) {
+                    MediaStatus.IDLE_REASON_ERROR -> if (!reconnectCast()) castFailed()
+                    MediaStatus.IDLE_REASON_FINISHED -> if (!reconnectCast() && state == State.PLAYING) set(State.IDLE)
+                    else -> if (state == State.PLAYING) set(State.IDLE)
+                }
                 else -> {}
             }
         }
@@ -384,9 +427,11 @@ object Speakers {
             if (target is Speaker.Cast && state == State.CONNECTING) loadOnCast(session)
         }
         override fun onSessionStartFailed(session: CastSession, error: Int) {
+            Crash.note("cast: session start failed $error")
             if (target is Speaker.Cast) set(State.ERROR, "Couldn't connect to the speaker.")
         }
         override fun onSessionEnded(session: CastSession, error: Int) {
+            Crash.note("cast: session ended $error")
             if (target is Speaker.Cast) { target = null; stationIndex = -1; set(State.IDLE) }
         }
         override fun onSessionStarting(session: CastSession) {}
