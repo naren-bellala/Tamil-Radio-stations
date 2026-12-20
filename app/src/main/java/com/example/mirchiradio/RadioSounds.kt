@@ -12,7 +12,8 @@ import kotlin.math.sin
 
 /**
  * The Radio look's clicks and clacks. The sounds are made here (no audio files),
- * played quietly over the radio on the phone only (never recorded or cast), and only
+ * played quietly over the radio at the media volume, on the phone only (never recorded
+ * or cast), and only
  * while Android's "Touch sounds" setting is on.
  */
 object RadioSounds {
@@ -96,7 +97,9 @@ object RadioSounds {
         val p = SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                // Media, not "system": system sounds follow the System volume, which is often
+                // low and is muted in silent or vibrate mode. These follow the radio's volume.
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build())
             .build()
