@@ -75,7 +75,8 @@ Tapes, Sleep, Cast, Share and "Wrong show?". The presets below list every statio
 Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tablet they sit in a
 built-in tape deck. Everything works the same as in the usual look, and **Modern look** on the
 name plate switches back. The app remembers your choice; switching doesn't stop playback, a
-recording or a speaker.
+recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
+radio; never recorded or sent to a speaker); turn off Android's **Touch sounds** setting to silence them.
 
 <table>
   <tr>
@@ -183,7 +184,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Reports.kt` | Sending "Wrong show?", correction and new-show reports to the relay |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
-| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioMath.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths |
+| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
 | `app/src/main/java/.../RecordingsView.kt` | Recordings tab: past recordings from Music/Tamil Radio; play, share, delete |

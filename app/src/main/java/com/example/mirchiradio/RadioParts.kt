@@ -100,6 +100,7 @@ class PushButton(context: Context, private val kind: Kind) : View(context) {
 
     override fun performClick(): Boolean {
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (isEnabled) RadioSounds.play(RadioSounds.Kind.CLUNK)
         return super.performClick()
     }
 
@@ -201,9 +202,16 @@ class BatSwitch(context: Context, private val label: String, private val momenta
         setOnClickListener {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             held = true
-            settle(if (on) 0f else 1f)
+            val flippedUp = !on
+            settle(if (flippedUp) 1f else 0f)
+            RadioSounds.play(RadioSounds.Kind.CLACK)
             onFlip?.invoke()
-            postDelayed({ held = false; settle(if (on) 1f else 0f) }, if (momentary) 250 else 450)
+            postDelayed({
+                held = false
+                // Springs back if nothing changed (a momentary switch, or a cancelled dialog).
+                if (on != flippedUp) RadioSounds.play(RadioSounds.Kind.CLACK_SOFT)
+                settle(if (on) 1f else 0f)
+            }, if (momentary) 250 else 450)
         }
     }
 

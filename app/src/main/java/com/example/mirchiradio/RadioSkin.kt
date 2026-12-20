@@ -119,6 +119,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private val tapesSheet = Sheet("TAPES", "Music/${Recorder.FOLDER}") { addView(tapeList) }
 
     init {
+        RadioSounds.init(act)
         background = RadioPaint.cabinet(dp)
         content = if (wide) buildWide() else buildPhone()
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -227,7 +228,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         val modern = TextView(act).apply {
             tag(this, "◐ MODERN LOOK")
             contentDescription = "Switch to Modern look"
-            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); actions.useModern() }
+            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.useModern() }
         }
         return panel().apply {
             setPadding(px(10f), px(8f), px(10f), px(8f))
@@ -592,6 +593,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         val from = if (tuneTarget >= 0) tuneTarget else state?.selected ?: return
         val to = RadioMath.step(order, from, steps)
         tuning.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        RadioSounds.play(RadioSounds.Kind.TICK)
         if (to == from) return
         tuneTarget = to
         dial.moveTo(order.indexOf(to), animate = true)
@@ -607,6 +609,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         volume.angle = volumeAngle
         val v = RadioMath.volumeFromAngle(volumeAngle, volumeMax)
         if (v != volumeLevel) {
+            if (RadioSounds.volumeTick(volumeLevel, v, volumeMax)) RadioSounds.play(RadioSounds.Kind.TICK_FINE)
             volumeLevel = v
             actions.setVolume(v)
             volumeLabel.text = "VOLUME ${v * 100 / volumeMax}%"
@@ -615,6 +618,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     private fun setLevel(v: Int) {
         val level = v.coerceIn(0, volumeMax)
+        if (level != volumeLevel) RadioSounds.play(RadioSounds.Kind.TICK_FINE)
         actions.setVolume(level)
         setVolume(level, volumeMax)
     }
@@ -634,6 +638,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             (sheet.layoutParams as LayoutParams).topMargin = (height * 0.25f).toInt()
             sheet.visibility = VISIBLE
             scrim.visibility = VISIBLE
+            RadioSounds.play(RadioSounds.Kind.SLIDE)
             sheet.requestLayout()
             if (RadioPaint.animationsOn()) {
                 sheet.translationY = height.toFloat()
@@ -740,7 +745,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
                 }
                 false
             }
-            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }
+            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); onClick() }
         }
         return column().apply {
             setPadding(px(10f), px(9f), px(10f), px(10f))
