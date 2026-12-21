@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.view.ViewGroup
 import android.widget.TextClock
 import android.widget.TextView
 import java.time.DayOfWeek
@@ -131,7 +132,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     init {
         RadioSounds.init(act)
         background = RadioPaint.cabinet(dp)
-        content = if (wide) buildWide() else buildPhone()
+        content = (if (wide) buildWide() else buildPhone()).also { letShadowsShow(it) }
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         scrim.apply {
             setBackgroundColor(Color.argb(0x77, 0, 0, 0))
@@ -213,27 +214,27 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         }
     }
 
+    /** The name plate: the lamp, "Chennai Vanoli" in Tamil, the clock and the Settings cog. */
     private fun header(): View {
         onAir.background = lamp(false)
         val onAirBox = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             addView(onAir, LinearLayout.LayoutParams(px(11f), px(11f)))
-            addView(label("ON\nAIR", 8.5f).apply { gravity = Gravity.CENTER; setLines(2) },
-                LinearLayout.LayoutParams(px(30f), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(label("ON\nAIR", 8f).apply { gravity = Gravity.CENTER; setLines(2) },
+                LinearLayout.LayoutParams(px(28f), LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        val plaque = TextView(act).apply {
-            text = "TAMIL RADIO · CHENNAI"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        val name = TextView(act).apply {
+            text = "சென்னை வானொலி"
+            contentDescription = "Chennai Vanoli"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = if (narrow) 0.05f else 0.12f
             setTextColor(Color.rgb(0x3A, 0x2A, 0x12))
+            setShadowLayer(0.8f * dp, 0f, 0.8f * dp, 0x66FFF4D6)   // engraved: lit lower lip
             gravity = Gravity.CENTER
             maxLines = 1
             // Shrinks to fit on narrow phones rather than cutting the name off.
-            setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, TypedValue.COMPLEX_UNIT_SP)
-            setPadding(px(if (narrow) 21f else 18f), px(6f), px(if (narrow) 21f else 18f), px(6f))
-            background = trim(Finish.PLAQUE)
-            elevation = 2 * dp
+            setAutoSizeTextTypeUniformWithConfiguration(10, 20, 1, TypedValue.COMPLEX_UNIT_SP)
+            setPadding(px(4f), 0, px(4f), 0)
         }
         clock.apply {
             typeface = mono
@@ -249,16 +250,20 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         val cog = CogKnob(act).apply {
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.openSettings() }
         }
-        return panel().apply {
-            setPadding(px(10f), px(8f), px(10f), px(8f))
-            addView(LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(onAirBox, LinearLayout.LayoutParams(px(30f), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(6f) })
-                addView(plaque, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginEnd = px(6f) })
-                addView(clock, LinearLayout.LayoutParams(px(if (wide) 150f else if (narrow) 90f else 108f), px(36f)).apply { marginEnd = px(6f) })
-                addView(cog, LinearLayout.LayoutParams(px(40f), px(40f)))
-            })
+        // Clear of the screws at each end of the plate.
+        val ends = px(if (narrow) 20f else 24f)
+        val plate = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = raised(Finish.PLAQUE, lift = 1.3f)
+            setPadding(ends, px(6f), ends, px(6f))
+            addView(onAirBox, LinearLayout.LayoutParams(px(28f), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(name, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginStart = px(4f); marginEnd = px(4f) })
+            addView(clock, LinearLayout.LayoutParams(px(if (wide) 150f else if (narrow) 88f else 104f), px(34f)).apply { marginEnd = px(6f) })
+            addView(cog, LinearLayout.LayoutParams(px(38f), px(38f)))
+        }
+        return column().apply {
+            addView(plate, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(54f)))
             // Only shows when there's an update.
             addView(updateTag, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { gravity = Gravity.END; topMargin = px(6f) })
@@ -274,7 +279,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     }
 
     private fun dialPanel() = panel().apply {
-        background = trim(Finish.METAL)
+        background = raised(Finish.METAL)
         orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         val meters = LinearLayout(act).apply {
             for (meter in listOf(streamMeter, levelMeter)) {
@@ -331,7 +336,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         return panel().apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = trim(Finish.METAL)
+            background = raised(Finish.METAL)
             addView(bezel, LinearLayout.LayoutParams(bezelSize, bezelSize).apply { marginEnd = px(10f) })
             addView(display, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -362,7 +367,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         return panel().apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = trim(Finish.METAL)
+            background = raised(Finish.METAL)
             if (wide) setPadding(px(5f), px(6f), px(5f), px(6f))
             addView(cell(play, if (wide) 10 else 12, 66, "STOP / PLAY"))
             addView(cell(rec, 10, 66, "RECORD"))
@@ -901,8 +906,20 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     private fun panel() = column().apply {
         setPadding(px(8f), px(8f), px(8f), px(8f))
-        background = RadioPaint.cream(dp)
-        elevation = 2 * dp
+        background = Raised(RadioPaint.cream(dp), dp, 12 * dp)
+    }
+
+    /** A sampled finish, raised off the cabinet. */
+    private fun raised(finish: Finish, lift: Float = 1f) = Raised(trim(finish), dp, finish.edge * dp, lift)
+
+    /**
+     * Panels cast their shadows into the gaps between them, so the layouts holding them
+     * mustn't clip. Scrolling views keep clipping, or content would spill past them.
+     */
+    private fun letShadowsShow(v: View) {
+        if (v !is ViewGroup) return
+        if (v !is ScrollView && v !is android.widget.HorizontalScrollView) { v.clipChildren = false; v.clipToPadding = false }
+        for (i in 0 until v.childCount) letShadowsShow(v.getChildAt(i))
     }
 
     private fun column() = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }

@@ -347,6 +347,49 @@ class Knob(context: Context) : View(context) {
     }
 }
 
+/**
+ * Gives a panel depth: a soft shadow under it, then the panel's own face, then a bevel
+ * (lit top edge, shaded bottom edge). The shadow falls outside the panel's bounds, into
+ * the gap below it, so the parent must not clip its children.
+ */
+class Raised(private val face: android.graphics.drawable.Drawable, private val dp: Float,
+             private val radius: Float, private val lift: Float = 1f) : android.graphics.drawable.Drawable() {
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val r = RectF()
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        face.bounds = bounds
+        bevel.strokeWidth = 1.6f * dp
+        bevel.shader = LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
+            intArrayOf(0x8CFFFFFF.toInt(), 0x00FFFFFF, 0x00000000, 0x66000000),
+            floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
+    }
+
+    override fun draw(c: Canvas) {
+        val b = bounds
+        if (b.isEmpty) return
+        // Stacked translucent outlines: soft on every Android version, no blur filter needed.
+        for (i in 6 downTo 1) {
+            val g = i * 0.7f * dp * lift
+            shadow.color = Color.argb(0x0E, 0x14, 0x0C, 0x05)
+            r.set(b.left - g * 0.6f, b.top + g * 0.3f, b.right + g * 0.6f, b.bottom + g)
+            c.drawRoundRect(r, radius + g, radius + g, shadow)
+        }
+        face.draw(c)
+        val h = bevel.strokeWidth / 2
+        r.set(b.left + h, b.top + h, b.right - h, b.bottom - h)
+        c.drawRoundRect(r, radius, radius, bevel)
+    }
+
+    override fun getOutline(outline: android.graphics.Outline) = face.getOutline(outline)
+    override fun getPadding(padding: android.graphics.Rect) = face.getPadding(padding)
+    override fun setAlpha(alpha: Int) { face.alpha = alpha }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { face.colorFilter = filter }
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+
 /** A small knob with a cog on its cap: opens Settings when tapped. */
 class CogKnob(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density

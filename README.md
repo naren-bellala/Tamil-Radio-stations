@@ -69,7 +69,7 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 ### Radio look (Android app)
 
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
-look**: a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide horizontally, or tap its left or
+look**, சென்னை வானொலி (Chennai Vanoli): a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide horizontally, or tap its left or
 right side) and a VOLUME knob, push buttons for Record and Stop/Play, and bat switches for Schedule,
 Tapes, Sleep, Cast, Share and "Wrong show?". The presets below list every station and what's on.
 Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tablet they sit in a
@@ -98,7 +98,7 @@ On phones the meters sit above the dial. On wide screens they sit to its left.
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: name plate with the India time clock and a cog knob for Settings, STREAM and VOLUME meters, tuning dial with a red needle, logo beside a dark display with the show and what's next, Record and Stop/Play push buttons, FINE TUNE thumbwheel and volume knob" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a brass name plate reading Chennai Vanoli in Tamil, holding the On Air lamp, the India time clock and a cog knob for Settings, STREAM and VOLUME meters, tuning dial with a red needle, logo beside a dark display with the show and what's next, Record and Stop/Play push buttons, FINE TUNE thumbwheel and volume knob" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
