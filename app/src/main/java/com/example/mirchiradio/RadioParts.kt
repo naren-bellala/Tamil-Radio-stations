@@ -7,6 +7,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -108,6 +110,18 @@ class PushButton(context: Context, private val kind: Kind) : View(context) {
     private val rect = RectF()
     private val key = RadioHardware.panel(resources, Finish.KEY)
     private val path = Path()
+    /** An unlit lamp: its colour faded and darkened. */
+    private val unlit = ColorMatrixColorFilter(ColorMatrix().apply {
+        setSaturation(0.75f)
+        postConcat(ColorMatrix().apply { setScale(0.6f, 0.6f, 0.6f, 1f) })
+    })
+
+    private fun glowColor(part: Part) = when (part) {
+        Part.RED -> 0xffff5a3c.toInt()
+        Part.BLUE -> 0xff7cc4ff.toInt()
+        Part.VIOLET -> 0xffe0a6f0.toInt()
+        else -> 0xffffc46b.toInt()
+    }
 
     init { isClickable = true; isFocusable = true }
 
@@ -133,14 +147,20 @@ class PushButton(context: Context, private val kind: Kind) : View(context) {
         paint.color = 0x680f0904
         c.drawRoundRect(dp, 4 * dp, width - dp, height - dp, corner, corner, paint)
         if (kind == Kind.PRESET) {
+            // The lamp sits dim in its colour until its station is picked, then lights up like a toggle.
+            val room = 4 * dp
+            rect.inset(room, room)
+            val r = rect.height() * 0.16f
             if (latched) {
-                val r = min(rect.width(), rect.height()) / 2
-                val x = rect.centerX()
-                val y = rect.centerY()
-                rect.set(x-r, y-r, x+r, y+r)
-                RadioHardware.draw(resources, c, Part.SELECTED, rect, r)
+                paint.color = glowColor(lens)
+                for (k in 6 downTo 1) {
+                    paint.alpha = 0x16
+                    val g = room * k / 6f
+                    c.drawRoundRect(rect.left - g, rect.top - g, rect.right + g, rect.bottom + g, r + g, r + g, paint)
+                }
+                RadioHardware.draw(resources, c, lens, rect, r)
             } else {
-                RadioHardware.draw(resources, c, lens, rect, corner)
+                RadioHardware.draw(resources, c, lens, rect, r, unlit)
             }
             return
         }

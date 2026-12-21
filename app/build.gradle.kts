@@ -10,8 +10,8 @@ android {
         applicationId = "com.example.mirchiradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "3.0"
+        versionCode = 24
+        versionName = "3.1"
     }
     // The key every released APK has been signed with. Keep using it: an APK signed
     // with a different key won't install over the app already on the phone.

@@ -28,7 +28,6 @@ internal object RadioHardware {
 
     enum class Part(val src: Rect) {
         KNOB(Rect(1093, 1248, 1249, 1404)),
-        SELECTED(Rect(123, 1129, 264, 1270)),
         RED(Rect(123, 659, 263, 767)),
         AMBER(Rect(123, 822, 263, 930)),
         BLUE(Rect(123, 982, 263, 1090)),
@@ -39,13 +38,15 @@ internal object RadioHardware {
         CLOTH(Rect(1517, 1216, 1753, 1436))
     }
 
-    fun draw(res: Resources, c: Canvas, part: Part, target: RectF, radius: Float) {
+    private val tinted = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    fun draw(res: Resources, c: Canvas, part: Part, target: RectF, radius: Float, filter: ColorFilter? = null) {
         load(res)
         mask.rewind()
         mask.addRoundRect(target, radius, radius, Path.Direction.CW)
         c.save()
         c.clipPath(mask)
-        c.drawBitmap(atlas, part.src, target, brush)
+        c.drawBitmap(atlas, part.src, target, if (filter == null) brush else tinted.apply { colorFilter = filter })
         c.restore()
     }
 
