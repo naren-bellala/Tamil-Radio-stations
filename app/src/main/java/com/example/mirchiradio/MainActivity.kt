@@ -530,7 +530,6 @@ class MainActivity : Activity() {
         override fun shareRecording(item: Recordings.Item) = this@MainActivity.shareRecording(item)
         override fun deleteRecording(item: Recordings.Item) = confirmDelete(item)
         override fun allowStorage() = requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST)
-        override fun useModern() = applyTheme(Themes.MODERN)
         override fun openSettings() = showSettings()
         override fun openUpdate() { update?.let { openUpdatePage(it) } }
     }
@@ -638,6 +637,23 @@ class MainActivity : Activity() {
                 applyTheme(Themes.all[i])
             }
         }
+        val clockZone = RadioClock.saved(this)
+        val clocks = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.VERTICAL
+            for ((i, z) in RadioClock.Zone.values().withIndex()) addView(android.widget.RadioButton(this@MainActivity).apply {
+                id = View.generateViewId()
+                text = z.label
+                textSize = 16f
+                tag = i
+                isChecked = z == clockZone
+            })
+            setOnCheckedChangeListener { g, checked ->
+                val i = g.findViewById<View>(checked)?.tag as? Int ?: return@setOnCheckedChangeListener
+                val z = RadioClock.Zone.values()[i]
+                RadioClock.save(this@MainActivity, z)
+                radio?.setClock(z)
+            }
+        }
         val sounds = android.widget.Switch(this).apply {
             text = "Radio sounds"
             textSize = 16f
@@ -653,6 +669,8 @@ class MainActivity : Activity() {
             setPadding(pad, (4 * dp).toInt(), pad, 0)
             addView(heading("Theme"))
             addView(themes)
+            addView(heading("Radio clock"))
+            addView(clocks)
             addView(heading("Sounds"))
             addView(sounds)
             addView(Ui.text(this@MainActivity, 13f, Ui.FAINT, lines = 2).apply {

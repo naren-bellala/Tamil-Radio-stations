@@ -73,13 +73,14 @@ look**: a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel
 right side) and a VOLUME knob, push buttons for Record and Stop/Play, and bat switches for Schedule,
 Tapes, Sleep, Cast, Share and "Wrong show?". The presets below list every station and what's on.
 Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tablet they sit in a
-built-in tape deck. Everything works the same as in the usual look, and **Modern look** on the
-name plate switches back. The app remembers your choice; switching doesn't stop playback, a
+built-in tape deck. Everything works the same as in the usual look; the cog knob on the
+name plate opens Settings, where you can switch back. The app remembers your choice; switching doesn't stop playback, a
 recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
 radio at its volume; never recorded or sent to a speaker).
 
-**Settings** (the gear at the top, or ⚙ SETTINGS on the radio's name plate) picks the theme
-(Modern or Radio) and turns the Radio sounds on or off.
+**Settings** (the gear at the top, or the cog knob on the radio's name plate) picks the theme
+(Modern or Radio), sets the radio's clock to India time or your local time, and turns the Radio
+sounds on or off.
 
 **Updated controls preview** (Android layout rendered with sample shows)
 
@@ -89,7 +90,7 @@ The brass button marks the tuned station. The red recording lamp pulses while re
 The tuning panel stays visible while you scroll. The red needle points to the selected
 frequency. The five presets are spaced evenly so nearby frequencies remain legible.
 The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output
-volume setting. The clocks show device time and Chennai time.
+volume setting. The clock shows India time, or your local time if you choose it in Settings.
 
 On phones the meters sit above the dial. On wide screens they sit to its left.
 
@@ -97,7 +98,7 @@ On phones the meters sit above the dial. On wide screens they sit to its left.
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: name plate with local and Chennai clocks, STREAM and VOLUME meters, tuning dial with a red needle, logo beside a dark display with the show and what's next, Record and Stop/Play push buttons, FINE TUNE thumbwheel and volume knob" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: name plate with the India time clock and a cog knob for Settings, STREAM and VOLUME meters, tuning dial with a red needle, logo beside a dark display with the show and what's next, Record and Stop/Play push buttons, FINE TUNE thumbwheel and volume knob" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
@@ -201,7 +202,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Reports.kt` | Sending "Wrong show?", correction and new-show reports to the relay |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
-| `app/src/main/java/.../Themes.kt` | The themes Settings offers (Modern, Radio); add one here to list it |
+| `app/src/main/java/.../Themes.kt`, `RadioClock.kt` | The themes Settings offers (Modern, Radio; add one here to list it) and the radio clock's time zone |
 | `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioHardware.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |

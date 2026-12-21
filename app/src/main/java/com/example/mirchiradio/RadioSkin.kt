@@ -63,7 +63,6 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         fun shareRecording(item: Recordings.Item)
         fun deleteRecording(item: Recordings.Item)
         fun allowStorage()
-        fun useModern()
         fun openSettings()
         fun openUpdate()
     }
@@ -72,6 +71,8 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private val compact = resources.configuration.screenWidthDp < 390 ||
         (wide && resources.configuration.screenWidthDp < 825)
     private val shortScreen = resources.configuration.screenHeightDp < 500
+    /** Phones under 400dp wide, where the name plate, clock and cog share a tight row. */
+    private val narrow = resources.configuration.screenWidthDp < 400
     private fun trim(finish: Finish) = RadioHardware.panel(resources, finish)
     private fun px(v: Float) = (v * dp).toInt()
     private val order = RadioMath.dialOrder(Stations.all.map { it.title })
@@ -93,6 +94,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private val streamMeter = PointerMeter(act, "STREAM")
     private val levelMeter = PointerMeter(act, "VOLUME")
     private val updateTag = TextView(act)
+    private val clock = TextClock(act)
     private val dial = Dial(act, order.map { short[Stations.all[it].id] ?: Stations.all[it].title.substringBefore(' ').uppercase() },
         order.map { RadioMath.frequency(Stations.all[it].title)?.toString() ?: "" })
     private val logo = ImageView(act)
@@ -223,43 +225,28 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             text = "TAMIL RADIO · CHENNAI"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.12f
+            letterSpacing = if (narrow) 0.05f else 0.12f
             setTextColor(Color.rgb(0x3A, 0x2A, 0x12))
             gravity = Gravity.CENTER
             maxLines = 1
             // Shrinks to fit on narrow phones rather than cutting the name off.
             setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, TypedValue.COMPLEX_UNIT_SP)
-            setPadding(px(18f), px(6f), px(18f), px(6f))
+            setPadding(px(if (narrow) 21f else 18f), px(6f), px(if (narrow) 21f else 18f), px(6f))
             background = trim(Finish.PLAQUE)
             elevation = 2 * dp
         }
-        fun clock(pattern: String, zone: String? = null) = TextClock(act).apply {
-            timeZone = zone
-            format12Hour = pattern
-            format24Hour = pattern
+        clock.apply {
             typeface = mono
             gravity = Gravity.CENTER
-            setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+            setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, TypedValue.COMPLEX_UNIT_SP)
             setTextColor(RadioPaint.SCREEN_TEXT)
-            setPadding(px(10f), px(6f), px(10f), px(6f))
+            setPadding(px(8f), px(6f), px(8f), px(6f))
             background = trim(Finish.GLASS)
             maxLines = 1
         }
-        val clocks = LinearLayout(act).apply {
-            addView(clock("HH:mm 'LOCAL'"), LinearLayout.LayoutParams(0, px(36f), 1f))
-            addView(clock("h:mm a 'IST'", "Asia/Kolkata"),
-                LinearLayout.LayoutParams(0, px(36f), 1.1f).apply { marginStart = px(4f) })
-        }
-        val sideBySide = wide && !shortScreen
+        setClock(RadioClock.saved(act))
         updateTag.apply { tag(this, "⬆ UPDATE"); visibility = GONE; setOnClickListener { actions.openUpdate() } }
-        val modern = TextView(act).apply {
-            tag(this, "◐ MODERN LOOK")
-            contentDescription = "Switch to Modern look"
-            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.useModern() }
-        }
-        val settings = TextView(act).apply {
-            tag(this, "⚙ SETTINGS")
-            contentDescription = "Settings"
+        val cog = CogKnob(act).apply {
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.openSettings() }
         }
         return panel().apply {
@@ -268,18 +255,22 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 addView(onAirBox, LinearLayout.LayoutParams(px(30f), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(6f) })
-                addView(plaque, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginEnd = px(8f) })
-                if (sideBySide) addView(clocks, LinearLayout.LayoutParams(px(245f), px(36f)))
+                addView(plaque, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginEnd = px(6f) })
+                addView(clock, LinearLayout.LayoutParams(px(if (wide) 150f else if (narrow) 90f else 108f), px(36f)).apply { marginEnd = px(6f) })
+                addView(cog, LinearLayout.LayoutParams(px(40f), px(40f)))
             })
-            if (!sideBySide) addView(clocks, gap())
-            addView(LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.END
-                addView(updateTag, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(8f) })
-                addView(settings, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(8f) })
-                addView(modern)
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(6f) })
+            // Only shows when there's an update.
+            addView(updateTag, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { gravity = Gravity.END; topMargin = px(6f) })
         }
+    }
+
+    /** Shows India time or the phone's own time on the radio's clock. */
+    fun setClock(zone: RadioClock.Zone) {
+        clock.timeZone = zone.timeZone
+        clock.format12Hour = zone.pattern
+        clock.format24Hour = zone.pattern
+        clock.contentDescription = zone.label
     }
 
     private fun dialPanel() = panel().apply {

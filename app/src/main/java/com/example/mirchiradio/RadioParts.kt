@@ -347,6 +347,37 @@ class Knob(context: Context) : View(context) {
     }
 }
 
+/** A small knob with a cog on its cap: opens Settings when tapped. */
+class CogKnob(context: Context) : View(context) {
+    private val dp = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val cog = context.getDrawable(R.drawable.ic_settings)!!.mutate().apply { setTint(0xff3a2a12.toInt()) }
+
+    init { isClickable = true; isFocusable = true; contentDescription = "Settings" }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val s = (40 * dp).toInt()
+        setMeasuredDimension(resolveSize(s, widthMeasureSpec), resolveSize(s, heightMeasureSpec))
+    }
+
+    override fun setPressed(pressed: Boolean) { super.setPressed(pressed); invalidate() }
+
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f
+        val r = min(cx, cy) * 0.9f
+        for (i in 1..3) {
+            paint.color = 0x200f0904
+            c.drawCircle(cx + dp * 0.5f, cy + 2 * dp, r + i * dp * 0.4f, paint)
+        }
+        RadioHardware.draw(resources, c, Part.KNOB, RectF(cx - r, cy - r, cx + r, cy + r), r)
+        val g = (r * 0.62f).toInt()
+        cog.setBounds((cx - g).toInt(), (cy - g).toInt(), (cx + g).toInt(), (cy + g).toInt())
+        cog.alpha = if (isPressed) 255 else 215
+        cog.draw(c)
+        if (isPressed) { paint.color = 0x30000000; c.drawCircle(cx, cy, r, paint) }
+    }
+}
+
 /** A mechanical indicator of player state or output volume, independent of audio capture. */
 internal class PointerMeter(context: Context, private val caption: String) : View(context) {
     private val dp = resources.displayMetrics.density
