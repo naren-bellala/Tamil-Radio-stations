@@ -128,4 +128,43 @@ assert.equal(L.sleepDeadline(t0, 30, null) - t0.getTime(), 30 * 60000);
 assert.equal(L.sleepDeadline(t0, "show", L.currentShow(st["hello-fm"], t0)) - t0.getTime(), 90 * 60000);
 assert.equal(L.sleepDeadline(t0, "show", null), null);
 
+// Radio look: same cases as RadioMathTest.kt and RadioSoundsTest.kt.
+const titles = Array.from(ctx.window.TR_STATIONS, (s) => s.title);
+const order = L.dialOrder(titles);
+assert.equal(L.frequency("Radio Mirchi 98.3"), 98.3);
+assert.equal(L.frequency("Suryan 93.5 FM"), 93.5);
+assert.equal(L.frequency("x"), null);
+assert.deepEqual(order, [2, 3, 1, 0, 4]);
+assert.ok(Math.abs(L.stopFraction(0, 5) - 1 / 6) < 1e-9 && Math.abs(L.stopFraction(4, 5) - 5 / 6) < 1e-9);
+assert.equal(L.tuneSteps(39), 0); assert.equal(L.tuneSteps(80), 2); assert.equal(L.tuneSteps(-41), -1);
+assert.equal(L.radioStep(order, 3, -1), 2);
+assert.equal(L.radioStep(order, 2, -1), 2);
+assert.equal(L.radioStep(order, 4, 1), 4);
+assert.equal(L.radioStep(order, 1, 1), 0);
+assert.equal(L.radioStep(order, 2, 9), 4);
+for (const max of [15, 100]) for (let v = 0; v <= max; v++) assert.equal(L.volumeFromAngle(L.angleFromVolume(v, max), max), v);
+assert.equal(L.angleFromVolume(0, 100), -135); assert.equal(L.angleFromVolume(100, 100), 135);
+assert.equal(L.volumeFromAngle(-500, 100), 0); assert.equal(L.volumeFromAngle(500, 100), 100);
+assert.ok(L.volumeTick(0, 7, 100)); assert.ok(!L.volumeTick(0, 5, 100));
+
+// Settings: unknown values fall back to the defaults.
+assert.deepEqual(L.THEMES.map((t) => [t.id, t.label]), [["modern", "Modern"], ["radio", "Radio"]]);
+assert.equal(L.themeById("radio").id, "radio");
+assert.equal(L.themeById("neon").id, "modern");
+assert.equal(L.themeById(null).id, "modern");
+assert.deepEqual(L.CLOCKS.map((c) => c.label), ["India time", "Your local time"]);
+assert.equal(L.clockById(null).id, "india");
+assert.equal(L.clockById("local").zone, undefined);
+assert.equal(L.clockById("india").zone, "Asia/Kolkata");
+
+// Sounds: short, quiet, end silently, same every time.
+for (const kind of L.SOUND_KINDS) {
+  const s = L.synth(kind, 44100);
+  assert.ok(s.length >= 100 && s.length <= 4410, `${kind} length ${s.length}`);
+  const peak = Math.max(...Array.from(s, Math.abs));
+  assert.ok(peak <= 0.6 && peak > 0.05, `${kind} peak ${peak}`);
+  assert.ok(Math.abs(s[s.length - 1]) < 0.01, `${kind} ends at ${s[s.length - 1]}`);
+}
+assert.deepEqual(Array.from(L.synth("clack", 44100)), Array.from(L.synth("clack", 44100)));
+
 console.log("web logic tests passed");

@@ -202,7 +202,94 @@
     return date.getTime() + (show.end - m) * 60000 - date.getSeconds() * 1000;
   }
 
-  const api = { applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+  // ---- Radio look (mirrors RadioMath.kt and RadioSounds.kt) ----
+
+  const SWEEP = 270;   // the volume knob turns -135° .. +135°
+  const DETENT = 40;   // px of thumbwheel travel per station
+
+  /** The station's frequency: the last number in its name ("Suryan 93.5 FM" → 93.5). */
+  function frequency(title) {
+    const all = String(title).match(/\d+(\.\d+)?/g);
+    return all ? Number(all[all.length - 1]) : null;
+  }
+  /** Station indexes in dial order, lowest frequency first. */
+  function dialOrder(titles) {
+    const f = (i) => frequency(titles[i]) ?? Infinity;
+    return titles.map((_, i) => i).sort((a, b) => f(a) - f(b));
+  }
+  /** Where stop `slot` sits across the scale (0..1); the stops are evenly spaced. */
+  function stopFraction(slot, count) { return (slot + 1) / (count + 1); }
+  /** Whole detents in `px` of wheel travel (toward zero). */
+  function tuneSteps(px) { return Math.trunc(px / DETENT); }
+  /** The station `steps` stops along the dial from `current`; stops at the ends. */
+  function radioStep(order, current, steps) {
+    const at = Math.max(0, order.indexOf(current));
+    return order[Math.min(order.length - 1, Math.max(0, at + steps))];
+  }
+  function angleFromVolume(v, max) {
+    return max <= 0 ? -SWEEP / 2 : -SWEEP / 2 + SWEEP * Math.min(max, Math.max(0, v)) / max;
+  }
+  function volumeFromAngle(a, max) {
+    const c = Math.min(SWEEP / 2, Math.max(-SWEEP / 2, a));
+    return Math.min(max, Math.max(0, Math.round((c + SWEEP / 2) / SWEEP * max)));
+  }
+  /** Whether turning the volume from `from` to `to` (of `max`) passes a tick. */
+  function volumeTick(from, to, max) {
+    const step = Math.max(1, Math.floor(max / 15));
+    return Math.floor(from / step) !== Math.floor(to / step);
+  }
+
+  // ---- Settings ----
+  const THEMES = [{ id: "modern", label: "Modern" }, { id: "radio", label: "Radio" }];
+  const CLOCKS = [
+    { id: "india", label: "India time", zone: "Asia/Kolkata", suffix: "IST" },
+    { id: "local", label: "Your local time", zone: undefined, suffix: "LOCAL" },
+  ];
+  function themeById(id) { return THEMES.find((t) => t.id === id) || THEMES[0]; }
+  function clockById(id) { return CLOCKS.find((c) => c.id === id) || CLOCKS[0]; }
+
+  // ---- Sounds: made here, so there are no audio files ----
+  const SOUND_KINDS = ["clack", "clackSoft", "tick", "tickFine", "clunk", "key"];
+  const PEAK = { clack: 0.55, clackSoft: 0.30, tick: 0.40, tickFine: 0.22, clunk: 0.55, key: 0.35 };
+
+  /** One sound as samples in -1..1 at `rate`. The same every time. */
+  function synth(kind, rate) {
+    let seed = SOUND_KINDS.indexOf(kind) * 7919 + 17;
+    const noise = () => {   // mulberry32: small, seeded
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return (((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1;
+    };
+    const ms = (v) => Math.floor(rate * v / 1000);
+    const sin = (hz, t) => Math.sin(2 * Math.PI * hz * t);
+    const ex = Math.exp;
+    let n, f;
+    switch (kind) {
+      case "clack": case "clackSoft": {
+        const p = kind === "clack" ? 2300 : 3100;
+        n = ms(kind === "clack" ? 45 : 30);
+        f = (t) => noise() * ex(-t * 900) * 0.8 + sin(p, t) * ex(-t * 140) + sin(p * 2.7, t) * ex(-t * 300) * 0.4;
+        break;
+      }
+      case "tick": n = ms(14); f = (t) => sin(3200, t) * ex(-t * 500) + noise() * ex(-t * 2500) * 0.6; break;
+      case "tickFine": n = ms(9); f = (t) => sin(4600, t) * ex(-t * 700) + noise() * ex(-t * 3500) * 0.4; break;
+      case "clunk": n = ms(80); f = (t) => sin(170, t) * ex(-t * 60) + sin(620, t) * ex(-t * 120) * 0.5 + noise() * ex(-t * 700) * 0.7; break;
+      default: n = ms(28); f = (t) => sin(1500, t) * ex(-t * 220) + noise() * ex(-t * 1500) * 0.6;
+    }
+    const raw = new Float32Array(n);
+    for (let i = 0; i < n; i++) raw[i] = f(i / rate);
+    const fade = ms(3);   // never ends with a click
+    for (let i = 0; i < fade; i++) raw[n - 1 - i] *= i / fade;
+    let max = 0;
+    for (const v of raw) max = Math.max(max, Math.abs(v));
+    const k = (PEAK[kind] || 0.35) / (max || 1);
+    for (let i = 0; i < n; i++) raw[i] *= k;
+    return raw;
+  }
+
+  const api = { frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick,
+    THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;
 })(this);
