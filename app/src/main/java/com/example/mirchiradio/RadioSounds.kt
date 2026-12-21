@@ -88,10 +88,28 @@ object RadioSounds {
     private val ids = mutableMapOf<Kind, Int>()
     private lateinit var app: Context
 
+    /** Whether the clicks play: the Radio sounds switch in Settings. On unless turned off. */
+    var enabled = true
+        private set
+
+    fun shouldPlay() = enabled
+
+    /** Turns the sounds on or off and remembers it. */
+    fun setEnabled(ctx: Context, on: Boolean) {
+        enabled = on
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).apply()
+    }
+
+    internal fun enabledForTest(on: Boolean) { enabled = on }
+
+    private const val PREFS = "radio"
+    private const val KEY_ON = "sounds"
+
     /** Makes the sounds (once) and loads them; they're ready a moment later. */
     fun init(ctx: Context) {
         if (pool != null) return
         app = ctx.applicationContext
+        enabled = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, true)
         val p = SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(AudioAttributes.Builder()
@@ -114,6 +132,7 @@ object RadioSounds {
     }
 
     fun play(kind: Kind) {
+        if (!shouldPlay()) return
         val p = pool ?: return
         val id = synchronized(ids) { ids[kind] } ?: return
         p.play(id, 1f, 1f, 1, 0, 1f)

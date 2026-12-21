@@ -48,4 +48,17 @@ class RadioSoundsTest {
         assertTrue(RadioSounds.volumeTick(7, 5, 100))
         assertFalse(RadioSounds.volumeTick(5, 5, 15))
     }
+
+    @Test fun onByDefault() {
+        assertTrue(RadioSounds.shouldPlay())
+    }
+
+    @Test fun offMeansSilent() {
+        try {
+            RadioSounds.enabledForTest(false)
+            assertFalse(RadioSounds.shouldPlay())
+        } finally {
+            RadioSounds.enabledForTest(true)
+        }
+    }
 }
