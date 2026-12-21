@@ -64,6 +64,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         fun deleteRecording(item: Recordings.Item)
         fun allowStorage()
         fun useModern()
+        fun openSettings()
         fun openUpdate()
     }
 
@@ -256,6 +257,11 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             contentDescription = "Switch to Modern look"
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.useModern() }
         }
+        val settings = TextView(act).apply {
+            tag(this, "⚙ SETTINGS")
+            contentDescription = "Settings"
+            setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.openSettings() }
+        }
         return panel().apply {
             setPadding(px(10f), px(8f), px(10f), px(8f))
             addView(LinearLayout(act).apply {
@@ -270,6 +276,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.END
                 addView(updateTag, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(8f) })
+                addView(settings, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(8f) })
                 addView(modern)
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(6f) })
         }

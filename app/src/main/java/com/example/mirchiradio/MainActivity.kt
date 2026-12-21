@@ -104,6 +104,7 @@ class MainActivity : Activity() {
     /** The Modern look's root; the Radio look ([radio]) is built the first time it's chosen. */
     private lateinit var modernRoot: View
     private var radio: RadioSkin? = null
+    private var shownTheme = Themes.MODERN
     private var wide = false
     private var update: Updates.Release? = null
     private val controller: MediaController?
@@ -155,7 +156,9 @@ class MainActivity : Activity() {
                 addView(Ui.text(this@MainActivity, 20f, Color.WHITE, bold = true).apply { text = "Tamil Radio" })
                 addView(headerSub)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(roundButton(R.drawable.ic_radio, "Switch to Radio look") { setLook(radio = true) },
+            addView(roundButton(R.drawable.ic_settings, "Settings") { showSettings() },
+                LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
+            addView(roundButton(R.drawable.ic_radio, "Switch to Radio look") { applyTheme(Themes.RADIO) },
                 LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
             addView(castButton, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
             addView(roundButton(R.drawable.ic_share, "Share Tamil Radio") { shareApp() }, LinearLayout.LayoutParams(iconSize, iconSize))
@@ -450,19 +453,30 @@ class MainActivity : Activity() {
         updateRecording()
         updateSleep()
         checkForUpdate(version)
-        if (getSharedPreferences("radio", MODE_PRIVATE).getString("look", "modern") == "radio") setLook(radio = true)
+        RadioSounds.init(this)
+        applyTheme(Themes.saved(this))
         if (savedInstanceState == null) Crash.pending(this)?.let { showCrashDialog(it) }
     }
 
-    /** Switches between the Modern and Radio looks. Playback, recording and speakers carry on. */
-    private fun setLook(radio: Boolean) {
-        getSharedPreferences("radio", MODE_PRIVATE).edit().putString("look", if (radio) "radio" else "modern").apply()
-        if (!radio) {
-            this.radio?.closePanels()
-            setContentView(modernRoot)
-            modernRoot.requestApplyInsets()
-            return
+    /**
+     * Shows [theme] (one of [Themes.all]) and remembers it. Playback, recording and speakers
+     * carry on. A new theme needs a branch here.
+     */
+    private fun applyTheme(theme: Theme) {
+        Themes.save(this, theme)
+        if (theme == shownTheme) return
+        shownTheme = theme
+        when (theme) {
+            Themes.RADIO -> showRadio()
+            else -> {
+                radio?.closePanels()
+                setContentView(modernRoot)
+                modernRoot.requestApplyInsets()
+            }
         }
+    }
+
+    private fun showRadio() {
         val skin = this.radio ?: RadioSkin(this, wide, radioActions).also { this.radio = it }
         setContentView(skin)
         skin.requestApplyInsets()
@@ -515,7 +529,8 @@ class MainActivity : Activity() {
         override fun shareRecording(item: Recordings.Item) = this@MainActivity.shareRecording(item)
         override fun deleteRecording(item: Recordings.Item) = confirmDelete(item)
         override fun allowStorage() = requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST)
-        override fun useModern() = setLook(radio = false)
+        override fun useModern() = applyTheme(Themes.MODERN)
+        override fun openSettings() = showSettings()
         override fun openUpdate() { update?.let { openUpdatePage(it) } }
     }
 
@@ -598,6 +613,60 @@ class MainActivity : Activity() {
             volume.progress = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
             volume.contentDescription = "Volume"
         }
+    }
+
+    /** Settings: the theme and the Radio sounds switch. */
+    private fun showSettings() {
+        val pad = (20 * dp).toInt()
+        lateinit var dialog: android.app.AlertDialog
+        fun heading(t: String) = Ui.text(this, 13f, Ui.DIM, bold = true).apply {
+            text = t.uppercase(); letterSpacing = 0.08f; setPadding(0, (12 * dp).toInt(), 0, (4 * dp).toInt())
+        }
+        val themes = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.VERTICAL
+            for ((i, t) in Themes.all.withIndex()) addView(android.widget.RadioButton(this@MainActivity).apply {
+                id = View.generateViewId()
+                text = t.label
+                textSize = 16f
+                tag = i
+                isChecked = t == shownTheme
+            })
+            setOnCheckedChangeListener { g, checked ->
+                val i = g.findViewById<View>(checked)?.tag as? Int ?: return@setOnCheckedChangeListener
+                dialog.dismiss()
+                applyTheme(Themes.all[i])
+            }
+        }
+        val sounds = android.widget.Switch(this).apply {
+            text = "Radio sounds"
+            textSize = 16f
+            isChecked = RadioSounds.enabled
+            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+            setOnCheckedChangeListener { _, on ->
+                RadioSounds.setEnabled(this@MainActivity, on)
+                if (on) RadioSounds.play(RadioSounds.Kind.KEY)
+            }
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (4 * dp).toInt(), pad, 0)
+            addView(heading("Theme"))
+            addView(themes)
+            addView(heading("Sounds"))
+            addView(sounds)
+            addView(Ui.text(this@MainActivity, 13f, Ui.FAINT, lines = 2).apply {
+                text = "Clicks for the Radio look's switches, knobs and buttons."
+            })
+            addView(Ui.text(this@MainActivity, 12f, Ui.FAINT).apply {
+                text = "Version ${installedVersion()}"
+                setPadding(0, (16 * dp).toInt(), 0, 0)
+            })
+        }
+        dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Settings")
+            .setView(android.widget.ScrollView(this).apply { addView(body) })
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun installedVersion(): String =
