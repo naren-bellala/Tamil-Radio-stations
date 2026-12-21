@@ -78,6 +78,16 @@ name plate switches back. The app remembers your choice; switching doesn't stop 
 recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
 radio at its volume; never recorded or sent to a speaker).
 
+**Updated controls preview** (illustration using the app artwork, with sample shows)
+
+![Brushed metal controls, illuminated preset keys and a brass selector](screenshots/radio-controls-preview.png)
+
+The brass button marks the tuned station. The red recording lamp pulses while recording.
+On phones, the large volume knob sits beside the recorder display. On taller foldables
+and tablets, the tuning scale spans both columns.
+
+**Earlier Android screenshots**
+
 <table>
   <tr>
     <td align="center" valign="top"><img width="260" alt="Radio look: name plate and clock, tuning dial with a red needle on Big FM 92.7, logo in a brass bezel beside a dark display with the show and what's next, Record and Stop/Play push buttons, tuning and volume knobs" src="screenshots/android-radio.jpg" /></td>
@@ -184,7 +194,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Reports.kt` | Sending "Wrong show?", correction and new-show reports to the relay |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
-| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
+| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioHardware.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
 | `app/src/main/java/.../RecordingsView.kt` | Recordings tab: past recordings from Music/Tamil Radio; play, share, delete |
