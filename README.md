@@ -69,7 +69,7 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 ### Radio look (Android app)
 
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
-look**: a tuning dial whose needle glides to the station, a TUNING knob (turn it, or tap its left or
+look**: a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide horizontally, or tap its left or
 right side) and a VOLUME knob, push buttons for Record and Stop/Play, and bat switches for Schedule,
 Tapes, Sleep, Cast, Share and "Wrong show?". The presets below list every station and what's on.
 Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tablet they sit in a
@@ -77,6 +77,20 @@ built-in tape deck. Everything works the same as in the usual look, and **Modern
 name plate switches back. The app remembers your choice; switching doesn't stop playback, a
 recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
 radio at its volume; never recorded or sent to a speaker).
+
+**Updated controls preview** (Android layout rendered with sample shows)
+
+![Black tuning thumbwheel, brushed volume knob and illuminated presets](screenshots/radio-controls-preview.png)
+
+The brass button marks the tuned station. The red recording lamp pulses while recording.
+The tuning panel stays visible while you scroll. The red needle points to the selected
+frequency. The five presets are spaced evenly so nearby frequencies remain legible.
+The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output
+volume setting. The clocks show device time and Chennai time.
+
+On phones the meters sit above the dial. On wide screens they sit to its left.
+
+**Earlier Android screenshots**
 
 <table>
   <tr>
@@ -184,7 +198,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Reports.kt` | Sending "Wrong show?", correction and new-show reports to the relay |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
-| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
+| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioHardware.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
 | `app/src/main/java/.../RecordingsView.kt` | Recordings tab: past recordings from Music/Tamil Radio; play, share, delete |
