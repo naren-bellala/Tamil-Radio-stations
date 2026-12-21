@@ -184,7 +184,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             setPadding(px(10f), px(10f), px(10f), px(12f))
             if (!shortScreen) addView(header())
             addView(dialPanel(), gap())
-            addView(ScrollView(act).apply { addView(col); isVerticalScrollBarEnabled = false },
+            addView(ScrollWindow(ScrollView(act).apply { addView(col); isVerticalScrollBarEnabled = false }),
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
     }
@@ -200,9 +200,9 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             addView(counterPanel(), gap())
             if (shortScreen) addView(header(), gap())
         }
-        fun scroll(v: View) = ScrollView(act).apply {
+        fun scroll(v: View) = ScrollWindow(ScrollView(act).apply {
             addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        }
+        })
         // Keep the wheel and volume knob and both keys outside the scrolling content, even when
         // a landscape window has only enough height for one line of show info.
         val right = column().apply {
@@ -926,11 +926,20 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
      */
     private fun letShadowsShow(v: View) {
         if (v !is ViewGroup) return
-        if (v !is ScrollView && v !is android.widget.HorizontalScrollView) { v.clipChildren = false; v.clipToPadding = false }
+        if (v !is ScrollView && v !is android.widget.HorizontalScrollView && v !is ScrollWindow) { v.clipChildren = false; v.clipToPadding = false }
         for (i in 0 until v.childCount) letShadowsShow(v.getChildAt(i))
     }
 
     private fun column() = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+
+    /**
+     * Holds a scrolling area and clips it to its own edges. The layouts around it don't clip
+     * (so panel shadows show), and without this, content scrolled past the top would draw
+     * over the panels above it instead of going under them.
+     */
+    private class ScrollWindow(scroll: ScrollView) : FrameLayout(scroll.context) {
+        init { addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
+    }
 
     private fun gap() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(5f) }
 
