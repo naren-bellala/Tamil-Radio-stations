@@ -155,8 +155,11 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-status { margin-top: 5px; font-size: 12px; color: var(--screen-dim); }
 
 /* Stop/Play and fine tuning */
-.rd-controls { display: flex; align-items: flex-end; gap: 10px; padding: 6px 8px; }
+/* Every caption sits on one line at the top; the controls share one centre line below it. */
+.rd-controls { display: flex; align-items: stretch; gap: 10px; padding: 6px 8px; }
 .rd-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.rd-cell > :not(.rd-cap) { margin-block: auto; }
+.rd-tune { gap: 12px; }
 .rd-tune { flex: 1; min-width: 0; align-items: stretch; }
 .rd-wideknob:empty { display: none; }
 .rd-key {
@@ -260,8 +263,12 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
   .rd-col { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 4px; }
   .rd-col::-webkit-scrollbar { display: none; }
   .rd-left { order: 1; } .rd-right { order: 2; }
-  .rd-knob { width: 96px; height: 96px; }
-  .rd-wideknob .rd-cap { margin-top: -2px; }
+  .rd-controls { padding: 6px 12px 8px; gap: 14px; }
+  .rd-wideknob .rd-knobcell { flex: 1; gap: 6px; margin: 0; }
+  .rd-wideknob .rd-cap { order: -1; }
+  .rd-wideknob .rd-knob { width: 64px; height: 64px; margin-block: auto; }
+  .rd-key { height: 50px; }
+  .rd-wheel { height: 42px; }
   .rd-clock { width: 150px; }
   /* Fill the height: preset rows grow to share the left column, the grille takes the right's spare room. */
   .rd-left .rd-presets { flex: 1 0 auto; display: flex; flex-direction: column; }
