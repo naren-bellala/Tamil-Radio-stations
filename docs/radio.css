@@ -216,7 +216,9 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
   flex: none; width: 60px; height: 50px; border-radius: 8px;
   background: var(--lamp) center / cover; box-shadow: 0 3px 4px rgba(20, 12, 5, .45);
 }
-.rd-preset.on .rd-lens { background-image: url(radio/selected.png); background-size: contain; background-repeat: no-repeat; background-color: #6f8676; }
+/* Each preset's lamp sits dark until its station is picked, then lights up like a toggle. */
+.rd-lens { filter: saturate(.75) brightness(.6); transition: filter .25s, box-shadow .25s; }
+.rd-preset.on .rd-lens { filter: none; box-shadow: 0 0 6px 1px var(--glow), 0 0 18px 4px color-mix(in srgb, var(--glow) 55%, transparent), 0 3px 4px rgba(20, 12, 5, .45); }
 .rd-card {
   flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 10px; text-align: left;
   background-color: #241b14; color: var(--screen-text); border-radius: 10px;
@@ -261,6 +263,15 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
   .rd-knob { width: 96px; height: 96px; }
   .rd-wideknob .rd-cap { margin-top: -2px; }
   .rd-clock { width: 150px; }
+  /* Fill the height: preset rows grow to share the left column, the grille takes the right's spare room. */
+  .rd-left .rd-presets { flex: 1 0 auto; display: flex; flex-direction: column; }
+  #rdPresets { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .rd-preset { flex: 1 1 64px; max-height: 128px; margin-bottom: 0; }
+  .rd-card { align-self: stretch; }
+  .rd-card img { width: 56px; height: 56px; }
+  .rd-pt b { font-size: 17px; }
+  .rd-lens { width: 72px; height: 60px; }
+  .rd-right .rd-counter { flex: 1 0 auto; }
 }
 /* Phones on their side: too short for a fixed cabinet, so the whole radio scrolls with the page. */
 @media (max-height: 560px) and (max-width: 899px) {

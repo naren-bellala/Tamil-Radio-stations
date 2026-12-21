@@ -11,7 +11,6 @@ OUT = "docs/radio/"
 
 PARTS = {   # name: (left, top, right, bottom)
     "knob": (1093, 1248, 1249, 1404),
-    "selected": (123, 1129, 264, 1270),
     "lamp-red": (123, 659, 263, 767),
     "lamp-amber": (123, 822, 263, 930),
     "lamp-blue": (123, 982, 263, 1090),

@@ -107,6 +107,7 @@
     return (words[0] || title).toUpperCase();
   };
   const LAMPS = { "radio-mirchi": "red", "radio-city": "blue", "hello-fm": "violet" };
+  const GLOW = { red: "#ff5a3c", amber: "#ffc46b", blue: "#7cc4ff", violet: "#e0a6f0" };
   const volumeLocked = () => $("volPanel").hidden;   // iPhone/iPad: only the buttons set it
   const volume = () => (volumeLocked() ? 100 : Number($("vol").value));
 
@@ -217,7 +218,8 @@
   // Presets: a lamp button and a card per station.
   const presets = STATIONS.map((s, i) => {
     const row = el("div", "rd-preset");
-    row.innerHTML = `<button class="rd-lens" style="--lamp:url(radio/lamp-${LAMPS[s.id] || "amber"}.png)" aria-label="${s.title}"></button>` +
+    const lamp = LAMPS[s.id] || "amber";
+    row.innerHTML = `<button class="rd-lens" style="--lamp:url(radio/lamp-${lamp}.png);--glow:${GLOW[lamp]}" aria-label="${s.title}"></button>` +
       `<button class="rd-card rd-glass"><img alt="" src="${s.logo}"><span class="rd-pt"><b>${s.title}</b><span class="rd-ps"></span></span>` +
       `<span class="rd-pe"><i class="rd-bar"><i></i></i><span class="rd-till"></span></span></button>`;
     const pick = () => { sound("clunk"); buzz(); APP.pick(i); };
