@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextClock
 import android.widget.TextView
 import java.time.DayOfWeek
 
@@ -69,7 +70,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private val dp = resources.displayMetrics.density
     private val compact = resources.configuration.screenWidthDp < 390 ||
         (wide && resources.configuration.screenWidthDp < 825)
-    private val fullDial = wide && resources.configuration.screenHeightDp >= 540
+    private val shortScreen = resources.configuration.screenHeightDp < 500
     private fun trim(finish: Finish) = RadioHardware.panel(resources, finish)
     private fun px(v: Float) = (v * dp).toInt()
     private val order = RadioMath.dialOrder(Stations.all.map { it.title })
@@ -89,7 +90,8 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     // ---- Views ----
     private val onAir = View(act)
-    private val clock = TextView(act)
+    private val streamMeter = PointerMeter(act, "STREAM")
+    private val levelMeter = PointerMeter(act, "VOLUME")
     private val updateTag = TextView(act)
     private val dial = Dial(act, order.map { short[Stations.all[it].id] ?: Stations.all[it].title.substringBefore(' ').uppercase() },
         order.map { RadioMath.frequency(Stations.all[it].title)?.toString() ?: "" })
@@ -159,27 +161,30 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     private fun buildPhone(): View {
         val col = column().apply {
-            setPadding(px(10f), px(10f), px(10f), px(12f))
-            addView(header())
-            addView(dialPanel(), gap())
+            if (shortScreen) addView(header(), gap())
             addView(nowPanel(), gap())
             addView(controlsPanel(), gap())
             addView(counterPanel(), gap())
             addView(switchPanel(listOf("SCHEDULE", "TAPES", "SLEEP", "CAST", "SHARE", "WRONG\nSHOW?")), gap())
             addView(presetsPanel(), gap())
         }
-        return ScrollView(act).apply { addView(col); isVerticalScrollBarEnabled = false }
+        return column().apply {
+            setPadding(px(10f), px(10f), px(10f), px(12f))
+            if (!shortScreen) addView(header())
+            addView(dialPanel(), gap())
+            addView(ScrollView(act).apply { addView(col); isVerticalScrollBarEnabled = false },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
     }
 
     private fun buildWide(): View {
-        dial.meter = Dial.Meter.STOPPED
         val left = column().apply {
             addView(presetsPanel())
             addView(deckPanel(), gap())
         }
         val right = column().apply {
-            if (!fullDial) addView(dialPanel())
-            addView(nowPanel(), gap().apply { if (fullDial) topMargin = 0 })
+            if (shortScreen) addView(header(), gap())
+            addView(nowPanel())
             addView(controlsPanel(), gap())
             addView(counterPanel(), gap())
             addView(switchPanel(listOf("SCHEDULE", "SLEEP", "CAST", "SHARE", "WRONG\nSHOW?")), gap())
@@ -187,8 +192,8 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         fun scroll(v: View) = ScrollView(act).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(v) }
         return column().apply {
             setPadding(px(16f), px(14f), px(16f), px(16f))
-            addView(header())
-            if (fullDial) addView(dialPanel(), gap())
+            if (!shortScreen) addView(header())
+            addView(dialPanel(), gap())
             addView(LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(scroll(left), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
@@ -219,15 +224,24 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             background = trim(Finish.PLAQUE)
             elevation = 2 * dp
         }
-        clock.apply {
+        fun clock(pattern: String, zone: String? = null) = TextClock(act).apply {
+            timeZone = zone
+            format12Hour = pattern
+            format24Hour = pattern
             typeface = mono
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 11f else 14f)
-            setTextColor(Color.rgb(0xFF, 0xD2, 0x7A))
-            setShadowLayer(6 * dp, 0f, 0f, Color.argb(0x99, 0xFF, 0xB2, 0x3F))
-            setPadding(px(8f), px(6f), px(8f), px(6f))
+            gravity = Gravity.CENTER
+            setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, TypedValue.COMPLEX_UNIT_SP)
+            setTextColor(RadioPaint.SCREEN_TEXT)
+            setPadding(px(10f), px(6f), px(10f), px(6f))
             background = trim(Finish.GLASS)
             maxLines = 1
         }
+        val clocks = LinearLayout(act).apply {
+            addView(clock("HH:mm 'LOCAL'"), LinearLayout.LayoutParams(0, px(36f), 1f))
+            addView(clock("h:mm a 'IST'", "Asia/Kolkata"),
+                LinearLayout.LayoutParams(0, px(36f), 1.1f).apply { marginStart = px(4f) })
+        }
+        val sideBySide = wide && !shortScreen
         updateTag.apply { tag(this, "⬆ UPDATE"); visibility = GONE; setOnClickListener { actions.openUpdate() } }
         val modern = TextView(act).apply {
             tag(this, "◐ MODERN LOOK")
@@ -241,8 +255,9 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
                 gravity = Gravity.CENTER_VERTICAL
                 addView(onAirBox, LinearLayout.LayoutParams(px(30f), LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = px(6f) })
                 addView(plaque, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginEnd = px(8f) })
-                addView(clock)
+                if (sideBySide) addView(clocks, LinearLayout.LayoutParams(px(245f), px(36f)))
             })
+            if (!sideBySide) addView(clocks, gap())
             addView(LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.END
@@ -254,7 +269,22 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     private fun dialPanel() = panel().apply {
         background = trim(Finish.METAL)
-        addView(dial, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(if (fullDial) 74f else 64f)))
+        orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        val meters = LinearLayout(act).apply {
+            for (meter in listOf(streamMeter, levelMeter)) {
+                addView(meter, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    .apply { if (meter === levelMeter) marginStart = px(6f) })
+            }
+        }
+        val heightPx = px(if (shortScreen) 58f else 72f)
+        if (wide) {
+            addView(meters, LinearLayout.LayoutParams(px(if (compact) 166f else 210f), heightPx))
+            addView(dial, LinearLayout.LayoutParams(0, heightPx, 1f).apply { marginStart = px(8f) })
+        } else {
+            addView(meters, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(50f)))
+            addView(dial, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(64f))
+                .apply { topMargin = px(5f) })
+        }
     }
 
     private fun nowPanel(): View {
@@ -409,7 +439,15 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
                     else -> Part.AMBER
                 }
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                setOnClickListener { actions.pick(i) }
+                setOnClickListener {
+                    if (tuneTarget >= 0) {
+                        removeCallbacks(commitTune)
+                        tuneTarget = -1
+                        // Re-selecting the playing station may not trigger a player callback.
+                        state?.takeIf { it.selected == i }?.let { render(it) }
+                    }
+                    actions.pick(i)
+                }
             }
             val name = TextView(act).apply { text = st.title; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0xF2, 0xE2, 0xC0)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
             val show = TextView(act).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(Color.rgb(0xCB, 0xB5, 0x8E)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
@@ -487,15 +525,11 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             if (!first) tuned()
         }
         onAir.background = lamp(s.live)
-        if (wide) {
-            val m = when {
-                s.live -> Dial.Meter.PLAYING
-                s.playing -> Dial.Meter.BUFFERING
-                else -> Dial.Meter.STOPPED
-            }
-            if (m != dial.meter) dial.meter = m
+        when {
+            s.live -> streamMeter.indicate(0.84f, "Live")
+            s.playing -> streamMeter.indicate(0.5f, "Buffering")
+            else -> streamMeter.indicate(0f, "Stopped")
         }
-        clock.text = Schedule.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)) + " IST"
         dStation.text = SpannableStringBuilder(s.title).apply {
             if (s.live) { append(" · "); val a = length; append("LIVE"); setSpan(ForegroundColorSpan(Color.rgb(0xFF, 0x6A, 0x4D)), a, length, 0) }
         }
@@ -585,6 +619,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             volume.angle = volumeAngle
         }
         val pct = volumeLevel * 100 / volumeMax
+        levelMeter.indicate(volumeLevel.toFloat() / volumeMax, "$pct percent")
         volumeLabel.text = "VOLUME $pct%"
         volume.contentDescription = "Volume $pct percent"
     }
@@ -667,7 +702,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             if (RadioSounds.volumeTick(volumeLevel, v, volumeMax)) RadioSounds.play(RadioSounds.Kind.TICK_FINE)
             volumeLevel = v
             actions.setVolume(v)
-            volumeLabel.text = "VOLUME ${v * 100 / volumeMax}%"
+            setVolume(v, volumeMax)
         }
     }
 

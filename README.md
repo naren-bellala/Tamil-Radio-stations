@@ -83,8 +83,12 @@ radio at its volume; never recorded or sent to a speaker).
 ![Brushed metal controls, illuminated preset keys and a brass selector](screenshots/radio-controls-preview.png)
 
 The brass button marks the tuned station. The red recording lamp pulses while recording.
-On phones, the large volume knob sits beside the recorder display. On taller foldables
-and tablets, the tuning scale spans both columns.
+The tuning panel stays visible while you scroll. The red needle points to the selected
+frequency. The five presets are spaced evenly so nearby frequencies remain legible.
+The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output
+volume setting. The clocks show device time and Chennai time.
+
+On phones the meters sit above the dial. On wide screens they sit to its left.
 
 **Earlier Android screenshots**
 

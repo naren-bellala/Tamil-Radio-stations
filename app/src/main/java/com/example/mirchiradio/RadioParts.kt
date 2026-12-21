@@ -22,11 +22,8 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
-import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
 
 /** The Radio look's colours and surfaces (from the approved mockups). */
 object RadioPaint {
@@ -350,30 +347,96 @@ class Knob(context: Context, private val small: Boolean = false) : View(context)
     }
 }
 
-/**
- * The tuning dial: a cream scale with the stations' frequencies, and a red needle that
- * glides to the station. An optional signal meter sits on the left (tablets).
- */
+/** A mechanical indicator of player state or output volume, independent of audio capture. */
+internal class PointerMeter(context: Context, private val caption: String) : View(context) {
+    private val dp = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val label = RadioPaint.text(dp, 10f, RadioPaint.INK)
+    private val box = RectF()
+    private val arc = RectF()
+    private var position = 0f
+    private var target = 0f
+    private var motion: ValueAnimator? = null
+
+    fun indicate(value: Float, description: String) {
+        contentDescription = "$caption: $description"
+        val next = value.coerceIn(0f, 1f)
+        if (target == next) return
+        target = next
+        motion?.cancel()
+        if (!isAttachedToWindow || !RadioPaint.animationsOn()) {
+            position = next
+            invalidate()
+            return
+        }
+        motion = ValueAnimator.ofFloat(position, next).apply {
+            duration = 420
+            interpolator = OvershootInterpolator(1.3f)
+            addUpdateListener { position = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        box.set(0f, 0f, w.toFloat(), h.toFloat())
+        if (h > 0) paint.shader = RadialGradient(w / 2f, h * 0.65f, h.toFloat(),
+            intArrayOf(0xffffecc1.toInt(), 0xfff6cc87.toInt(), 0xff955623.toInt()),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    }
+
+    override fun onDraw(c: Canvas) {
+        c.drawRoundRect(box, 5 * dp, 5 * dp, paint)
+        val x = width / 2f
+        val y = height * 0.94f
+        val r = min(width * 0.58f, height * 0.7f)
+        arc.set(x - r, y - r, x + r, y + r)
+        label.style = Paint.Style.STROKE
+        label.strokeWidth = dp
+        label.color = RadioPaint.INK
+        c.drawArc(arc, 228f, 65f, false, label)
+        label.color = RadioPaint.RED
+        label.strokeWidth = 2 * dp
+        c.drawArc(arc, 293f, 19f, false, label)
+        c.save()
+        c.rotate(-42f, x, y)
+        label.strokeWidth = dp
+        for (i in 0..20) {
+            label.color = if (i >= 16) RadioPaint.RED else RadioPaint.INK
+            c.drawLine(x, y - r, x, y - r - (if (i % 5 == 0) 6 else 3) * dp, label)
+            c.rotate(4.2f, x, y)
+        }
+        c.restore()
+        label.style = Paint.Style.FILL
+        label.color = RadioPaint.INK
+        label.textSize = min(10 * dp, height * 0.18f)
+        c.drawText(caption, x, height * 0.75f, label)
+        c.save()
+        c.rotate(position * 84f - 42f, x, y)
+        label.strokeWidth = 1.5f * dp
+        c.drawLine(x, y, x, y - r - 6 * dp, label)
+        c.restore()
+        c.drawCircle(x, y, 3 * dp, label)
+    }
+}
+
+/** The backlit station scale uses equal preset spacing to keep nearby stations legible. */
 class Dial(context: Context, private val names: List<String>, private val freqs: List<String>) : View(context) {
-    enum class Meter { STOPPED, BUFFERING, PLAYING }
 
     private val dp = resources.displayMetrics.density
     private var pos = -1f           // needle, 0..1 across the scale
     private var slot = -1
     private var glow = 1f
     private var needleAnim: ValueAnimator? = null
-    private var meterAngle = -50f
-    var meter: Meter? = null
-        set(v) {
-            field = v
-            val to = when (v) { Meter.PLAYING -> 38f; Meter.BUFFERING -> 0f; else -> -50f }
-            if (!RadioPaint.animationsOn()) { meterAngle = to; invalidate(); return }
-            ValueAnimator.ofFloat(meterAngle, to).apply {
-                duration = 800; interpolator = OvershootInterpolator(2f)
-                addUpdateListener { meterAngle = it.animatedValue as Float; invalidate() }
-                start()
-            }
-        }
+    private val tip = Path()
+    private val backlight = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        rect.set(0f, 0f, w.toFloat(), h.toFloat())
+        if (h > 0) backlight.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
+            intArrayOf(0xff895027.toInt(), 0xffedc17e.toInt(), 0xffffe9b7.toInt(),
+                0xfff7d599.toInt(), 0xffbe8851.toInt()),
+            floatArrayOf(0f, 0.13f, 0.54f, 0.9f, 1f), Shader.TileMode.CLAMP)
+    }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val freqPaint = RadioPaint.text(dp, 13f, Color.rgb(0x3A, 0x2A, 0x12))
@@ -385,7 +448,7 @@ class Dial(context: Context, private val names: List<String>, private val freqs:
         val target = RadioMath.stopFraction(slot, names.size)
         val changed = slot != this.slot
         this.slot = slot
-        contentDescription = "Dial: ${names.getOrNull(slot)?.lowercase()?.replaceFirstChar { it.uppercase() }} ${freqs.getOrNull(slot)}"
+        contentDescription = "Dial: ${names.getOrNull(slot)?.lowercase()?.replaceFirstChar { it.uppercase() }} ${freqs.getOrNull(slot)} MHz"
         if (!changed && pos >= 0) return
         needleAnim?.cancel()
         if (!animate || pos < 0 || !RadioPaint.animationsOn()) { pos = target; glow = 1f; invalidate(); return }
@@ -410,18 +473,11 @@ class Dial(context: Context, private val names: List<String>, private val freqs:
 
     override fun onDraw(c: Canvas) {
         val h = height.toFloat()
-        var left = 0f
-        if (meter != null) {
-            val mw = 72 * dp
-            drawMeter(c, RectF(0f, 0f, mw, h))
-            left = mw + 8 * dp
-        }
-        rect.set(left, 0f, width.toFloat(), h)
-        val r = 8 * dp
-        paint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xff81502b.toInt(), 0xffedc17e.toInt(), 0xffffe9b7.toInt(), 0xfff7d599.toInt(), 0xffbe8851.toInt()),
-            floatArrayOf(0f, 0.13f, 0.54f, 0.9f, 1f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(rect, r, r, paint)
-        val sx = rect.left + 10 * dp; val sw = rect.width() - 20 * dp
+        val r = 5 * dp
+        c.drawRoundRect(rect, r, r, backlight)
+        val sx = 12 * dp
+        val sw = width - 2 * sx
+        if (sw <= 0f) return
         val nx = sx + sw * pos.coerceIn(0f, 1f)
         // Back-light glow following the needle.
         if (pos >= 0) {
@@ -435,12 +491,25 @@ class Dial(context: Context, private val names: List<String>, private val freqs:
         // Ticks.
         val ty = h * 0.40f
         paint.color = RadioPaint.TICK; paint.strokeWidth = 1 * dp
-        for (i in 0..40) {
-            val x = sx + sw * i / 40f
+        val divisions = (names.size + 1) * 10
+        for (i in 0..divisions) {
+            val x = sx + sw * i / divisions
             c.drawLine(x, ty, x, ty + (if (i % 5 == 0) 12 else 7) * dp, paint)
         }
         c.drawLine(sx, ty + 12 * dp, sx + sw, ty + 12 * dp, paint)
-        // Leave enough room for the end markings on narrow phones.
+        // The pin passes behind the lettering and ends in a triangular foot.
+        if (pos >= 0) {
+            paint.color = 0x38ac310b
+            c.drawRect(nx - 3 * dp, 0f, nx + 3 * dp, h, paint)
+            paint.color = 0xe6bb3212.toInt()
+            c.drawRect(nx - dp, 0f, nx + dp, h, paint)
+            tip.rewind()
+            tip.moveTo(nx - 6 * dp, h)
+            tip.lineTo(nx, h - 7 * dp)
+            tip.lineTo(nx + 6 * dp, h)
+            tip.close()
+            c.drawPath(tip, paint)
+        }
         val spacing = sw / (names.size + 1)
         freqPaint.textSize = min(16 * dp, spacing * 0.32f)
         namePaint.textSize = min(11 * dp, spacing * 0.224f)
@@ -451,37 +520,9 @@ class Dial(context: Context, private val names: List<String>, private val freqs:
         for (i in names.indices) {
             val x = sx + sw * RadioMath.stopFraction(i, names.size)
             c.drawText(freqs[i], x, h * 0.30f, freqPaint)
-            namePaint.color = if (i == slot) RadioPaint.RED else RadioPaint.TICK
+            namePaint.color = if (i == slot) 0xff6b210d.toInt() else RadioPaint.TICK
             c.drawText(names[i], x, h * 0.80f, namePaint)
         }
-        // Needle.
-        if (pos >= 0) {
-            paint.color = Color.argb(0x66, 0xE2, 0x40, 0x2F)
-            c.drawRect(nx - 3 * dp, ty, nx + 3 * dp, ty + 13 * dp, paint)
-            paint.color = RadioPaint.RED
-            c.drawRect(nx - dp, ty - 4 * dp, nx + dp, ty + 15 * dp, paint)
-            val p = Path().apply { moveTo(nx - 6 * dp, h); lineTo(nx, h - 7 * dp); lineTo(nx + 6 * dp, h); close() }
-            c.drawPath(p, paint)
-        }
-    }
-
-    private fun drawMeter(c: Canvas, box: RectF) {
-        paint.shader = RadialGradient(box.centerX(), box.bottom, box.height(), Color.rgb(0xFF, 0xF6, 0xDC), Color.rgb(0xEA, 0xD9, 0xAD), Shader.TileMode.CLAMP)
-        c.drawRoundRect(box, 8 * dp, 8 * dp, paint)
-        paint.shader = null
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * dp; paint.color = Color.rgb(0xB9, 0xA3, 0x7A)
-        c.drawRoundRect(box, 8 * dp, 8 * dp, paint)
-        val cx = box.centerX(); val cy = box.top + box.height() * 0.72f; val rad = box.width() * 0.38f
-        val arc = RectF(cx - rad, cy - rad, cx + rad, cy + rad)
-        paint.color = RadioPaint.TICK; c.drawArc(arc, 220f, 80f, false, paint)
-        paint.color = RadioPaint.RED; paint.strokeWidth = 3 * dp; c.drawArc(arc, 300f, 20f, false, paint)
-        paint.style = Paint.Style.FILL
-        val a = Math.toRadians((meterAngle - 90).toDouble())
-        paint.color = RadioPaint.INK; paint.strokeWidth = 2 * dp
-        c.drawLine(cx, cy, cx + rad * 1.05f * cos(a).toFloat(), cy + rad * 1.05f * sin(a).toFloat(), paint)
-        c.drawCircle(cx, cy, 3 * dp, paint)
-        endPaint.textAlign = Paint.Align.CENTER
-        c.drawText("SIGNAL", cx, box.bottom - 6 * dp, endPaint)
     }
 }
 
