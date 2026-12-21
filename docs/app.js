@@ -157,7 +157,9 @@
     $("play").setAttribute("aria-label", wantPlaying ? "Stop" : "Play");
     setColours(s);
     updateMediaSession(s, show);
+    renderHooks.forEach((f) => f());
   }
+  const renderHooks = [];   // other views (the Radio look) redraw after each render
 
   function setStatus(text) { $("status").textContent = text; }
 
@@ -200,6 +202,14 @@
     if (wantPlaying && i === selected) return;
     selected = i;
     start();
+  }
+
+  /** Tunes to station `i`: plays it if the radio is on, otherwise just selects it. */
+  function tune(i) {
+    if (i === selected) return;
+    selected = i;
+    localStorage.setItem("tr.last", STATIONS[selected].id);
+    if (wantPlaying) start(); else render();
   }
 
   function go(direction) {
@@ -570,5 +580,9 @@
   showTab(TABS[localStorage.getItem("tr.tab")] ? localStorage.getItem("tr.tab") : "tabLive");
   render();
   setInterval(render, 30000); // follow the schedule as shows change
-  window.TRApp = { audio, go, start, stop, carousel, showTab, state: () => ({ selected, wantPlaying, isLive, sleepAt, relay: RELAY }) };
+  window.TRApp = {
+    audio, go, start, stop, carousel, showTab, pick, tune, toast, renderSchedule,
+    state: () => ({ selected, wantPlaying, isLive, sleepAt, relay: RELAY }),
+    onRender: (f) => { renderHooks.push(f); f(); },
+  };
 })();

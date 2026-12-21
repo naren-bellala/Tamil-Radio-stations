@@ -128,6 +128,13 @@ The same stations, logos and schedules as a single web page, for friends without
 On a phone, use **Add to Home Screen** to get an app-like icon. It plays in the background
 with lock-screen controls where the browser allows it (iPhone: keep the page open in Safari).
 
+The ⚙ button opens **Settings**: pick the **Modern** or **Radio** look, India or local time for
+the radio's clock, and turn the radio's click sounds on or off. The Radio look works like the
+Android one: drag the fine-tune wheel or tap a preset to change station, and turn the knob for
+the volume (on iPhone, use the phone's volume buttons). The choice is saved in the browser.
+
+<img width="260" alt="Web player in the Radio look: name plate with clock, meters and tuning dial, Stop/Play key, fine-tune wheel, now playing screen, volume knob and toggle switches" src="screenshots/web-radio.jpg" />
+
 The page lives in [`docs/`](docs) and is served by GitHub Pages
 (**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small
 relay, because browsers won't play `http` streams on an `https` page: see
@@ -216,7 +223,8 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
-| `docs/` | Web player (`index.html`, `app.js`; `data.js` is generated) |
+| `docs/` | Web player (`index.html`, `app.js`; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
+| `tools/gen_radio_assets.py` | Cuts the web Radio look's parts in `docs/radio/` from the app's radio artwork |
 | `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
 
