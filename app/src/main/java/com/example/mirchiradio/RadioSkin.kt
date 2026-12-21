@@ -182,14 +182,23 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             addView(presetsPanel())
             addView(deckPanel(), gap())
         }
-        val right = column().apply {
-            if (shortScreen) addView(header(), gap())
+        val details = column().apply {
             addView(nowPanel())
-            addView(controlsPanel(), gap())
-            addView(counterPanel(), gap())
             addView(switchPanel(listOf("SCHEDULE", "SLEEP", "CAST", "SHARE", "WRONG\nSHOW?")), gap())
+            addView(counterPanel(), gap())
+            if (shortScreen) addView(header(), gap())
         }
-        fun scroll(v: View) = ScrollView(act).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(v) }
+        fun scroll(v: View) = ScrollView(act).apply {
+            addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        // Keep both knobs and both keys outside the scrolling content, even when
+        // a landscape window has only enough height for one line of show info.
+        val right = column().apply {
+            addView(controlsPanel(), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(scroll(details), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(5f) })
+        }
         return column().apply {
             setPadding(px(16f), px(14f), px(16f), px(16f))
             if (!shortScreen) addView(header())
@@ -197,7 +206,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             addView(LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(scroll(left), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-                addView(scroll(right), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = px(5f) })
+                addView(right, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = px(5f) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(10f) })
         }
     }
@@ -340,9 +349,13 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         tuning.onTap = { side -> stepTuning(side) }
         volume.onTurn = { d -> turnVolume(d) }
         volume.onTap = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
-        fun cell(v: View, w: Int, h: Int, name: String) = column().apply {
+        fun cell(v: View, w: Int, h: Int, name: String, caption: TextView = label(name)) = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
-            addView(label(name))
+            if (wide) {
+                caption.maxLines = 1
+                caption.setAutoSizeTextTypeUniformWithConfiguration(7, 10, 1, TypedValue.COMPLEX_UNIT_SP)
+                addView(caption, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(17f)))
+            } else addView(caption)
             v.minimumWidth = px(w * 10f)
             addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(h.toFloat())).apply {
                 topMargin = px(3f)
@@ -356,21 +369,25 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = trim(Finish.METAL)
-            addView(cell(play, 12, 66, "STOP / PLAY"))
+            if (wide) setPadding(px(5f), px(6f), px(5f), px(6f))
+            addView(cell(play, if (wide) 10 else 12, 66, "STOP / PLAY"))
             addView(cell(rec, 10, 66, "RECORD"))
             addView(cell(tuning, 10, 74, "TUNING"))
+            if (wide) addView(cell(volume, 12, if (shortScreen) 74 else 88, "VOLUME", volumeLabel))
         }
     }
 
     private fun counterPanel() = panel().apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        val size = px(if (compact) 96f else 116f)
-        addView(column().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(volume, LinearLayout.LayoutParams(size, size))
-            addView(volumeLabel)
-        }, LinearLayout.LayoutParams(size, LinearLayout.LayoutParams.WRAP_CONTENT))
+        if (!wide) {
+            val size = px(if (compact) 96f else 116f)
+            addView(column().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(volume, LinearLayout.LayoutParams(size, size))
+                addView(volumeLabel)
+            }, LinearLayout.LayoutParams(size, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
         counter.apply {
             typeface = mono
             setTextColor(RadioPaint.SCREEN_TEXT)
@@ -384,7 +401,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             addView(counter)
             addView(Grille(act), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 px(if (compact) 52f else 68f)).apply { topMargin = px(5f) })
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = px(8f) })
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (!wide) marginStart = px(8f) })
     }
 
     private fun switchPanel(names: List<String>) = panel().apply {
