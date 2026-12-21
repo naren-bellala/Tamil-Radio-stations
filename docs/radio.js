@@ -189,13 +189,13 @@
   // Meters: a needle over a lit amber face.
   function meter(box, caption) {
     box.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true">
-      <path class="arc" d="M22 40 A44 44 0 0 1 86 15"/><path class="arc red" d="M86 15 A44 44 0 0 1 98 26"/>
+      <path class="arc" d="M26.3 29.7 A44 44 0 0 1 82.0 19.9"/><path class="arc red" d="M82.0 19.9 A44 44 0 0 1 93.7 29.7"/>
       ${Array.from({ length: 21 }, (_, i) => {
         const a = (-50 + i * 5) * Math.PI / 180, r2 = i % 5 === 0 ? 37 : 40;
         return `<line class="${i >= 16 ? "red" : ""}" x1="${60 + Math.sin(a) * 44}" y1="${58 - Math.cos(a) * 44}" x2="${60 + Math.sin(a) * r2}" y2="${58 - Math.cos(a) * r2}"/>`;
       }).join("")}
       <text x="60" y="44">${caption}</text>
-      <line class="needle" x1="60" y1="58" x2="60" y2="12"/><circle cx="60" cy="58" r="3"/></svg>`;
+      <line class="needle" x1="60" y1="58" x2="60" y2="18"/><circle cx="60" cy="58" r="3"/></svg>`;
     const needle = box.querySelector(".needle");
     return (v) => { needle.style.transform = `rotate(${-50 + 100 * Math.max(0, Math.min(1, v))}deg)`; };
   }
