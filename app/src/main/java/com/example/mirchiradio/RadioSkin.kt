@@ -308,20 +308,18 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     private fun nowPanel(): View {
         val bezelSize = px(if (compact) 82f else if (wide) 132f else 108f)
+        // The station's logo fills its button edge to edge, under a thin glass rim.
         val bezel = FrameLayout(act).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(0xF6, 0xE4, 0xAE), RadioPaint.BRASS, RadioPaint.BRASS_DARK)).apply { cornerRadius = 22 * dp }
             elevation = 3 * dp
-            val face = FrameLayout(act).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.rgb(0xFF, 0xF6, 0xDC), Color.rgb(0xEA, 0xD9, 0xAD))).apply { cornerRadius = 16 * dp }
-                addView(DialRing(act), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-                logo.scaleType = ImageView.ScaleType.CENTER_CROP
-                Ui.round(logo, 12 * dp)
-                logo.elevation = 2 * dp
-                addView(logo, LayoutParams((bezelSize * 0.52f).toInt(), (bezelSize * 0.52f).toInt(), Gravity.CENTER))
-            }
-            addView(face, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { setMargins(px(7f), px(7f), px(7f), px(7f)) })
+            Ui.round(this, 16 * dp)
+            logo.scaleType = ImageView.ScaleType.CENTER_CROP
+            addView(logo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addView(View(act).apply {
+                background = GradientDrawable().apply {
+                    cornerRadius = 16 * dp
+                    setStroke(px(1.5f), Color.argb(0x73, 0, 0, 0))
+                }
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
         val display = FrameLayout(act).apply {
             background = trim(Finish.GLASS)
@@ -435,22 +433,10 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         setPadding(px(10f), px(10f), px(10f), px(4f))
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(0x96, 0xAB, 0x9C), Color.rgb(0x7F, 0x95, 0x85)))
             .apply { cornerRadius = 12 * dp; setStroke(px(1f), Color.argb(0x40, 255, 255, 255)) }
-        addView(object : FrameLayout(act) {
-            init {
-                setWillNotDraw(false)
-                addView(label("STATION PRESETS · ON AIR NOW", 11f, RadioPaint.INK).apply {
-                    setPadding(px(16f), px(2f), px(16f), px(2f))
-                })
-            }
-
-            override fun onDraw(canvas: Canvas) {
-                val r = 6 * dp
-                val cy = height / 2f
-                val slot = android.graphics.RectF(0f, cy - r, 2 * r, cy + r)
-                RadioHardware.draw(resources, canvas, Part.SCREW, slot, r)
-                slot.offset(width - 2 * r, 0f)
-                RadioHardware.draw(resources, canvas, Part.SCREW, slot, r)
-            }
+        addView(FrameLayout(act).apply {
+            addView(label("STATION PRESETS · ON AIR NOW", 11f, RadioPaint.INK).apply {
+                setPadding(px(16f), px(2f), px(16f), px(2f))
+            })
         },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(8f) })
         for (i in Stations.all.indices) {
@@ -972,22 +958,6 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             val f = fraction ?: return
             paint.color = RadioPaint.SCREEN_HEAD
             c.drawRoundRect(0f, 0f, width * f.coerceIn(0f, 1f), height.toFloat(), r, r, paint)
-        }
-    }
-
-    private class DialRing(ctx: android.content.Context) : View(ctx) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(c: Canvas) {
-            val r = minOf(width, height) / 2f
-            c.save()
-            c.translate(width / 2f, height / 2f)
-            paint.strokeWidth = r * 0.032f
-            for (i in 0 until 100) {
-                paint.color = if (i < 26) 0xffb65d39.toInt() else 0xffb99965.toInt()
-                c.drawLine(0f, -r * 0.82f, 0f, -r * (if (i % 5 == 0) 0.98f else 0.92f), paint)
-                c.rotate(3.6f)
-            }
-            c.restore()
         }
     }
 

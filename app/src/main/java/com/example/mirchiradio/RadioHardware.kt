@@ -34,7 +34,6 @@ internal object RadioHardware {
         VIOLET(Rect(123, 1309, 263, 1417)),
         RECORD(Rect(1269, 1055, 1393, 1148)),
         SWITCH(Rect(1307, 1239, 1360, 1292)),
-        SCREW(Rect(94, 544, 121, 571)),
         CLOTH(Rect(1517, 1216, 1753, 1436))
     }
 
