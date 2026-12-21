@@ -149,7 +149,8 @@ class MainActivity : Activity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Ui.icon(this@MainActivity, R.drawable.ic_live, Color.argb(0xCC, 255, 255, 255)),
+            // On narrow phones the four buttons need the room: the title comes first.
+            if (cfg.screenWidthDp >= 400) addView(Ui.icon(this@MainActivity, R.drawable.ic_live, Color.argb(0xCC, 255, 255, 255)),
                 LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
