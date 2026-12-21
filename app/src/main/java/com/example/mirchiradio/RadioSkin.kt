@@ -49,7 +49,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     interface Actions {
         fun pick(index: Int)           // a preset: tune in and play
-        fun tune(index: Int)           // the tuning knob: like swiping the Modern carousel
+        fun tune(index: Int)           // the thumbwheel: like swiping the Modern carousel
         fun togglePlay()
         fun record()
         fun openSaved()
@@ -79,9 +79,8 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     private var state: RadioState? = null
     private var shownStation = -1
-    /** Where the tuning knob is heading while it's still being turned. */
+    /** Where the thumbwheel is heading while it's still being turned. */
     private var tuneTarget = -1
-    private var tuneTurn = 0f
     private val commitTune = Runnable { if (tuneTarget >= 0) actions.tune(tuneTarget); tuneTarget = -1 }
     private var volumeMax = 15
     private var volumeLevel = 0
@@ -106,7 +105,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private val dStatus = screenText(11f, RadioPaint.SCREEN_DIM, lines = 2)
     private val rec = PushButton(act, PushButton.Kind.RECORD)
     private val play = PushButton(act, PushButton.Kind.PLAY_STOP)
-    private val tuning = Knob(act, small = true)
+    private val tuning = TuningWheel(act, ::stepTuning)
     private val volume = Knob(act)
     private val volumeLabel = label("VOLUME")
     private val counter = TextView(act)
@@ -191,7 +190,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         fun scroll(v: View) = ScrollView(act).apply {
             addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
-        // Keep both knobs and both keys outside the scrolling content, even when
+        // Keep the wheel and volume knob and both keys outside the scrolling content, even when
         // a landscape window has only enough height for one line of show info.
         val right = column().apply {
             addView(controlsPanel(), LinearLayout.LayoutParams(
@@ -344,9 +343,6 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         rec.contentDescription = "Record"
         rec.setOnClickListener { actions.record() }
         play.setOnClickListener { actions.togglePlay() }
-        tuning.contentDescription = "Tuning: turn to change station"
-        tuning.onTurn = { d -> turnTuning(d) }
-        tuning.onTap = { side -> stepTuning(side) }
         volume.onTurn = { d -> turnVolume(d) }
         volume.onTap = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
         fun cell(v: View, w: Int, h: Int, name: String, caption: TextView = label(name)) = column().apply {
@@ -372,7 +368,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             if (wide) setPadding(px(5f), px(6f), px(5f), px(6f))
             addView(cell(play, if (wide) 10 else 12, 66, "STOP / PLAY"))
             addView(cell(rec, 10, 66, "RECORD"))
-            addView(cell(tuning, 10, 74, "TUNING"))
+            addView(cell(tuning, if (wide && compact) 14 else 18, 66, "FINE TUNE"))
             if (wide) addView(cell(volume, 12, if (shortScreen) 74 else 88, "VOLUME", volumeLabel))
         }
     }
@@ -685,17 +681,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         }
     }
 
-    private fun turnTuning(d: Float) {
-        tuning.angle += d
-        tuneTurn += d
-        val steps = RadioMath.tuneSteps(tuneTurn)
-        if (steps != 0) {
-            tuneTurn -= steps * RadioMath.DETENT
-            stepTuning(steps)
-        }
-    }
-
-    /** Moves the needle now; tells the player once the knob has rested for a moment. */
+    /** Moves the needle now; tells the player once the wheel has rested for a moment. */
     private fun stepTuning(steps: Int) {
         val from = if (tuneTarget >= 0) tuneTarget else state?.selected ?: return
         val to = RadioMath.step(order, from, steps)

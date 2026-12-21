@@ -256,7 +256,7 @@ class BatSwitch(context: Context, private val label: String, private val momenta
  * A knurled knob. Drag round it to turn ([onTurn] gets the change in degrees); a tap
  * on the left or right half gives [onTap] -1 or +1, as do TalkBack's scroll actions.
  */
-class Knob(context: Context, private val small: Boolean = false) : View(context) {
+class Knob(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
     var angle = 0f; set(v) { field = v; invalidate() }
     var onTurn: ((Float) -> Unit)? = null
@@ -269,7 +269,7 @@ class Knob(context: Context, private val small: Boolean = false) : View(context)
     init { isClickable = true; isFocusable = true }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val s = ((if (small) 74 else 116) * dp).toInt()
+        val s = (116 * dp).toInt()
         setMeasuredDimension(resolveSize(s, widthMeasureSpec), resolveSize(s, heightMeasureSpec))
     }
 

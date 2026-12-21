@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 /** The Radio look's dial and knobs, as numbers (kept apart from the drawing so it can be tested). */
 object RadioMath {
-    /** Degrees of turn on the tuning knob per station. */
+    /** Horizontal thumbwheel travel in dp per station. */
     const val DETENT = 40f
     /** How far the volume knob turns, end to end (-135° to +135°). */
     const val SWEEP = 270f
@@ -20,8 +20,8 @@ object RadioMath {
     /** Where stop [slot] sits across the scale (0..1); the stops are evenly spaced. */
     fun stopFraction(slot: Int, count: Int): Float = (slot + 1f) / (count + 1f)
 
-    /** Whole detents in [totalDegrees] of turn (toward zero). */
-    fun tuneSteps(totalDegrees: Float): Int = (totalDegrees / DETENT).toInt()
+    /** Whole detents in [travelDp] of turn (toward zero). */
+    fun tuneSteps(travelDp: Float): Int = (travelDp / DETENT).toInt()
 
     /** The station [steps] stops along the dial from [current]; stops at the ends. */
     fun step(order: List<Int>, current: Int, steps: Int): Int {

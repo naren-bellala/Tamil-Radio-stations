@@ -69,7 +69,7 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 ### Radio look (Android app)
 
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
-look**: a tuning dial whose needle glides to the station, a TUNING knob (turn it, or tap its left or
+look**: a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide horizontally, or tap its left or
 right side) and a VOLUME knob, push buttons for Record and Stop/Play, and bat switches for Schedule,
 Tapes, Sleep, Cast, Share and "Wrong show?". The presets below list every station and what's on.
 Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tablet they sit in a
@@ -78,9 +78,9 @@ name plate switches back. The app remembers your choice; switching doesn't stop 
 recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
 radio at its volume; never recorded or sent to a speaker).
 
-**Updated controls preview** (illustration using the app artwork, with sample shows)
+**Updated controls preview** (Android layout rendered with sample shows)
 
-![Brushed metal controls, illuminated preset keys and a brass selector](screenshots/radio-controls-preview.png)
+![Black tuning thumbwheel, brushed volume knob and illuminated presets](screenshots/radio-controls-preview.png)
 
 The brass button marks the tuned station. The red recording lamp pulses while recording.
 The tuning panel stays visible while you scroll. The red needle points to the selected
