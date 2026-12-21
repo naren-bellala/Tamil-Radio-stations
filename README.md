@@ -90,11 +90,11 @@ volume setting. The clocks show device time and Chennai time.
 
 On phones the meters sit above the dial. On wide screens they sit to its left.
 
-**Earlier Android screenshots**
+**Android screenshots**
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: name plate and clock, tuning dial with a red needle on Big FM 92.7, logo in a brass bezel beside a dark display with the show and what's next, Record and Stop/Play push buttons, tuning and volume knobs" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: name plate with local and Chennai clocks, STREAM and VOLUME meters, tuning dial with a red needle, logo beside a dark display with the show and what's next, Record and Stop/Play push buttons, FINE TUNE thumbwheel and volume knob" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
