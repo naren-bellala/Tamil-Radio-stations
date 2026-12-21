@@ -131,9 +131,18 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
 
     init {
         RadioSounds.init(act)
-        background = RadioPaint.cabinet(dp)
+        // The whole set shows, wooden bezel and all, standing a little in from the screen's edges.
+        setBackgroundColor(RadioPaint.BACKDROP)
         content = (if (wide) buildWide() else buildPhone()).also { letShadowsShow(it) }
-        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val rim = if (wide) 16f else 12f
+        val cabinet = FrameLayout(act).apply {
+            background = RadioPaint.cabinet(dp, radius = if (wide) 26f else 22f, rim = rim)
+            val inset = px(rim - 4f)
+            setPadding(inset, inset, inset, inset)
+            addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
+        val margin = px(if (wide) 10f else 6f)
+        addView(cabinet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { setMargins(margin, margin, margin, margin) })
         scrim.apply {
             setBackgroundColor(Color.argb(0x77, 0, 0, 0))
             visibility = GONE
@@ -250,12 +259,11 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         val cog = CogKnob(act).apply {
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.openSettings() }
         }
-        // Clear of the screws at each end of the plate.
-        val ends = px(if (narrow) 20f else 24f)
+        val ends = px(if (narrow) 8f else 12f)
         val plate = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = raised(Finish.PLAQUE, lift = 1.3f)
+            background = raised(Finish.PLATE, lift = 1.3f)
             setPadding(ends, px(6f), ends, px(6f))
             addView(onAirBox, LinearLayout.LayoutParams(px(28f), LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(name, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginStart = px(4f); marginEnd = px(4f) })

@@ -52,15 +52,32 @@ object RadioPaint {
     fun brass(dp: Float, radius: Float = 6f) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(Color.rgb(0xF2, 0xDC, 0x9C), BRASS, Color.rgb(0xA8, 0x84, 0x3E))).apply { cornerRadius = radius * dp }
 
-    /** The cabinet: sage front inside a wood rim. */
-    fun cabinet(dp: Float, radius: Float = 0f) = android.graphics.drawable.LayerDrawable(arrayOf(
-        GradientDrawable().apply { cornerRadius = radius * dp; setColor(WOOD_DARK) },
-        GradientDrawable().apply { cornerRadius = radius * dp; setColor(WOOD) },
+    /** What the radio sits on: a dark wall, behind the system bars too. */
+    val BACKDROP = Color.rgb(0x1C, 0x14, 0x0E)
+
+    /**
+     * The cabinet: a sage front inside a rounded wooden bezel [rim] wide, with a dark lip
+     * where the wood meets the front.
+     */
+    fun cabinet(dp: Float, radius: Float, rim: Float) = android.graphics.drawable.LayerDrawable(arrayOf(
+        GradientDrawable().apply { cornerRadius = radius * dp; setColor(Color.rgb(0x2E, 0x19, 0x0C)) },
+        GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(0xA8, 0x6E, 0x3E), WOOD, Color.rgb(0x8A, 0x55, 0x2E), WOOD_DARK))
+            .apply { cornerRadius = (radius - 1.5f) * dp },
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(0x55, 0xFF, 0xE8, 0xC8), Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(0x55, 0, 0, 0)))
+            .apply { cornerRadius = (radius - 1.5f) * dp },
+        GradientDrawable().apply { cornerRadius = maxOf(2f, radius - rim + 2) * dp; setColor(Color.rgb(0x33, 0x1D, 0x0F)) },
         GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(SAGE_LIGHT, SAGE, SAGE_DARK))
-            .apply { cornerRadius = maxOf(0f, radius - 6) * dp },
+            .apply { cornerRadius = maxOf(2f, radius - rim) * dp },
     )).apply {
-        setLayerInset(1, (3 * dp).toInt(), (3 * dp).toInt(), (3 * dp).toInt(), (3 * dp).toInt())
-        setLayerInset(2, (7 * dp).toInt(), (7 * dp).toInt(), (7 * dp).toInt(), (7 * dp).toInt())
+        val e = (1.5f * dp).toInt()
+        setLayerInset(1, e, e, e, e)
+        setLayerInset(2, e, e, e, e)
+        val lip = ((rim - 2) * dp).toInt()
+        setLayerInset(3, lip, lip, lip, lip)
+        val r = (rim * dp).toInt()
+        setLayerInset(4, r, r, r, r)
     }
 
     /** False when the system's "remove animations" setting is on. */

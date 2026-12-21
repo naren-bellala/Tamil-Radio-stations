@@ -56,7 +56,9 @@ internal object RadioHardware {
         GOLD(intArrayOf(294, 321, 779, 794, 941, 967), intArrayOf(1126, 1151, 1170, 1220, 1248, 1272), 9f),
         KEY(intArrayOf(1096, 1112, 1120, 1148, 1231, 1247), intArrayOf(1055, 1071, 1075, 1126, 1132, 1148), 8f),
         METAL(intArrayOf(1060, 1071, 1403, 1428, 1934, 1946), intArrayOf(1009, 1021, 1049, 1150, 1165, 1178), 6f),
-        PLAQUE(intArrayOf(773, 806, 1047, 1052, 1246, 1276), intArrayOf(245, 257, 258, 293, 296, 307), 6f)
+        PLAQUE(intArrayOf(773, 806, 1047, 1052, 1246, 1276), intArrayOf(245, 257, 258, 293, 296, 307), 6f),
+        /** The plaque's brass without the screws at its ends: its middle strip, edge to edge. */
+        PLATE(intArrayOf(1047, 1052, 1047, 1052, 1047, 1052), intArrayOf(245, 257, 258, 293, 296, 307), 6f)
     }
 
     fun panel(res: Resources, finish: Finish): Drawable {
