@@ -78,6 +78,9 @@ name plate switches back. The app remembers your choice; switching doesn't stop 
 recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
 radio at its volume; never recorded or sent to a speaker).
 
+**Settings** (the gear at the top, or ⚙ SETTINGS on the radio's name plate) picks the theme
+(Modern or Radio) and turns the Radio sounds on or off.
+
 **Updated controls preview** (Android layout rendered with sample shows)
 
 ![Black tuning thumbwheel, brushed volume knob and illuminated presets](screenshots/radio-controls-preview.png)
@@ -198,6 +201,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Reports.kt` | Sending "Wrong show?", correction and new-show reports to the relay |
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
+| `app/src/main/java/.../Themes.kt` | The themes Settings offers (Modern, Radio); add one here to list it |
 | `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioHardware.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
