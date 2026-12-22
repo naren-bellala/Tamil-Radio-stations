@@ -5,6 +5,10 @@
 **Approved:** the rendered mockups (phone and wide), for Android and web, with one change: the aerial
 sits partly folded, low along the top, so there's little empty space above the radio.
 
+**Second version (3.2, approved from a preview):** a stitched leather handle, sage painted case, walnut top
+and dividers, cream panels, gold logo frame, larger key lamps, and the aerial on the left. No screws, and
+no switches for things the app can't do.
+
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.
 - Real depth from a 3D render, not drawn shadows. Controls still move and work as before.

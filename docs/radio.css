@@ -4,7 +4,7 @@
 
 /* ---- Which look shows ---- */
 #radio { display: none; }
-html[data-theme="radio"] body { background: #34423d; }
+html[data-theme="radio"] body { background: #3a3126; }
 html[data-theme="radio"] .bg,
 html[data-theme="radio"] .appbar,
 html[data-theme="radio"] .layout,
@@ -22,7 +22,7 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 /* ---- The set ---- */
 .rd {
   --ink: #2b2118; --ink-soft: #5a4a35; --screen-text: #f3dcae; --screen-head: #d9a04a; --screen-dim: #b79c74; --red: #c5301d;
-  position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#34423d 60%, #1f120b 74%); color: var(--ink);
+  position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#3a3126 60%, #22130b 74%); color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;

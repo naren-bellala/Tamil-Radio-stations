@@ -36,7 +36,7 @@ object RadioPaint {
         intArrayOf(Color.rgb(0xF2, 0xDC, 0x9C), BRASS, Color.rgb(0xA8, 0x84, 0x3E))).apply { cornerRadius = radius * dp }
 
     /** The room round the radio, until its picture is drawn. */
-    val BACKDROP = Color.rgb(0x34, 0x42, 0x3D)
+    val BACKDROP = Color.rgb(0x3A, 0x31, 0x26)
 
     /** False when the system's "remove animations" setting is on. */
     fun animationsOn() = ValueAnimator.areAnimatorsEnabled()

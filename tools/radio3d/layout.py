@@ -13,7 +13,7 @@ WEB = ["SCHEDULE", "SLEEP", "SHARE", "WRONG"]
 
 PHONE = dict(
     stage=(390, 752), front=(346, 650), origin=(22, 88), frame=13, radius=34, depth=1.9, slats=6,
-    cam=(-.9, 14, 2.3), aerial=(.12, 70, 1.2), handle=(.56, 2.0, .60, .17), light=1.4,
+    cam=(-.9, 14, 2.3), aerial=(.12, 66, .95), handle=(.56, 2.0, .60, .17), light=1.4,
     plate=(16, 16, 314, 44), lamp=(35, 32), name=(56, 21, 146, 34), clock=(208, 25, 80, 26), cog=(309, 38, 14),
     dialp=(16, 66, 314, 122), meters=[(24, 73, 144, 48), (178, 73, 144, 48)], dial=(24, 128, 298, 53),
     nowp=(16, 194, 314, 122), logo=(25, 211, 88, 88), screen=(123, 202, 199, 106),
@@ -98,7 +98,7 @@ def export(L):
                        label=rect((sx + cell * i, sy + sh * .69, cell, sh * .29), CREAM)) for i, n in enumerate(L["names"])],
         keys=[dict(box=rect(k, .07, (3, 3, 3, 5)), logo=[rect(key_logo(k), KEY_UP), rect(key_logo(k), KEY_DOWN)],
                    text=[rect((k[0], k[1] + k[3] - 48, k[2], 32), f) for f in (KEY_UP, KEY_DOWN)] if k[3] > 90 else None) for k in L["keys"]],
-        tag=rect((L["front"][0] / 2 - 75, -21, 150, 18)))
+        tag=rect((L["front"][0] * L["handle"][0] - 61, -20, 122, 18)))
     if L["rec"]:
         r = L["rec"]
         cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2

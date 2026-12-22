@@ -93,7 +93,7 @@
     store.set("tr.theme", t.id);
     document.documentElement.dataset.theme = t.id;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = t.id === "radio" ? "#34423d" : "#0b0f1a";
+    if (meta) meta.content = t.id === "radio" ? "#3a3126" : "#0b0f1a";
     if (t.id !== "radio") closeSheet();
     layout();
     render();
@@ -419,7 +419,7 @@
   /** Shows the "on" picture's piece for `r`, inside a box placed at `box`. */
   const litPiece = (e, r, box) => {
     place(e, [r[0] - box[0], r[1] - box[1], r[2], r[3]]);
-    e.style.background = `url(radio/${fit.form}-on.webp?v=1) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
+    e.style.background = `url(radio/${fit.form}-on.webp?v=2) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
   };
   /** Shrinks text until it fits its box, never cut off. */
   function shrink(e, max, min) {
@@ -430,8 +430,8 @@
   function build() {
     const P = part, wide = fit.form === "wide";
     root.classList.toggle("wide", wide);
-    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=1`;
-    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=1`;
+    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=2`;
+    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=2`;
     const stage = root.querySelector(".rd-stage");
     stage.style.width = `${P.w}px`; stage.style.height = `${P.h}px`;
     litPiece(q("rdLamp"), P.lamp, [0, 0]);
@@ -451,7 +451,7 @@
     litPiece(play.querySelector(".rd-on"), P.play, P.play);
     P.playFace.forEach((r, i) => play.style.setProperty(i ? "--down" : "--up", `${r[1] + r[3] / 2 - P.play[1]}px`));
     place(wheel, P.wheel);
-    wheel.style.backgroundImage = `url(radio/${fit.form}-wheel.webp?v=1)`;
+    wheel.style.backgroundImage = `url(radio/${fit.form}-wheel.webp?v=2)`;
     wheel.style.backgroundSize = `100% ${P.wheelFrames * 100}%`;
     // The knob: a scale round its base, and a mark on its cap (which stands nearer, so it's drawn apart).
     place(knob, P.knob);

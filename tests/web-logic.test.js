@@ -149,7 +149,7 @@ assert.ok(L.volumeTick(0, 7, 100)); assert.ok(!L.volumeTick(0, 5, 100));
 
 // Settings: unknown values fall back to the defaults.
 // The set that reads larger is the one shown (RadioStageTest.kt has the same cases).
-const phoneSet = { w: 390, h: 740 }, wideSet = { w: 1140, h: 632 };
+const phoneSet = { w: 390, h: 752 }, wideSet = { w: 1140, h: 648 };
 for (const [w, h, form] of [[390, 780, "phone"], [360, 560, "phone"], [844, 390, "wide"], [1440, 900, "wide"], [768, 1024, "phone"], [1024, 768, "wide"], [2560, 1080, "wide"]]) {
   const f = L.stageFit(w, h, phoneSet, wideSet), s = f.form === "phone" ? phoneSet : wideSet;
   assert.equal(f.form, form, `${w}x${h}`);

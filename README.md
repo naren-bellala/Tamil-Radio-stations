@@ -69,7 +69,7 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 ### Radio look (Android app)
 
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
-look**, சென்னை வானொலி (Chennai Vanoli): a walnut radio standing on a table, aerial and all, always
+look**, சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and aerial, always
 shown whole. It has a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide it,
 or tap its left or right side), a VOLUME knob, push buttons for Record and Stop/Play, and bat switches
 for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". The five keys along the bottom are the
@@ -95,12 +95,12 @@ recording, the display's bottom line shows the time and size; afterwards, tap it
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a tall walnut radio with a chrome aerial on a table; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, logo and display, Stop/Play and Record buttons, thumbwheel, volume knob, speaker grille, six switches and five station keys" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, logo and display, Stop/Play and Record buttons, thumbwheel, volume knob, speaker grille, six switches and five station keys" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
 
-<img width="820" alt="Radio look on a tablet: a wide walnut radio with the dial across the top, display and station keys on the left, controls, speaker grille and switches on the right" src="screenshots/radio-tablet.jpg" />
+<img width="820" alt="Radio look on a tablet: a wide sage green radio with a leather handle, the dial across the top, display and station keys on the left, controls, speaker grille and switches on the right" src="screenshots/radio-tablet.jpg" />
 
 ## Download
 
@@ -130,7 +130,7 @@ the radio's clock, and turn the radio's click sounds on or off. The Radio look w
 Android one: drag the fine-tune wheel or press a station key to change station, and turn the knob for
 the volume (on iPhone, use the phone's volume buttons). The choice is saved in the browser.
 
-<img width="260" alt="Web player in the Radio look: the walnut radio with its aerial, dial, display, Stop/Play, fine-tune wheel, volume knob, switches and station keys" src="screenshots/web-radio.jpg" />
+<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, dial, display, Stop/Play, fine-tune wheel, volume knob, switches and station keys" src="screenshots/web-radio.jpg" />
 
 The page lives in [`docs/`](docs) and is served by GitHub Pages
 (**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small
