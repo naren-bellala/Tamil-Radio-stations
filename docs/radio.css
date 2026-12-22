@@ -1,9 +1,10 @@
 /* Tamil Radio web player: the Radio look (சென்னை வானொலி) and the Settings sheet.
-   The hardware images in radio/ are crops of the Android app's artwork. */
+   The radio is a picture of a 3D set (tools/radio3d); radio.js places these parts on it.
+   Sizes below are in the picture's own pixels: the whole stage is scaled to the screen. */
 
 /* ---- Which look shows ---- */
 #radio { display: none; }
-html[data-theme="radio"] body { background: #1c140e; }
+html[data-theme="radio"] body { background: #34423d; }
 html[data-theme="radio"] .bg,
 html[data-theme="radio"] .appbar,
 html[data-theme="radio"] .layout,
@@ -18,220 +19,98 @@ dialog.settings .opt input { width: 20px; height: 20px; margin: 0; accent-color:
 dialog.settings .switch { justify-content: space-between; }
 dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 
-/* ---- Palette ---- */
+/* ---- The set ---- */
 .rd {
-  --ink: #2b2118; --ink-soft: #5a4a35; --cream: #efe6cf; --cream-dark: #d9cba8;
-  --screen-text: #f3dcae; --screen-head: #d9a04a; --screen-dim: #b79c74; --red: #e2402f;
-  --depth: 0 3px 4px rgba(20, 12, 5, .32), 0 1px 1px rgba(20, 12, 5, .25);
-  position: fixed; inset: 0; background: #1c140e; color: var(--ink);
+  --ink: #2b2118; --ink-soft: #5a4a35; --screen-text: #f3dcae; --screen-head: #d9a04a; --screen-dim: #b79c74; --red: #c5301d;
+  position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#34423d 60%, #1f120b 74%); color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right))
-           calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
-  user-select: none; -webkit-user-select: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 :where(.rd) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
-.rd :focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.rd :focus-visible { outline: 2px solid #ffd27a; outline-offset: -1px; border-radius: 8px; }
+.rd-room { position: absolute; max-width: none; pointer-events: none; }
+.rd-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.rd-stage > *, #rdSwitches > *, #rdPresets > *, .rd-key > *, .rd-switch > *, .rd-preset > *, .rd-knob > * { position: absolute; }
+#rdSwitches, #rdPresets { position: static; }
+.rd-set { inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-/* ---- Cabinet: a sage front in a rounded wooden bezel ---- */
-.rd-cab {
-  height: 100%; border-radius: 22px; padding: 12px;
-  background:
-    linear-gradient(180deg, rgba(255, 232, 200, .33), transparent 30%, transparent 70%, rgba(0, 0, 0, .33)),
-    linear-gradient(135deg, #a86e3e, #7a4a2a 45%, #8a552e 70%, #4e2c17);
-  box-shadow: 0 0 0 1.5px #2e190c, 0 6px 18px rgba(0, 0, 0, .55);
-}
-.rd-front {
-  height: 100%; border-radius: 11px; padding: 8px; display: flex; flex-direction: column; gap: 6px;
-  background: linear-gradient(180deg, #a9bcae, #8fa596 50%, #6f8676);
-  box-shadow: 0 0 0 2px #331d0f, inset 0 2px 5px rgba(0, 0, 0, .35);
-}
+/* A piece of the set's "on" picture, shown while its control is on. */
+.rd-on { opacity: 0; pointer-events: none; }
+.rd.live #rdLamp, .on > .rd-on, .flip > .rd-on, .rd-key:active > .rd-on, .rd-preset:active > .rd-on { opacity: 1; }
+#rdLamp { transition: opacity .3s; }
 
-/* ---- Finishes (9-slice crops) ---- */
-.rd-glass { background-clip: padding-box; border: 9px solid transparent; border-image: url(radio/glass.png) 25 26 24 27 fill / 9px stretch; }
-.rd-metal { border: 6px solid transparent; border-image: url(radio/metal.png) 12 12 13 11 fill / 6px stretch; box-shadow: var(--depth); border-radius: 6px; }
-.rd-panel {
-  border-radius: 12px; padding: 8px;
-  background: linear-gradient(180deg, #f3ead3, var(--cream) 50%, var(--cream-dark));
-  box-shadow: var(--depth), inset 0 1.5px 0 rgba(255, 255, 255, .6), inset 0 -1.5px 0 rgba(0, 0, 0, .25);
-}
-.rd-cap { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--ink-soft); text-align: center; }
+/* Name plate */
+.rd-onair { font-size: 7px; font-weight: 800; letter-spacing: .02em; text-align: center; line-height: 11px; color: #4a3512; white-space: nowrap; }
+.wide .rd-onair { font-size: 8px; }
+.rd-name { display: flex; align-items: center; justify-content: center; font-weight: 800; color: #3a2609; white-space: nowrap; overflow: hidden; text-shadow: 0 .8px 0 rgba(255, 244, 214, .7); }
+.rd-clock { display: flex; align-items: center; justify-content: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight: 600; color: #ffc766; text-shadow: 0 0 5px rgba(255, 160, 40, .55); white-space: nowrap; overflow: hidden; }
+.rd-cog { border-radius: 50%; }
+.rd-cog:active { background: radial-gradient(circle, rgba(0, 0, 0, .3) 55%, transparent 58%); }
 
-/* ---- Name plate ---- */
-.rd-plate {
-  flex: none; display: flex; align-items: center; gap: 6px; height: 54px; padding: 0 10px;
-  border: 6px solid transparent; border-width: 6px 3px;
-  border-image: url(radio/plate.png) 12 5 11 5 fill / 6px 3px stretch;
-  border-radius: 6px; box-shadow: 0 4px 6px rgba(20, 12, 5, .4), 0 1px 1px rgba(20, 12, 5, .3);
-}
-.rd-onair { width: 30px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 8px; font-weight: 700; line-height: 1.1; color: var(--ink-soft); text-align: center; }
-.rd-lamp { width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #b9a78a, #6b5a45); }
-.rd.live .rd-lamp { background: radial-gradient(circle at 40% 35%, #fff2c4, #ffb23f 55%, #a35b00); box-shadow: 0 0 8px #ffb23f; }
-.rd-name {
-  flex: 1; min-width: 0; text-align: center; font-weight: 700; color: #3a2a12; white-space: nowrap;
-  font-size: 22px; text-shadow: 0 1px 0 rgba(255, 244, 214, .45); overflow: hidden;
-}
-.rd-clock {
-  flex: none; width: 104px; height: 36px; border-width: 7px; display: grid; place-items: center;
-  font: 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--screen-text); white-space: nowrap;
-}
-.rd-cog {
-  flex: none; width: 38px; height: 38px; border-radius: 50%;
-  background: url(radio/knob.png) center / cover; box-shadow: 0 2px 3px rgba(20, 12, 5, .45);
-  position: relative;
-}
-.rd-cog::after {
-  content: ""; position: absolute; inset: 9px; opacity: .85;
-  background: #3a2a12;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.rd-cog:active { filter: brightness(.85); }
-
-/* ---- Meters and dial ---- */
-.rd-dialpanel { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 2px; }
-.rd-meters { display: flex; gap: 6px; height: 50px; }
-.rd-meter {
-  flex: 1; border-radius: 5px; overflow: hidden;
-  background: radial-gradient(ellipse 60% 120% at 50% 100%, #ffecc1, #f6cc87 45%, #955623 100%);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .45);
-}
-.rd-meter svg { width: 100%; height: 100%; }
-.rd-meter .arc { fill: none; stroke: var(--ink); stroke-width: 1.2; }
-.rd-meter .arc.red { stroke: var(--red); stroke-width: 2; }
-.rd-meter line { stroke: var(--ink); stroke-width: 1; }
-.rd-meter line.red { stroke: var(--red); }
-.rd-meter text { font: 700 9px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; }
-.rd-meter .needle { stroke: #1d140c; stroke-width: 1.6; transform-origin: 60px 58px; transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
-.rd-meter circle { fill: #1d140c; }
-.rd-dial {
-  position: relative; height: 64px; border-radius: 5px; overflow: hidden;
-  background: linear-gradient(180deg, #ffe3a8, #f6cc87 60%, #e9b46a);
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 18px rgba(255, 246, 214, .6);
-}
+/* Meters and dial */
+.rd-meter { overflow: hidden; border-radius: 5px; }
+.rd-meter svg { display: block; width: 100%; height: 100%; }
+.rd-meter .arc { fill: none; stroke: var(--ink); stroke-width: 1; }
+.rd-meter .arc.red { stroke: var(--red); stroke-width: 1.4; }
+.rd-meter text { font: 800 9px system-ui, sans-serif; fill: var(--ink); text-anchor: middle; letter-spacing: .06em; }
+.rd-meter .needle { stroke: #a31f0e; stroke-width: 1.5; filter: drop-shadow(1px 1.5px 1px rgba(60, 25, 0, .5)); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.rd-dial { overflow: hidden; border-radius: 6px; }
 .rd-scale {
-  position: absolute; left: 6%; right: 6%; top: 27px; height: 12px;
-  background:
-    linear-gradient(var(--ink), var(--ink)) bottom / 100% 1.2px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 2.5%) bottom / 100% 7px no-repeat,
-    repeating-linear-gradient(90deg, var(--ink) 0 1.2px, transparent 1.2px 12.5%) bottom / 100% 12px no-repeat;
+  position: absolute; left: 0; width: 100%; top: 44%; height: 20%; overflow: visible;
 }
-.rd-end { position: absolute; top: 6px; font-size: 10px; color: #8a6a3c; }
+.rd-scale path { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rd-end { position: absolute; top: 3px; font-size: 8.5px; font-weight: 600; color: #6b4a1c; }
 .rd-end.lo { left: 6px; } .rd-end.hi { right: 6px; }
-.rd-mhz { position: absolute; right: 6px; bottom: 4px; font-size: 10px; font-weight: 600; color: #8a6a3c; }
-.rd-stop {
-  position: absolute; top: 3px; bottom: 3px; width: 52px; margin-left: -26px; z-index: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-}
-.rd-stop b { font-size: 16px; color: var(--ink); line-height: 1; }
-.rd-stop span { font-size: 10px; font-weight: 700; letter-spacing: .03em; color: var(--ink-soft); }
-.rd-stop.on span { color: #b0331f; }
-.rd-needle {
-  position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 2; pointer-events: none;
-  background: #c92a1a; box-shadow: 0 0 3px rgba(201, 42, 26, .6);
-  transition: left .6s cubic-bezier(.25, 1.2, .4, 1);
-}
-.rd-needle::after { content: ""; position: absolute; bottom: 0; left: -5px; border: 6px solid transparent; border-bottom-color: #c92a1a; border-top: 0; }
-
-/* ---- Body: one column on phones, two on wide screens ---- */
-.rd-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
-.rd-body::-webkit-scrollbar { display: none; }
-.rd-col { display: flex; flex-direction: column; gap: 6px; }
-.rd-left { order: 2; } .rd-right { order: 1; }
+.rd-mhz { position: absolute; right: 6px; bottom: 3px; font-size: 8.5px; font-weight: 600; color: #6b4a1c; }
+.rd-stop { position: absolute; top: 0; bottom: 0; width: 16%; margin-left: -8%; padding: 3px 0 !important; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.rd-stop b { font-size: 15px; line-height: 1.1; }
+.rd-stop span { font-size: 9.5px; line-height: 1.1; font-weight: 800; letter-spacing: .03em; color: var(--ink-soft); }
+.rd-stop.on span { color: #a3230f; }
+.wide .rd-stop b { font-size: 21px; } .wide .rd-stop span { font-size: 13px; } .wide .rd-end, .wide .rd-mhz { font-size: 11px; }
+.rd-needle { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 1; pointer-events: none; background: #c92a1a; box-shadow: 1.5px 1px 2px rgba(60, 25, 0, .5), 0 0 5px rgba(255, 90, 40, .6); transition: left .6s cubic-bezier(.25, 1.2, .4, 1); }
 
 /* Now playing */
-.rd-now { display: flex; gap: 8px; align-items: stretch; padding: 4px; }
-/* The station's logo fills its button edge to edge, under a thin glass rim. */
-.rd-bezel {
-  flex: none; position: relative; width: 104px; height: 104px; border-radius: 16px; align-self: center; overflow: hidden;
-  background: #241b14; box-shadow: 0 3px 5px rgba(20, 12, 5, .45);
-}
-.rd-bezel img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.rd-bezel::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .45), inset 0 2px 1px rgba(255, 255, 255, .35), inset 0 -3px 6px rgba(0, 0, 0, .25);
-}
-.rd-screen { flex: 1; min-width: 0; background-color: #241b14; padding: 2px 4px; color: var(--screen-text); font-size: 14px; }
-.rd-title { font-weight: 700; font-size: 16px; }
+.rd-logo { border-radius: 11px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+.rd-screen { overflow: hidden; border-radius: 6px; padding: 4px 9px; color: var(--screen-text); font-size: 12.5px; line-height: 1.16; }
+.rd-screen > * { overflow: hidden; }
+.rd-title, #rdNext, .rd-status { white-space: nowrap; text-overflow: ellipsis; }
+.rd-title { font-weight: 700; font-size: 14px; }
 .rd-title b { color: #ff6a55; }
-.rd-head { margin-top: 5px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--screen-head); }
+#rdShow { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rd-head { margin-top: 2px; font-size: 8.5px; font-weight: 700; letter-spacing: .08em; color: var(--screen-head); }
 .rd-head[hidden] { display: none; }
-.rd-status { margin-top: 5px; font-size: 12px; color: var(--screen-dim); }
+.rd-status { position: absolute; left: 9px; right: 9px; bottom: 4px; font-size: 9.5px; color: var(--screen-dim); }
+.wide .rd-screen { padding: 7px 14px; font-size: 16px; } .wide .rd-title { font-size: 19px; } .wide .rd-head { font-size: 10px; margin-top: 4px; } .wide .rd-status { font-size: 12px; left: 14px; }
 
-/* Stop/Play and fine tuning */
-/* Every caption sits on one line at the top; the controls share one centre line below it. */
-.rd-controls { display: flex; align-items: stretch; gap: 10px; padding: 6px 8px; }
-.rd-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.rd-cell > :not(.rd-cap) { margin-block: auto; }
-.rd-tune { gap: 12px; }
-.rd-tune { flex: 1; min-width: 0; align-items: stretch; }
-.rd-wideknob:empty { display: none; }
-.rd-key {
-  width: 92px; height: 54px; position: relative;
-  border: 8px solid transparent; border-image: url(radio/key.png) 16 fill / 8px stretch;
-  filter: drop-shadow(0 3px 2px rgba(20, 12, 5, .45)); transition: transform .06s, filter .06s;
-}
-.rd-key i { position: absolute; inset: 0; margin: auto; width: 0; height: 0; border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent #2b2118; }
-.rd-key.down i { width: 16px; height: 16px; border: 0; background: #2b2118; border-radius: 2px; }
-.rd-key.down, .rd-key:active { transform: translateY(2px); filter: drop-shadow(0 1px 1px rgba(20, 12, 5, .45)); }
-.rd-wheel {
-  --ribs: 0px; position: relative; height: 46px; border-radius: 8px; cursor: ew-resize; touch-action: none;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, .85), rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0) 78%, rgba(0, 0, 0, .85)),
-    repeating-linear-gradient(90deg, #111 0 3px, #6b6b6b 3px 5px, #2a2a2a 5px 9px) var(--ribs) 0 / auto 100%;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .8), 0 0 0 3px #e9dfc6, 0 0 0 4px #9c8b6c;
-}
-.rd-wheel b { position: absolute; top: -12px; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top: 7px solid var(--ink); }
+/* Controls */
+.rd-cap { font-size: 8.5px; line-height: 14px; font-weight: 800; letter-spacing: .07em; color: #33291d; text-align: center; white-space: nowrap; text-shadow: 0 .6px 0 rgba(255, 255, 255, .35); }
+.wide .rd-cap { font-size: 10.5px; }
+.rd-key b { left: 50%; top: var(--up); width: 15px; height: 17px; margin: -8.5px 0 0 -7px; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.rd-key.on b, .rd-key:active b { top: var(--down); }
+.rd-key.on b { clip-path: inset(1px 0); border-radius: 2px; }
+.rd-wheel { cursor: ew-resize; touch-action: none; background-repeat: no-repeat; }
+.rd-knob { --turn: 0deg; touch-action: none; cursor: grab; }
+.rd-knob svg { inset: 0; width: 100%; height: 100%; }
+.rd-knob line { stroke: #3a2f22; stroke-width: 1; }
+.rd-knob > i { transform: rotate(var(--turn)); }
+.rd-knob > i::after { content: ""; position: absolute; left: 50%; top: 4%; width: 3px; height: 30%; margin-left: -1.5px; border-radius: 2px; background: #c5301d; box-shadow: 0 0 0 .6px rgba(40, 15, 5, .7); }
+.rd-switch span { display: grid; place-items: center; font-size: 8.5px; line-height: 1; font-weight: 800; letter-spacing: .03em; color: #33291d; white-space: nowrap; }
+.wide .rd-switch span { font-size: 10.5px; }
 
-/* Volume knob and grille */
-.rd-counter { display: flex; align-items: center; gap: 12px; }
-.rd-knobcell { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.rd-knob { --turn: 0deg; position: relative; width: 118px; height: 118px; touch-action: none; cursor: grab; }
-.rd-ticks { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rd-ticks line { stroke: var(--ink); stroke-width: 1.1; }
-.rd-knob > i {
-  position: absolute; inset: 14%; border-radius: 50%; transform: rotate(var(--turn));
-  background: url(radio/knob.png) center / cover; box-shadow: 1px 4px 6px rgba(15, 9, 4, .45);
-}
-.rd-knob > i::after { content: ""; position: absolute; left: 50%; top: 6%; width: 3px; height: 17%; margin-left: -1.5px; border-radius: 2px; background: #ffdea1; box-shadow: 0 0 0 1px #30251b; }
-.rd-grille {
-  flex: 1; align-self: stretch; min-height: 96px; border-radius: 8px;
-  background: url(radio/cloth.jpg) center / 236px auto;
-  box-shadow: inset 0 0 0 3px #a0833c, inset 0 0 0 5px #5b4520, inset 0 2px 8px rgba(0, 0, 0, .55);
-}
+/* Station keys */
+.rd-preset img { border-radius: 9px; object-fit: cover; filter: brightness(.78) saturate(.9); transition: transform .08s, filter .2s; }
+.rd-preset.on img, .rd-preset:active img { transform: var(--in); }
+.rd-preset.on img { filter: none; }
+.rd-preset span { display: none; }
+.wide .rd-preset span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 5px; box-sizing: border-box; font-size: 11.5px; line-height: 1.25; text-align: center; color: var(--screen-dim); }
+.wide .rd-preset.on span { color: var(--screen-text); }
 
-/* Bat switches */
-.rd-switches { display: flex; justify-content: space-around; padding: 10px 4px 6px; }
-.rd-switch { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.rd-switch span { font-size: 11px; font-weight: 700; color: var(--ink-soft); text-align: center; line-height: 1.15; }
-.rd-dot { width: 7px; height: 7px; border-radius: 50%; background: #6b5a45; }
-.rd-switch.on .rd-dot { background: #ffb23f; box-shadow: 0 0 6px #ffb23f; }
-.rd-bush { position: relative; width: 46px; height: 46px; border-radius: 50%; background: url(radio/switch.png) center / cover; box-shadow: 0 2px 3px rgba(20, 12, 5, .4); }
-.rd-lever {
-  position: absolute; left: 50%; top: 50%; width: 12px; height: 30px; margin-left: -6px; border-radius: 6px 6px 4px 4px;
-  background: linear-gradient(90deg, #8d8d8d, #f1f1f1 40%, #b4b4b4 70%, #6e6e6e);
-  transform-origin: 50% 0; transform: rotate(0deg) translateY(-2px); transition: transform .12s ease-out;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, .4);
-}
-.rd-switch.flip .rd-lever, .rd-switch.on .rd-lever { transform: rotate(180deg) translateY(-2px); }
-
-/* Presets */
-.rd-presets { background: linear-gradient(180deg, #a6b9ab, #93a89a); }
-.rd-presets h3 { text-align: center; margin: 2px 2px 8px; font-size: 12px; letter-spacing: .1em; color: #2c2a22; }
-.rd-preset { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.rd-lens {
-  flex: none; width: 60px; height: 50px; border-radius: 8px;
-  background: var(--lamp) center / cover; box-shadow: 0 3px 4px rgba(20, 12, 5, .45);
-}
-/* Each preset's lamp sits dark until its station is picked, then lights up like a toggle. */
-.rd-lens { filter: saturate(.75) brightness(.6); transition: filter .25s, box-shadow .25s; }
-.rd-preset.on .rd-lens { filter: none; box-shadow: 0 0 6px 1px var(--glow), 0 0 18px 4px color-mix(in srgb, var(--glow) 55%, transparent), 0 3px 4px rgba(20, 12, 5, .45); }
-.rd-card {
-  flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 10px; text-align: left;
-  background-color: #241b14; color: var(--screen-text); border-radius: 10px;
-}
-.rd-preset.on .rd-card { border-image-source: url(radio/gold.png); }
-.rd-card img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; flex: none; }
+/* What's on at every station, in the schedule sheet */
+.rd-h { margin: 14px 0 6px; font-size: 12px; letter-spacing: .1em; color: var(--screen-head); }
+.rd-air { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 7px 8px !important; border-radius: 10px; color: var(--screen-text) !important; }
+.rd-air.on { background: rgba(255, 178, 63, .14) !important; }
+.rd-air img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex: none; }
 .rd-pt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rd-pt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-ps { font-size: 13px; color: var(--screen-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -256,47 +135,7 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-sheet header button { width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; font-size: 16px; }
 .rd-sheet-body { overflow-y: auto; padding: 0 16px 16px; }
 
-/* ---- Wide screens: presets on the left; controls, now playing and switches on the right ---- */
-@media (min-width: 900px) {
-  .rd { padding: calc(10px + env(safe-area-inset-top)) 10px 10px; }
-  .rd-cab { border-radius: 26px; padding: 16px; max-width: 1400px; margin: 0 auto; }
-  .rd-dialpanel { flex-direction: row; }
-  .rd-meters { width: 220px; height: auto; flex: none; }
-  .rd-dial { flex: 1; height: 72px; }
-  .rd-body { flex-direction: row; overflow: hidden; }
-  .rd-col { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 4px; }
-  .rd-col::-webkit-scrollbar { display: none; }
-  .rd-left { order: 1; } .rd-right { order: 2; }
-  .rd-controls { padding: 6px 12px 8px; gap: 14px; }
-  .rd-wideknob .rd-knobcell { flex: 1; gap: 6px; margin: 0; }
-  .rd-wideknob .rd-cap { order: -1; }
-  .rd-wideknob .rd-knob { width: 64px; height: 64px; margin-block: auto; }
-  .rd-key { height: 50px; }
-  .rd-wheel { height: 42px; }
-  .rd-clock { width: 150px; }
-  /* Fill the height: preset rows grow to share the left column, the grille takes the right's spare room. */
-  .rd-left .rd-presets { flex: 1 0 auto; display: flex; flex-direction: column; }
-  #rdPresets { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-  .rd-preset { flex: 1 1 64px; max-height: 128px; margin-bottom: 0; }
-  .rd-card { align-self: stretch; }
-  .rd-card img { width: 56px; height: 56px; }
-  .rd-pt b { font-size: 17px; }
-  .rd-lens { width: 72px; height: 60px; }
-  .rd-right .rd-counter { flex: 1 0 auto; }
-}
-/* Phones on their side: too short for a fixed cabinet, so the whole radio scrolls with the page. */
-@media (max-height: 560px) and (max-width: 899px) {
-  .rd { position: static; min-height: 100vh; }
-  .rd-cab, .rd-front { height: auto; }
-  .rd-body { overflow: visible; }
-}
-@media (max-width: 380px) {
-  .rd-clock { width: 90px; font-size: 12px; }
-  .rd-bezel { width: 86px; height: 86px; }
-  .rd-key { width: 80px; }
-  .rd-knob { width: 104px; height: 104px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .rd-needle, .rd-meter .needle, .rd-lever { transition: none; }
+  .rd-needle, .rd-meter .needle, .rd-preset img, #rdLamp { transition: none; }
   .rd-sheet { animation: none; }
 }

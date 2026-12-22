@@ -74,6 +74,7 @@
       clock = L.clockById(r.value);
       store.set("tr.clock", clock.id);
       tickClock();
+      layout();
     }));
     dlg.querySelector("#soundsOn").addEventListener("change", (e) => {
       soundsOn = e.target.checked;
@@ -92,10 +93,10 @@
     store.set("tr.theme", t.id);
     document.documentElement.dataset.theme = t.id;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = t.id === "radio" ? "#1c140e" : "#0b0f1a";
+    if (meta) meta.content = t.id === "radio" ? "#34423d" : "#0b0f1a";
     if (t.id !== "radio") closeSheet();
+    layout();
     render();
-    fitName();
   }
 
   // ---- The radio -------------------------------------------------------------------
@@ -106,8 +107,6 @@
     const words = title.split(/\s+/).filter((w) => !/\d/.test(w) && !/^(radio|fm)$/i.test(w));
     return (words[0] || title).toUpperCase();
   };
-  const LAMPS = { "radio-mirchi": "red", "radio-city": "blue", "hello-fm": "violet" };
-  const GLOW = { red: "#ff5a3c", amber: "#ffc46b", blue: "#7cc4ff", violet: "#e0a6f0" };
   const volumeLocked = () => $("volPanel").hidden;   // iPhone/iPad: only the buttons set it
   const volume = () => (volumeLocked() ? 100 : Number($("vol").value));
 
@@ -115,96 +114,73 @@
   root.id = "radio";
   root.setAttribute("aria-label", "Radio look");
   root.innerHTML = `
-<div class="rd-cab"><div class="rd-front">
-  <div class="rd-plate">
-    <div class="rd-onair"><i class="rd-lamp"></i><span>ON<br>AIR</span></div>
-    <div class="rd-name" aria-label="Chennai Vanoli">சென்னை வானொலி</div>
-    <div class="rd-glass rd-clock" id="rdClock"></div>
-    <button class="rd-cog" id="rdCog" aria-label="Settings"></button>
+<img class="rd-room" alt="" draggable="false">
+<div class="rd-stage">
+  <img class="rd-set" alt="" draggable="false">
+  <i class="rd-on" id="rdLamp"></i><span class="rd-onair">ON AIR</span>
+  <div class="rd-name" aria-label="Chennai Vanoli">சென்னை வானொலி</div>
+  <div class="rd-clock" id="rdClock"></div>
+  <button class="rd-cog" id="rdCog" aria-label="Settings"></button>
+  <div class="rd-meter" id="rdStream"></div>
+  <div class="rd-meter" id="rdLevel"></div>
+  <div class="rd-dial" id="rdDial" role="group" aria-label="Tuning dial"></div>
+  <img class="rd-logo" id="rdLogo" alt="" draggable="false">
+  <div class="rd-screen" aria-live="polite">
+    <div class="rd-title"><span id="rdTitle"></span><b id="rdLive"> · LIVE</b></div>
+    <div class="rd-head">NOW ON AIR</div><div id="rdShow"></div>
+    <div class="rd-head" id="rdNextHead">NEXT</div><div id="rdNext"></div>
+    <div class="rd-status" id="rdStatus"></div>
   </div>
-  <div class="rd-metal rd-dialpanel">
-    <div class="rd-meters">
-      <div class="rd-meter" id="rdStream"></div>
-      <div class="rd-meter" id="rdLevel"></div>
-    </div>
-    <div class="rd-dial" id="rdDial" role="group" aria-label="Tuning dial"></div>
-  </div>
-  <div class="rd-body">
-    <div class="rd-col rd-left">
-      <section class="rd-panel rd-presets" aria-label="Station presets">
-        <h3>STATION PRESETS · ON AIR NOW</h3>
-        <div id="rdPresets"></div>
-      </section>
-    </div>
-    <div class="rd-col rd-right">
-      <section class="rd-metal rd-controls">
-        <div class="rd-cell"><span class="rd-cap">STOP / PLAY</span><button class="rd-key" id="rdPlay"><i></i></button></div>
-        <div class="rd-cell rd-tune"><span class="rd-cap">FINE TUNE</span>
-          <div class="rd-wheel" id="rdWheel" tabindex="0" role="slider" aria-label="Fine tuning. Slide left or right, or tap either end, to change station"><b></b></div></div>
-        <div class="rd-cell rd-wideknob"></div>
-      </section>
-      <section class="rd-metal rd-now">
-        <div class="rd-bezel"><img id="rdLogo" alt=""></div>
-        <div class="rd-glass rd-screen" aria-live="polite">
-          <div class="rd-title"><span id="rdTitle"></span><b id="rdLive"> · LIVE</b></div>
-          <div class="rd-head">NOW ON AIR</div><div id="rdShow"></div>
-          <div class="rd-head" id="rdNextHead">NEXT</div><div id="rdNext"></div>
-          <div class="rd-status" id="rdStatus"></div>
-        </div>
-      </section>
-      <section class="rd-panel rd-counter">
-        <div class="rd-knobcell"><div class="rd-knob" id="rdKnob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><svg class="rd-ticks" viewBox="-60 -60 120 120"></svg><i></i></div>
-          <span class="rd-cap" id="rdVolCap">VOLUME</span></div>
-        <div class="rd-grille"></div>
-      </section>
-      <section class="rd-panel rd-switches" id="rdSwitches"></section>
-    </div>
-  </div>
-</div></div>
+  <span class="rd-cap" id="rdPlayCap">STOP / PLAY</span>
+  <button class="rd-key" id="rdPlay"><i class="rd-on"></i><b></b></button>
+  <span class="rd-cap" id="rdTuneCap">FINE TUNE</span>
+  <div class="rd-wheel" id="rdWheel" tabindex="0" role="slider" aria-label="Fine tuning. Slide left or right, or tap either end, to change station"></div>
+  <div class="rd-knob" id="rdKnob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><svg aria-hidden="true"></svg><i></i></div>
+  <span class="rd-cap" id="rdVolCap">VOLUME</span>
+  <div id="rdSwitches"></div>
+  <div id="rdPresets" role="group" aria-label="Station keys"></div>
+</div>
 <div class="rd-scrim" id="rdScrim" hidden></div>
 <section class="rd-sheet" id="rdSheet" hidden aria-label="Schedule">
   <header><b>SCHEDULE</b><span>India time</span><button id="rdSheetClose" aria-label="Close">✕</button></header>
-  <div class="rd-sheet-body" id="rdSheetBody"></div>
+  <div class="rd-sheet-body" id="rdSheetBody">
+    <h3 class="rd-h">ON AIR NOW</h3><div id="rdAir"></div>
+    <h3 class="rd-h">BY STATION AND DAY</h3>
+  </div>
 </section>`;
   document.body.appendChild(root);
   const q = (id) => root.querySelector("#" + id);
 
-  // Volume knob: tick ring, then the knob itself. On wide screens it sits with the controls.
-  const ticks = root.querySelector(".rd-ticks");
-  for (let i = 0; i <= 54; i++) {
-    const a = (-135 + i * 5) * Math.PI / 180;
-    const r1 = 51, r2 = i % 3 === 0 ? 59 : 56;
-    ticks.insertAdjacentHTML("beforeend",
-      `<line x1="${Math.sin(a) * r1}" y1="${-Math.cos(a) * r1}" x2="${Math.sin(a) * r2}" y2="${-Math.cos(a) * r2}"/>`);
-  }
-  const wideQuery = window.matchMedia("(min-width: 900px)");
-  function placeKnob() {
-    const cell = root.querySelector(wideQuery.matches ? ".rd-wideknob" : ".rd-counter");
-    const knob = root.querySelector(".rd-knobcell");
-    if (knob.parentElement !== cell) cell.insertBefore(knob, cell.firstChild);
-  }
-  (wideQuery.addEventListener ? wideQuery.addEventListener("change", placeKnob) : wideQuery.addListener(placeKnob));
-  placeKnob();
-
-  // Meters: a needle over a lit amber face.
+  // Meters: a needle over the lit amber window.
   function meter(box, caption) {
-    box.innerHTML = `<svg viewBox="0 0 120 64" aria-hidden="true">
-      <path class="arc" d="M26.3 29.7 A44 44 0 0 1 82.0 19.9"/><path class="arc red" d="M82.0 19.9 A44 44 0 0 1 93.7 29.7"/>
-      ${Array.from({ length: 21 }, (_, i) => {
-        const a = (-50 + i * 5) * Math.PI / 180, r2 = i % 5 === 0 ? 37 : 40;
-        return `<line class="${i >= 16 ? "red" : ""}" x1="${60 + Math.sin(a) * 44}" y1="${58 - Math.cos(a) * 44}" x2="${60 + Math.sin(a) * r2}" y2="${58 - Math.cos(a) * r2}"/>`;
-      }).join("")}
-      <text x="60" y="44">${caption}</text>
-      <line class="needle" x1="60" y1="58" x2="60" y2="18"/><circle cx="60" cy="58" r="3"/></svg>`;
-    const needle = box.querySelector(".needle");
-    return (v) => { needle.style.transform = `rotate(${-50 + 100 * Math.max(0, Math.min(1, v))}deg)`; };
+    let needle = null, at = 0, swing = 0;
+    const turnTo = (v) => { at = v; if (needle) needle.style.transform = `rotate(${(2 * Math.max(0, Math.min(1, v)) - 1) * swing}deg)`; };
+    return {
+      set: turnTo,
+      draw(w, h) {
+        const m = L.meterShape(w, h), x = w / 2, big = h > 60;
+        swing = m.swing;
+        const pt = (deg, r) => { const a = deg * Math.PI / 180; return `${(x + Math.sin(a) * r).toFixed(1)} ${(m.pivot - Math.cos(a) * r).toFixed(1)}`; };
+        const arc = (a, b, cls) => `<path class="arc ${cls}" d="M${pt(a, m.radius)} A${m.radius} ${m.radius} 0 0 1 ${pt(b, m.radius)}"/>`;
+        let marks = "";
+        for (let i = 0; i <= 20; i++) {
+          const a = -swing + 2 * swing * i / 20;
+          marks += `<path class="arc ${i >= 16 ? "red" : ""}" d="M${pt(a, m.radius)} L${pt(a, m.radius + h * (i % 5 ? 0.07 : 0.14))}"/>`;
+        }
+        box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${arc(-swing, 0.6 * swing, "")}${arc(0.6 * swing, swing, "red")}${marks}` +
+          `<text x="${x}" y="${h * (big ? 0.72 : 0.8)}" style="font-size:${big ? 11 : 9}px">${caption}</text>` +
+          `<path class="needle" style="transform-origin:${x}px ${m.pivot}px" d="M${x} ${m.pivot} L${x} ${m.pivot - m.radius - h * 0.16}"/></svg>`;
+        needle = box.querySelector(".needle");
+        turnTo(at);
+      },
+    };
   }
   const streamMeter = meter(q("rdStream"), "STREAM");
   const levelMeter = meter(q("rdLevel"), "VOLUME");
 
   // Dial: evenly spaced stops in frequency order, and a red needle that glides.
   const dial = q("rdDial");
-  dial.innerHTML = `<span class="rd-end lo">87.5</span><span class="rd-end hi">108</span><i class="rd-scale"></i><span class="rd-mhz">MHz</span>` +
+  dial.innerHTML = `<span class="rd-end lo">87.5</span><span class="rd-end hi">108</span><svg class="rd-scale" viewBox="0 0 480 20" preserveAspectRatio="none" aria-hidden="true">${Array.from({ length: 49 }, (_, i) => `<path d="M${i * 10} 20V${i % 4 ? 8 : 0}"/>`).join("")}<path d="M0 20H480"/></svg><span class="rd-mhz">MHz</span>` +
     order.map((i, slot) => {
       const s = STATIONS[i];
       return `<button class="rd-stop" data-i="${i}" style="left:${(L.stopFraction(slot, n) * 100).toFixed(2)}%" aria-label="${s.title}">` +
@@ -215,18 +191,20 @@
     APP.tune(Number(b.dataset.i));
   }));
 
-  // Presets: a lamp button and a card per station.
+  // Station keys: the picked one stays pressed in, with its lamp lit.
   const presets = STATIONS.map((s, i) => {
-    const row = el("div", "rd-preset");
-    const lamp = LAMPS[s.id] || "amber";
-    row.innerHTML = `<button class="rd-lens" style="--lamp:url(radio/lamp-${lamp}.png);--glow:${GLOW[lamp]}" aria-label="${s.title}"></button>` +
-      `<button class="rd-card rd-glass"><img alt="" src="${s.logo}"><span class="rd-pt"><b>${s.title}</b><span class="rd-ps"></span></span>` +
-      `<span class="rd-pe"><i class="rd-bar"><i></i></i><span class="rd-till"></span></span></button>`;
-    const pick = () => { sound("clunk"); buzz(); APP.pick(i); };
-    row.querySelector(".rd-lens").addEventListener("click", pick);
-    row.querySelector(".rd-card").addEventListener("click", pick);
-    q("rdPresets").appendChild(row);
-    return row;
+    const b = el("button", "rd-preset", `<i class="rd-on"></i><img alt="" src="${s.logo}" draggable="false"><span></span>`);
+    b.addEventListener("click", () => { sound("clunk"); buzz(); APP.pick(i); });
+    q("rdPresets").appendChild(b);
+    return b;
+  });
+  // What's on everywhere, at the top of the schedule.
+  const air = STATIONS.map((s, i) => {
+    const b = el("button", "rd-air", `<img alt="" src="${s.logo}"><span class="rd-pt"><b>${s.title}</b><span class="rd-ps"></span></span>` +
+      `<span class="rd-pe"><i class="rd-bar"><i></i></i><span class="rd-till"></span></span>`);
+    b.addEventListener("click", () => { sound("clunk"); buzz(); closeSheet(); APP.pick(i); });
+    q("rdAir").appendChild(b);
+    return b;
   });
 
   // Bat switches. Schedule and Sleep stay up while their thing is on; the rest spring back.
@@ -234,11 +212,11 @@
     ["SCHEDULE", () => openSheet()],
     ["SLEEP", () => $("sleep").click()],
     ["SHARE", () => $("share").click()],
-    ["WRONG<br>SHOW?", () => $("reportBtn").click()],
+    ["WRONG SHOW?", () => $("reportBtn").click()],
   ];
   const switches = SWITCHES.map(([label, act]) => {
-    const b = el("button", "rd-switch", `<i class="rd-dot"></i><i class="rd-bush"><i class="rd-lever"></i></i><span>${label}</span>`);
-    b.setAttribute("aria-label", label.replace("<br>", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()));
+    const b = el("button", "rd-switch", `<i class="rd-on"></i><span>${label}</span>`);
+    b.setAttribute("aria-label", label.toLowerCase().replace(/^\w/, (c) => c.toUpperCase()));
     b.addEventListener("click", () => {
       sound("clack"); buzz();
       b.classList.add("flip");
@@ -257,6 +235,12 @@
   const wheel = q("rdWheel");
   let drag = null;
   let ribs = 0;
+  // The wheel's pictures show one rib's travel, so any distance is one of them.
+  function showRibs() {
+    if (!fit) return;
+    const f = part.wheelFrames, p = part.wheelPitch, phase = ((ribs / fit.scale) % p + p) % p;
+    wheel.style.backgroundPosition = `0 ${Math.floor(phase / p * f) / (f - 1) * 100}%`;
+  }
   const stepBy = (d) => {
     const next = L.radioStep(order, APP.state().selected, d);
     if (next !== APP.state().selected) { sound("tick"); buzz(); APP.tune(next); }
@@ -270,7 +254,7 @@
     const dx = e.clientX - drag.x;
     drag.moved = Math.max(drag.moved, Math.abs(dx));
     ribs += e.movementX || 0;
-    wheel.style.setProperty("--ribs", `${ribs}px`);
+    showRibs();
     const steps = L.tuneSteps(dx) - drag.used;
     if (steps) { drag.used += steps; stepBy(Math.sign(steps)); }
   });
@@ -338,7 +322,7 @@
     knob.style.setProperty("--turn", `${L.angleFromVolume(v, 100)}deg`);
     knob.setAttribute("aria-valuenow", String(v));
     q("rdVolCap").textContent = volumeLocked() ? "VOLUME · PHONE" : `VOLUME ${v}%`;
-    levelMeter(v / 100);
+    levelMeter.set(v / 100);
   }
 
   // Schedule: the Modern look's schedule panel, lent to a sheet that slides up.
@@ -386,7 +370,7 @@
   setInterval(() => {
     const st = APP.state();
     const base = !st.wantPlaying ? 0.02 : st.isLive ? 0.72 : 0.35;
-    streamMeter(base + (st.wantPlaying ? (Math.random() - 0.5) * (st.isLive ? 0.08 : 0.2) : 0));
+    streamMeter.set(base + (st.wantPlaying ? (Math.random() - 0.5) * (st.isLive ? 0.08 : 0.2) : 0));
   }, 450);
 
   // ---- Drawing: after every render of app.js ----------------------------------------
@@ -409,33 +393,118 @@
     q("rdNextHead").hidden = !next;
     q("rdStatus").textContent = $("status").textContent;
     const play = q("rdPlay");
-    play.classList.toggle("down", st.wantPlaying);
+    play.classList.toggle("on", st.wantPlaying);
     play.setAttribute("aria-label", st.wantPlaying ? "Stop" : "Play");
-    presets.forEach((row, i) => {
-      const show = L.currentShow(STATIONS[i], now);
-      row.classList.toggle("on", i === st.selected);
-      row.querySelector(".rd-ps").textContent = show ? `${show.name} · ${show.rj}` : "Chennai · Live";
+    STATIONS.forEach((x, i) => {
+      const show = L.currentShow(x, now), on = i === st.selected, key = presets[i], row = air[i];
+      const till = show ? `till ${L.formatTime(show.end)}` : "";
+      key.classList.toggle("on", on);
+      key.setAttribute("aria-pressed", String(on));
+      key.querySelector("span").textContent = show ? show.name : "Live";
+      key.setAttribute("aria-label", `${x.title}${show ? `: ${show.name}, ${till}` : ""}`);
+      row.classList.toggle("on", on);
+      row.querySelector(".rd-ps").textContent = show ? `${show.name}${show.rj ? ` · ${show.rj}` : ""}` : "Chennai · Live";
       const bar = row.querySelector(".rd-bar");
       bar.hidden = !show;
       if (show) bar.firstChild.style.width = `${(L.showProgress(show, now) * 100).toFixed(1)}%`;
-      row.querySelector(".rd-till").textContent = show ? `till ${L.formatTime(show.end)}` : "";
-      row.querySelector(".rd-card").setAttribute("aria-label", `${STATIONS[i].title}${show ? `: ${show.name}` : ""}`);
+      row.querySelector(".rd-till").textContent = till;
     });
     switches[1].classList.toggle("on", !!st.sleepAt);
     renderVolume();
   }
-  // The name plate's lettering shrinks until "சென்னை வானொலி" fits, never cut off.
-  const nameEl = root.querySelector(".rd-name");
-  function fitName() {
-    if (document.documentElement.dataset.theme !== "radio") return;
-    let size = 22;
-    nameEl.style.fontSize = `${size}px`;
-    while (size > 11 && nameEl.scrollWidth > nameEl.clientWidth) nameEl.style.fontSize = `${--size}px`;
-  }
-  window.addEventListener("resize", fitName);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitName);
+  // ---- Placing: every part goes where the picture (radio/stage.js) has it --------------
 
+  let fit = null, part = null;
+  const place = (e, r) => { e.style.left = `${r[0]}px`; e.style.top = `${r[1]}px`; e.style.width = `${r[2]}px`; e.style.height = `${r[3]}px`; };
+  /** Shows the "on" picture's piece for `r`, inside a box placed at `box`. */
+  const litPiece = (e, r, box) => {
+    place(e, [r[0] - box[0], r[1] - box[1], r[2], r[3]]);
+    e.style.background = `url(radio/${fit.form}-on.webp?v=1) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
+  };
+  /** Shrinks text until it fits its box, never cut off. */
+  function shrink(e, max, min) {
+    let size = max;
+    e.style.fontSize = `${size}px`;
+    while (size > min && (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1)) e.style.fontSize = `${size -= 0.5}px`;
+  }
+  function build() {
+    const P = part, wide = fit.form === "wide";
+    root.classList.toggle("wide", wide);
+    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=1`;
+    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=1`;
+    const stage = root.querySelector(".rd-stage");
+    stage.style.width = `${P.w}px`; stage.style.height = `${P.h}px`;
+    litPiece(q("rdLamp"), P.lamp, [0, 0]);
+    place(root.querySelector(".rd-onair"), P.onAir);
+    place(root.querySelector(".rd-name"), P.name);
+    place(clockText, [P.clock[0] + 5, P.clock[1], P.clock[2] - 10, P.clock[3]]);
+    place(q("rdCog"), P.cog);
+    [q("rdStream"), q("rdLevel")].forEach((e, i) => place(e, P.meters[i]));
+    streamMeter.draw(P.meters[0][2], P.meters[0][3]);
+    levelMeter.draw(P.meters[1][2], P.meters[1][3]);
+    place(dial, P.dial);
+    place(q("rdLogo"), P.logo);
+    place(root.querySelector(".rd-screen"), P.screen);
+    place(q("rdPlayCap"), P.playCap); place(q("rdTuneCap"), P.wheelCap); place(q("rdVolCap"), P.volumeCap);
+    const play = q("rdPlay");
+    place(play, P.play);
+    litPiece(play.querySelector(".rd-on"), P.play, P.play);
+    P.playFace.forEach((r, i) => play.style.setProperty(i ? "--down" : "--up", `${r[1] + r[3] / 2 - P.play[1]}px`));
+    place(wheel, P.wheel);
+    wheel.style.backgroundImage = `url(radio/${fit.form}-wheel.webp?v=1)`;
+    wheel.style.backgroundSize = `100% ${P.wheelFrames * 100}%`;
+    // The knob: a scale round its base, and a mark on its cap (which stands nearer, so it's drawn apart).
+    place(knob, P.knob);
+    const c = P.knob[2] / 2;
+    let scale = "";
+    for (let i = 0; i <= 30; i++) {
+      const a = (-135 + i * 9) * Math.PI / 180, r1 = P.knobRadius + 2.5, r2 = P.knobRadius + (i % 3 ? 4.5 : 6);
+      scale += `<line x1="${c + Math.sin(a) * r1}" y1="${c - Math.cos(a) * r1}" x2="${c + Math.sin(a) * r2}" y2="${c - Math.cos(a) * r2}"/>`;
+    }
+    const svg = knob.querySelector("svg");
+    svg.setAttribute("viewBox", `0 0 ${P.knob[2]} ${P.knob[3]}`);
+    svg.innerHTML = scale;
+    place(knob.querySelector("i"), [P.knobCap[0] - P.knob[0], P.knobCap[1] - P.knob[1], P.knobCap[2], P.knobCap[3]]);
+    P.switches.forEach((sw, i) => {
+      place(switches[i], sw.box);
+      litPiece(switches[i].querySelector(".rd-on"), sw.art, sw.box);
+      place(switches[i].querySelector("span"), [sw.label[0] - sw.box[0], sw.label[1] - sw.box[1], sw.label[2], sw.label[3]]);
+    });
+    P.keys.forEach((k, i) => {
+      const b = presets[i];
+      if (!b) return;
+      place(b, k.box);
+      litPiece(b.querySelector(".rd-on"), k.box, k.box);
+      place(b.querySelector("img"), [k.logo[0][0] - k.box[0], k.logo[0][1] - k.box[1], k.logo[0][2], k.logo[0][3]]);
+      const d = k.logo[1];
+      b.style.setProperty("--in", `translate(${d[0] + d[2] / 2 - k.logo[0][0] - k.logo[0][2] / 2}px, ${d[1] + d[3] / 2 - k.logo[0][1] - k.logo[0][3] / 2}px) scale(${d[2] / k.logo[0][2]})`);
+      if (k.text) place(b.querySelector("span"), [k.text[0][0] - k.box[0], k.text[0][1] - k.box[1], k.text[0][2], k.text[0][3]]);
+    });
+  }
+  function layout() {
+    if (document.documentElement.dataset.theme !== "radio") return;
+    const safe = getComputedStyle(root);
+    const l = parseFloat(safe.paddingLeft), t = parseFloat(safe.paddingTop);
+    const w = root.clientWidth - l - parseFloat(safe.paddingRight), h = root.clientHeight - t - parseFloat(safe.paddingBottom);
+    if (w <= 0 || h <= 0) return;
+    const was = fit && fit.form;
+    fit = L.stageFit(w, h, window.TR_STAGE.phone, window.TR_STAGE.wide);
+    part = window.TR_STAGE[fit.form];
+    if (fit.form !== was) build();
+    const sc = fit.scale, x = l + (w - part.w * sc) / 2, y = t + (h - part.h * sc) / 2;
+    root.querySelector(".rd-stage").style.transform = `translate(${x}px, ${y}px) scale(${sc})`;
+    place(root.querySelector(".rd-room"), [x - part.w * sc * (part.room[0] - 1) / 2, y - part.h * sc * (part.room[1] - 1) / 2, part.w * sc * part.room[0], part.h * sc * part.room[1]]);
+    fitText();
+    showRibs();
+  }
+  function fitText() {
+    shrink(root.querySelector(".rd-name"), fit.form === "wide" ? 26 : 19, 9);
+    shrink(clockText, fit.form === "wide" ? 15 : 12, 7);
+  }
+  window.addEventListener("resize", layout);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+
+  layout();
   APP.onRender(render);
-  fitName();
   window.TRRadio = { applyTheme, openSettings, render };
 })();

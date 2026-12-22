@@ -288,7 +288,18 @@
     return raw;
   }
 
-  const api = { frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick,
+  /** Which set fits a w x h screen better, and its scale. The wide one shows more on each key, so it wins when close. */
+  function stageFit(w, h, phone, wide) {
+    const p = Math.min(w / phone.w, h / phone.h), d = Math.min(w / wide.w, h / wide.h);
+    return d * 1.25 >= p ? { form: "wide", scale: d } : { form: "phone", scale: p };
+  }
+  /** A meter's needle: its pivot below the middle of a w x h window, how far the scale is from it, and its swing each way. */
+  function meterShape(w, h) {
+    const pivot = h * (w > h * 2.2 ? 1.5 : 1.08), radius = pivot - h * 0.36;
+    return { pivot, radius, swing: Math.min(46, Math.asin(Math.min(1, w * 0.4 / radius)) * 180 / Math.PI) };
+  }
+
+  const api = { frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
     THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;

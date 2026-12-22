@@ -69,41 +69,38 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 ### Radio look (Android app)
 
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
-look**, சென்னை வானொலி (Chennai Vanoli): a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide horizontally, or tap its left or
-right side) and a VOLUME knob, push buttons for Record and Stop/Play, and bat switches for Schedule,
-Tapes, Sleep, Cast, Share and "Wrong show?". The presets below list every station and what's on.
-Your recordings are cassettes in a **tape drawer** (the TAPES switch); on a tablet they sit in a
-built-in tape deck. Everything works the same as in the usual look; the cog knob on the
-name plate opens Settings, where you can switch back. The app remembers your choice; switching doesn't stop playback, a
-recording or a speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the
-radio at its volume; never recorded or sent to a speaker).
+look**, சென்னை வானொலி (Chennai Vanoli): a walnut radio standing on a table, aerial and all, always
+shown whole. It has a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide it,
+or tap its left or right side), a VOLUME knob, push buttons for Record and Stop/Play, and bat switches
+for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". The five keys along the bottom are the
+stations: the one you're on stays pressed in, with its lamp lit.
+
+The SCHEDULE switch opens a drawer with what's on now at every station (tap one to tune in) and each
+day's shows. Your recordings are cassettes in the TAPES drawer. Tablets and phones held sideways get a
+wide set, whose keys also say what's on.
+
+Everything works the same as in the usual look; the cog knob on the name plate opens Settings, where
+you can switch back. The app remembers your choice; switching doesn't stop playback, a recording or a
+speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the radio at its
+volume; never recorded or sent to a speaker).
 
 **Settings** (the gear at the top, or the cog knob on the radio's name plate) picks the theme
 (Modern or Radio), sets the radio's clock to India time or your local time, and turns the Radio
 sounds on or off.
 
-**Updated controls preview** (Android layout rendered with sample shows)
-
-![Black tuning thumbwheel, brushed volume knob and illuminated presets](screenshots/radio-controls-preview.png)
-
-The brass button marks the tuned station. The red recording lamp pulses while recording.
-The tuning panel stays visible while you scroll. The red needle points to the selected
-frequency. The five presets are spaced evenly so nearby frequencies remain legible.
-The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output
-volume setting. The clock shows India time, or your local time if you choose it in Settings.
-
-On phones the meters sit above the dial. On wide screens they sit to its left.
+The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output volume. While
+recording, the display's bottom line shows the time and size; afterwards, tap it to play the recording.
 
 **Android screenshots**
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a brass name plate reading Chennai Vanoli in Tamil, holding the On Air lamp, the India time clock and a cog knob for Settings, STREAM and VOLUME meters, tuning dial with a red needle, logo beside a dark display with the show and what's next, Record and Stop/Play push buttons, FINE TUNE thumbwheel and volume knob" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall walnut radio with a chrome aerial on a table; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, logo and display, Stop/Play and Record buttons, thumbwheel, volume knob, speaker grille, six switches and five station keys" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
 
-<img width="820" alt="Radio look on a tablet: station presets and the tape deck on the left; signal meter and dial, now playing, controls, switches and a speaker grille on the right" src="screenshots/radio-tablet.jpg" />
+<img width="820" alt="Radio look on a tablet: a wide walnut radio with the dial across the top, display and station keys on the left, controls, speaker grille and switches on the right" src="screenshots/radio-tablet.jpg" />
 
 ## Download
 
@@ -130,10 +127,10 @@ with lock-screen controls where the browser allows it (iPhone: keep the page ope
 
 The ⚙ button opens **Settings**: pick the **Modern** or **Radio** look, India or local time for
 the radio's clock, and turn the radio's click sounds on or off. The Radio look works like the
-Android one: drag the fine-tune wheel or tap a preset to change station, and turn the knob for
+Android one: drag the fine-tune wheel or press a station key to change station, and turn the knob for
 the volume (on iPhone, use the phone's volume buttons). The choice is saved in the browser.
 
-<img width="260" alt="Web player in the Radio look: name plate with clock, meters and tuning dial, Stop/Play key, fine-tune wheel, now playing screen, volume knob and toggle switches" src="screenshots/web-radio.jpg" />
+<img width="260" alt="Web player in the Radio look: the walnut radio with its aerial, dial, display, Stop/Play, fine-tune wheel, volume knob, switches and station keys" src="screenshots/web-radio.jpg" />
 
 The page lives in [`docs/`](docs) and is served by GitHub Pages
 (**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small
@@ -210,7 +207,7 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../PlaybackService.kt` | Playback, Android Auto, song info |
 | `app/src/main/java/.../MainActivity.kt` | Phone screen |
 | `app/src/main/java/.../Themes.kt`, `RadioClock.kt` | The themes Settings offers (Modern, Radio; add one here to list it) and the radio clock's time zone |
-| `app/src/main/java/.../RadioSkin.kt`, `RadioParts.kt`, `RadioHardware.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: layout; dial, knobs, switches and buttons; dial and knob maths; their sounds (made by the app, no audio files) |
+| `app/src/main/java/.../RadioSkin.kt`, `RadioStage.kt`, `RadioParts.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: its parts and drawers; the picture of the set and where parts sit on it; dial, knobs, switches and keys; their maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
 | `app/src/main/java/.../RecordingsView.kt` | Recordings tab: past recordings from Music/Tamil Radio; play, share, delete |
@@ -221,10 +218,10 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../Recorder.kt`, `Recording.kt` | Recording a station to Music/Tamil Radio |
 | `app/src/main/java/.../Crash.kt`, `App.kt` | Crash reports: saved on a crash, sent (if the listener agrees) to the relay next time |
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
-| `app/src/main/res/drawable-nodpi/` | Station logos |
+| `app/src/main/res/drawable-nodpi/` | Station logos; the Radio look's pictures |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
 | `docs/` | Web player (`index.html`, `app.js`; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
-| `tools/gen_radio_assets.py` | Cuts the web Radio look's parts in `docs/radio/` from the app's radio artwork |
+| `tools/radio3d/` | The radio as a 3D model; renders the pictures in `docs/radio/` and the app (see its README) |
 | `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
 

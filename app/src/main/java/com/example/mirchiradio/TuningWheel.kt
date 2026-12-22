@@ -2,36 +2,25 @@ package com.example.mirchiradio
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Shader
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlin.math.abs
-import kotlin.math.min
 
 /** A recessed flywheel viewed edge-on. Each notch tunes one available stream. */
-internal class TuningWheel(context: Context, private val step: (Int) -> Unit) : View(context) {
+internal class TuningWheel(context: Context, stage: RadioStage, private val step: (Int) -> Unit) : StagePart(context, stage) {
     private val dp = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val travel = RadioMath.DETENT * dp
-    private val pitch = 5.5f * dp
     private var downX = 0f
     private var downY = 0f
     private var start = 0f
+    /** How far the wheel has turned, in screen pixels; [rest] is where the last turn left it. */
     private var phase = 0f
+    private var rest = 0f
     private var dragging = false
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val window = Path()
-    private val pointer = Path()
-    private var rim: Shader? = null
-    private var flutes: Shader? = null
-    private var shade: Shader? = null
 
     init {
         isClickable = true
@@ -39,61 +28,11 @@ internal class TuningWheel(context: Context, private val step: (Int) -> Unit) : 
         contentDescription = "Fine tuning. Slide left or right, or tap either end to change station"
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(resolveSize((210 * dp).toInt(), widthMeasureSpec),
-            resolveSize((66 * dp).toInt(), heightMeasureSpec))
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val x = w / 2f
-        val y = h / 2f
-        val r = min(20 * dp, y * 0.75f)
-        if (w <= 12 * dp || r <= 5 * dp) return
-        window.rewind()
-        window.addRoundRect(5 * dp, y-r+5*dp, w-5*dp, y+r-5*dp, 3*dp, 3*dp, Path.Direction.CW)
-        pointer.rewind()
-        pointer.moveTo(x-4*dp, y-r-7*dp)
-        pointer.lineTo(x+4*dp, y-r-7*dp)
-        pointer.lineTo(x, y-r-dp)
-        pointer.close()
-        rim = LinearGradient(0f, y-r, 0f, y+r,
-            intArrayOf(0xff362b1e.toInt(), 0xff948268.toInt(), 0xff514536.toInt(), 0xfff7e3bd.toInt()),
-            floatArrayOf(0f, .15f, .84f, 1f), Shader.TileMode.CLAMP)
-        flutes = LinearGradient(0f, 0f, pitch, 0f,
-            intArrayOf(0xff080808.toInt(), 0xff151515.toInt(), 0xff696967.toInt(),
-                0xff333332.toInt(), 0xff1d1d1c.toInt(), 0xff080808.toInt()),
-            floatArrayOf(0f, .12f, .25f, .43f, .76f, 1f), Shader.TileMode.REPEAT)
-        shade = LinearGradient(5*dp, 0f, w-5*dp, 0f,
-            intArrayOf(0xfc000000.toInt(), 0x89000000.toInt(), 0x18ffffff, 0x03000000,
-                0x77000000, 0xfc000000.toInt()),
-            floatArrayOf(0f, .11f, .38f, .58f, .88f, 1f), Shader.TileMode.CLAMP)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val y = height / 2f
-        val r = min(20 * dp, y * .75f)
-        paint.shader = null
-        paint.color = if (isPressed || isFocused) RadioPaint.RED else RadioPaint.INK
-        canvas.drawPath(pointer, paint)
-        paint.shader = rim
-        canvas.drawRoundRect(0f, y-r, width.toFloat(), y+r, 7*dp, 7*dp, paint)
-        paint.shader = null
-        paint.color = 0xff0c0907.toInt()
-        canvas.drawRoundRect(2*dp, y-r+2*dp, width-2*dp, y+r-2*dp, 5*dp, 5*dp, paint)
-        canvas.save()
-        canvas.clipPath(window)
-        canvas.save()
-        canvas.translate(phase, 0f)
-        paint.shader = flutes
-        canvas.drawRect(-pitch, y-r, width+pitch, y+r, paint)
-        canvas.restore()
-        paint.shader = shade
-        canvas.drawRect(0f, y-r, width.toFloat(), y+r, paint)
-        canvas.restore()
-    }
+    override fun drawPart(c: Canvas) = stage.drawWheel(c, phase / stage.scale)
 
     private fun turn(steps: Int) {
-        phase = (phase + steps * travel) % pitch
+        rest += steps * travel * 0.35f
+        phase = rest
         step(steps)
         invalidate()
     }
@@ -131,16 +70,17 @@ internal class TuningWheel(context: Context, private val step: (Int) -> Unit) : 
                         start += steps * travel
                         step(steps)
                     }
-                    phase = (event.x - downX) % pitch
+                    phase = rest + event.x - downX
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
                     isPressed = false
+                    rest = phase
                     if (!dragging) {
                         if (event.x < width / 2f) turn(-1) else performClick()
                     }
                 }
             }
-            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> isPressed = false
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> { isPressed = false; rest = phase }
         }
         invalidate()
         return true

@@ -148,6 +148,19 @@ assert.equal(L.volumeFromAngle(-500, 100), 0); assert.equal(L.volumeFromAngle(50
 assert.ok(L.volumeTick(0, 7, 100)); assert.ok(!L.volumeTick(0, 5, 100));
 
 // Settings: unknown values fall back to the defaults.
+// The set that reads larger is the one shown (RadioStageTest.kt has the same cases).
+const phoneSet = { w: 390, h: 740 }, wideSet = { w: 1140, h: 632 };
+for (const [w, h, form] of [[390, 780, "phone"], [360, 560, "phone"], [844, 390, "wide"], [1440, 900, "wide"], [768, 1024, "phone"], [1024, 768, "wide"], [2560, 1080, "wide"]]) {
+  const f = L.stageFit(w, h, phoneSet, wideSet), s = f.form === "phone" ? phoneSet : wideSet;
+  assert.equal(f.form, form, `${w}x${h}`);
+  assert.ok(s.w * f.scale <= w + 1e-6 && s.h * f.scale <= h + 1e-6);
+}
+// A meter's scale stays inside its window at both ends of the needle's swing.
+for (const [w, h] of [[144.7, 48.2], [134.7, 82.4]]) {
+  const m = L.meterShape(w, h), a = m.swing * Math.PI / 180;
+  assert.ok(Math.sin(a) * m.radius <= w * 0.41 && m.pivot - Math.cos(a) * m.radius < h);
+}
+
 assert.deepEqual(L.THEMES.map((t) => [t.id, t.label]), [["modern", "Modern"], ["radio", "Radio"]]);
 assert.equal(L.themeById("radio").id, "radio");
 assert.equal(L.themeById("neon").id, "modern");

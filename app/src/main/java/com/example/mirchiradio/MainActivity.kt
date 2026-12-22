@@ -478,7 +478,7 @@ class MainActivity : Activity() {
     }
 
     private fun showRadio() {
-        val skin = this.radio ?: RadioSkin(this, wide, radioActions).also { this.radio = it }
+        val skin = this.radio ?: RadioSkin(this, radioActions).also { this.radio = it }
         setContentView(skin)
         skin.requestApplyInsets()
         renderRadio()

@@ -1,8 +1,6 @@
 package com.example.mirchiradio
 
 import android.app.Activity
-import com.example.mirchiradio.RadioHardware.Finish
-import com.example.mirchiradio.RadioHardware.Part
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -22,7 +20,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.view.ViewGroup
 import android.widget.TextClock
 import android.widget.TextView
 import java.time.DayOfWeek
@@ -41,12 +38,12 @@ data class RadioState(
 )
 
 /**
- * The Radio look: a retro set with a tuning dial, knobs, push buttons, bat switches and
- * station presets. Phones get a tape drawer for recordings; wide screens a built-in deck.
- * It only shows state and passes taps on: every action is MainActivity's, shared with the
- * Modern look.
+ * The Radio look: a retro set on a table, shown whole (see [RadioStage]), with a tuning dial,
+ * knobs, push buttons, bat switches and a key per station. The schedule and the recordings
+ * ("tapes") slide up over it. It only shows state and passes taps on: every action is
+ * MainActivity's, shared with the Modern look.
  */
-class RadioSkin(private val act: Activity, private val wide: Boolean, private val actions: Actions) : FrameLayout(act) {
+class RadioSkin(private val act: Activity, private val actions: Actions) : FrameLayout(act) {
 
     interface Actions {
         fun pick(index: Int)           // a preset: tune in and play
@@ -69,12 +66,6 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     }
 
     private val dp = resources.displayMetrics.density
-    private val compact = resources.configuration.screenWidthDp < 390 ||
-        (wide && resources.configuration.screenWidthDp < 825)
-    private val shortScreen = resources.configuration.screenHeightDp < 500
-    /** Phones under 400dp wide, where the name plate, clock and cog share a tight row. */
-    private val narrow = resources.configuration.screenWidthDp < 400
-    private fun trim(finish: Finish) = RadioHardware.panel(resources, finish)
     private fun px(v: Float) = (v * dp).toInt()
     private val order = RadioMath.dialOrder(Stations.all.map { it.title })
     private val short = mapOf("radio-city" to "CITY", "big-fm" to "BIG", "suryan-fm" to "SURYAN", "radio-mirchi" to "MIRCHI", "hello-fm" to "HELLO")
@@ -89,60 +80,60 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private var volumeLevel = 0
     private var volumeAngle = -135f
     private var recBlink = false
+    private var shownStatus: String? = null
+    private var shownNote: String? = null
 
     // ---- Views ----
-    private val onAir = View(act)
-    private val streamMeter = PointerMeter(act, "STREAM")
-    private val levelMeter = PointerMeter(act, "VOLUME")
+    private val stage = RadioStage(act)
+    private val onAir = OnAirLamp()
+    private val streamMeter = PointerMeter(act, stage, 0, "STREAM")
+    private val levelMeter = PointerMeter(act, stage, 1, "VOLUME")
     private val updateTag = TextView(act)
     private val clock = TextClock(act)
-    private val dial = Dial(act, order.map { short[Stations.all[it].id] ?: Stations.all[it].title.substringBefore(' ').uppercase() },
+    private val dial = Dial(act, stage, order.map { short[Stations.all[it].id] ?: Stations.all[it].title.substringBefore(' ').uppercase() },
         order.map { RadioMath.frequency(Stations.all[it].title)?.toString() ?: "" })
     private val logo = ImageView(act)
     private val noise = StaticNoise(act)
-    private val dStation = screenText(13.5f, Color.rgb(0xFF, 0xD3, 0x8A), bold = true)
-    private val dShow = screenText(14f, RadioPaint.SCREEN_TEXT, lines = 2)
-    private val dBar = Progress(act)
-    private val dTill = screenText(11f, RadioPaint.SCREEN_DIM)
-    private val dNextHead = screenText(10.5f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NEXT"; letterSpacing = 0.08f }
-    private val dNext = screenText(13f, RadioPaint.SCREEN_TEXT, lines = 2)
-    private val dStatus = screenText(11f, RadioPaint.SCREEN_DIM, lines = 2)
-    private val rec = PushButton(act, PushButton.Kind.RECORD)
-    private val play = PushButton(act, PushButton.Kind.PLAY_STOP)
-    private val tuning = TuningWheel(act, ::stepTuning)
-    private val volume = Knob(act)
-    private val volumeLabel = label("VOLUME")
-    private val counter = TextView(act)
+    /** The display's lines, each with its size on the phone and wide sets. */
+    private val sizes = mutableListOf<Triple<TextView, Float, Float>>()
+    private val dStation = screenText(14f, 19f, Color.rgb(0xFF, 0xD3, 0x8A), bold = true)
+    private val dHead = screenText(8.5f, 10f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NOW ON AIR"; letterSpacing = 0.08f }
+    private val dShow = screenText(12.5f, 16f, RadioPaint.SCREEN_TEXT, lines = 2)
+    private val dNextHead = screenText(8.5f, 10f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NEXT"; letterSpacing = 0.08f }
+    private val dNext = screenText(12.5f, 16f, RadioPaint.SCREEN_TEXT)
+    private val dStatus = screenText(9.5f, 12f, RadioPaint.SCREEN_DIM)
+    /** The recorder: time and size while recording, then "saved" (tap to play) or what went wrong. */
+    private val counter = screenText(9.5f, 12f, Color.rgb(0xFF, 0xB2, 0x6A), bold = true)
+    private val screen = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+    private val bottomLine = LinearLayout(act)
+    private val rec = PushButton(act, stage, record = true)
+    private val play = PushButton(act, stage, record = false)
+    private val tuning = TuningWheel(act, stage, ::stepTuning)
+    private val volume = Knob(act, stage)
+    private val volumeLabel = StageLabel(act, stage, "VOLUME", 8.5f, 10.5f) { it.volumeCap }
     private val switches = mutableMapOf<String, BatSwitch>()
-    private val presetButtons = mutableMapOf<Int, PushButton>()
-    private val presetCards = mutableMapOf<Int, LinearLayout>()
-    private val presetTexts = mutableMapOf<Int, Triple<TextView, Progress, TextView>>()
-    private val deckReels = Reels(act)
-    private val deckList = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-    private val content: View
+    private val keys = Stations.all.indices.map { StationKey(act, stage, it, Ui.logo(it)) }
+    private val airRows = mutableListOf<AirRow>()
 
     // Slide-up panels (phone: schedule and tapes; wide screens: schedule).
     private val scrim = View(act)
     private var openSheet: Sheet? = null
     private val scheduleView = ScheduleView(act) { i, day, show -> actions.editSchedule(i, day, show) }
-    private val scheduleSheet = Sheet("SCHEDULE", "India time") { addView(scheduleView) }
+    private val scheduleSheet = Sheet("SCHEDULE", "India time") {
+        addView(sheetHead("ON AIR NOW"))
+        for (i in Stations.all.indices) addView(AirRow(i).also { airRows += it })
+        addView(sheetHead("BY STATION AND DAY"))
+        addView(scheduleView)
+    }
     private val tapeList = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val tapesSheet = Sheet("TAPES", "Music/${Recorder.FOLDER}") { addView(tapeList) }
 
     init {
         RadioSounds.init(act)
-        // The whole set shows, wooden bezel and all, standing a little in from the screen's edges.
         setBackgroundColor(RadioPaint.BACKDROP)
-        content = (if (wide) buildWide() else buildPhone()).also { letShadowsShow(it) }
-        val rim = if (wide) 16f else 12f
-        val cabinet = FrameLayout(act).apply {
-            background = RadioPaint.cabinet(dp, radius = if (wide) 26f else 22f, rim = rim)
-            val inset = px(rim - 4f)
-            setPadding(inset, inset, inset, inset)
-            addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        }
-        val margin = px(if (wide) 10f else 6f)
-        addView(cabinet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { setMargins(margin, margin, margin, margin) })
+        setWillNotDraw(false)
+        addView(stage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        fillStage()
         scrim.apply {
             setBackgroundColor(Color.argb(0x77, 0, 0, 0))
             visibility = GONE
@@ -153,7 +144,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         for (s in listOf(scheduleSheet, tapesSheet)) {
             s.visibility = GONE
-            addView(s, LayoutParams(if (wide) px(640f) else LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
+            addView(s, LayoutParams(minOf(px(640f), resources.displayMetrics.widthPixels), LayoutParams.MATCH_PARENT,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
         setOnApplyWindowInsetsListener { _, insets ->
@@ -166,116 +157,120 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             setPadding(l, t, r, b)
             insets
         }
-        if (wide) refreshTapes()
     }
+
+    /** The room fills the whole window, behind the system bars too. */
+    override fun onDraw(c: Canvas) { super.onDraw(c); stage.drawRoom(c, stage.left.toFloat(), stage.top.toFloat()) }
 
     // ---------------- Layout ----------------
 
-    private fun buildPhone(): View {
-        val col = column().apply {
-            if (shortScreen) addView(header(), gap())
-            addView(nowPanel(), gap())
-            addView(controlsPanel(), gap())
-            addView(counterPanel(), gap())
-            addView(switchPanel(listOf("SCHEDULE", "TAPES", "SLEEP", "CAST", "SHARE", "WRONG\nSHOW?")), gap())
-            addView(presetsPanel(), gap())
-        }
-        return column().apply {
-            setPadding(px(10f), px(10f), px(10f), px(12f))
-            if (!shortScreen) addView(header())
-            addView(dialPanel(), gap())
-            addView(ScrollWindow(ScrollView(act).apply { addView(col); isVerticalScrollBarEnabled = false }),
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        }
-    }
-
-    private fun buildWide(): View {
-        val left = column().apply {
-            addView(presetsPanel())
-            addView(deckPanel(), gap())
-        }
-        val details = column().apply {
-            addView(nowPanel())
-            addView(switchPanel(listOf("SCHEDULE", "SLEEP", "CAST", "SHARE", "WRONG\nSHOW?")), gap())
-            addView(counterPanel(), gap())
-            if (shortScreen) addView(header(), gap())
-        }
-        fun scroll(v: View) = ScrollWindow(ScrollView(act).apply {
-            addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        })
-        // Keep the wheel and volume knob and both keys outside the scrolling content, even when
-        // a landscape window has only enough height for one line of show info.
-        val right = column().apply {
-            addView(controlsPanel(), LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(scroll(details), LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(5f) })
-        }
-        return column().apply {
-            setPadding(px(16f), px(14f), px(16f), px(16f))
-            if (!shortScreen) addView(header())
-            addView(dialPanel(), gap())
-            addView(LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(scroll(left), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-                addView(right, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = px(5f) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(10f) })
-        }
-    }
-
-    /** The name plate: the lamp, "Chennai Vanoli" in Tamil, the clock and the Settings cog. */
-    private fun header(): View {
-        onAir.background = lamp(false)
-        val onAirBox = column().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(onAir, LinearLayout.LayoutParams(px(11f), px(11f)))
-            addView(label("ON\nAIR", 8f).apply { gravity = Gravity.CENTER; setLines(2) },
-                LinearLayout.LayoutParams(px(28f), LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        val name = TextView(act).apply {
-            text = "சென்னை வானொலி"
-            contentDescription = "Chennai Vanoli"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(0x3A, 0x2A, 0x12))
-            setShadowLayer(0.8f * dp, 0f, 0.8f * dp, 0x66FFF4D6)   // engraved: lit lower lip
-            gravity = Gravity.CENTER
-            maxLines = 1
-            // Shrinks to fit on narrow phones rather than cutting the name off.
-            setAutoSizeTextTypeUniformWithConfiguration(10, 20, 1, TypedValue.COMPLEX_UNIT_SP)
-            setPadding(px(4f), 0, px(4f), 0)
-        }
+    private fun fillStage() = with(stage) {
+        val ink = 0xff3a2609.toInt()
+        put(onAir) { it.lamp }
+        put(StageLabel(act, this, "ON AIR", 7f, 8f, ink) { it.onAir }.quiet()) { it.onAir }
+        put(StageLabel(act, this, "சென்னை வானொலி", 19f, 26f, ink) { it.plateName }.apply { contentDescription = "Chennai Vanoli" }) { it.plateName }
         clock.apply {
             typeface = mono
             gravity = Gravity.CENTER
-            setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, TypedValue.COMPLEX_UNIT_SP)
-            setTextColor(RadioPaint.SCREEN_TEXT)
-            setPadding(px(8f), px(6f), px(8f), px(6f))
-            background = trim(Finish.GLASS)
+            setTextColor(0xffffc766.toInt())
+            setPadding(0, 0, 0, 0)
+            includeFontPadding = false
             maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(6, 40, 1, TypedValue.COMPLEX_UNIT_PX)
         }
         setClock(RadioClock.saved(act))
-        updateTag.apply { tag(this, "⬆ UPDATE"); visibility = GONE; setOnClickListener { actions.openUpdate() } }
-        val cog = CogKnob(act).apply {
+        put(clock) { f -> f.clock.let { Box(it.x + 4, it.y + 5, it.w - 8, it.h - 10) } }
+        put(CogKnob(act, this).apply {
             setOnClickListener { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); RadioSounds.play(RadioSounds.Kind.KEY); actions.openSettings() }
+        }) { it.cog }
+        updateTag.apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(0x3A, 0x2A, 0x12))
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            background = RadioPaint.brass(dp, 4f)
+            isClickable = true
+            isFocusable = true
+            visibility = GONE
+            setOnClickListener { actions.openUpdate() }
         }
-        val ends = px(if (narrow) 8f else 12f)
-        val plate = LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = raised(Finish.PLATE, lift = 1.3f)
-            setPadding(ends, px(6f), ends, px(6f))
-            addView(onAirBox, LinearLayout.LayoutParams(px(28f), LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(name, LinearLayout.LayoutParams(0, px(36f), 1f).apply { marginStart = px(4f); marginEnd = px(4f) })
-            addView(clock, LinearLayout.LayoutParams(px(if (wide) 150f else if (narrow) 88f else 104f), px(34f)).apply { marginEnd = px(6f) })
-            addView(cog, LinearLayout.LayoutParams(px(38f), px(38f)))
+        put(updateTag) { it.tag }
+        put(streamMeter) { it.meters[0] }
+        put(levelMeter) { it.meters[1] }
+        put(dial) { it.dial }
+
+        logo.scaleType = ImageView.ScaleType.CENTER_CROP
+        put(logo) { it.logo }
+        screen.apply {
+            addView(dStation); addView(dHead); addView(dShow); addView(dNextHead); addView(dNext)
+            addView(View(act), LinearLayout.LayoutParams(0, 0, 1f))
+            bottomLine.apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(dStatus, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(counter)
+            }
+            addView(bottomLine, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        return column().apply {
-            addView(plate, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(54f)))
-            // Only shows when there's an update.
-            addView(updateTag, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { gravity = Gravity.END; topMargin = px(6f) })
+        counter.setOnClickListener { actions.openSaved() }
+        put(screen) { it.screen }
+        put(noise) { it.screen }
+
+        put(StageLabel(act, this, "STOP / PLAY", 8.5f, 10.5f) { it.playCap }.quiet()) { it.playCap }
+        put(StageLabel(act, this, "RECORD", 8.5f, 10.5f) { it.recCap }.quiet()) { it.recCap }
+        put(StageLabel(act, this, "FINE TUNE", 8.5f, 10.5f) { it.wheelCap }.quiet()) { it.wheelCap }
+        put(volumeLabel.quiet()) { it.volumeCap }
+        rec.contentDescription = "Record"
+        rec.setOnClickListener { actions.record() }
+        play.setOnClickListener { actions.togglePlay() }
+        put(rec) { it.rec }
+        put(play) { it.play }
+        put(tuning) { it.wheel }
+        volume.onTurn = { d -> turnVolume(d) }
+        volume.onTap = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
+        put(volume) { it.knob }
+
+        form.switches.forEachIndexed { i, part ->
+            val n = part.name
+            val sw = BatSwitch(act, this, i, if (n == "WRONG") "WRONG?" else n, momentary = n == "SHARE" || n == "WRONG").apply {
+                onFlip = when (n) {
+                    "SCHEDULE" -> { { toggle(scheduleSheet) } }
+                    "TAPES" -> { { toggle(tapesSheet) } }
+                    "SLEEP" -> { { actions.sleep() } }
+                    "CAST" -> { { actions.cast() } }
+                    "SHARE" -> { { actions.share() } }
+                    else -> { { actions.wrongShow() } }
+                }
+            }
+            if (n == "WRONG") sw.contentDescription = "Wrong show?"
+            switches[n] = sw
+            put(sw) { it.switches[i].box }
         }
+        keys.forEachIndexed { i, key ->
+            key.setOnClickListener { pick(i) }
+            put(key) { it.keys.getOrNull(i)?.box }
+        }
+
+        // Lettering that Android lays out itself is sized to the picture here.
+        onFit = {
+            val wide = form.wide
+            for ((view, phone, large) in sizes) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, (if (wide) large else phone) * scale)
+            updateTag.setTextSize(TypedValue.COMPLEX_UNIT_PX, 10.5f * scale)
+            val side = ((if (wide) 14 else 9) * scale).toInt()
+            screen.setPadding(side, (5 * scale).toInt(), side, (3 * scale).toInt())
+            for (head in listOf(dHead, dNextHead)) (head.layoutParams as MarginLayoutParams).topMargin = (3 * scale).toInt()
+            counter.setPadding(side, (3 * scale).toInt(), 0, (3 * scale).toInt())
+            Ui.round(logo, 11 * scale)
+        }
+    }
+
+    private fun pick(i: Int) {
+        if (tuneTarget >= 0) {
+            removeCallbacks(commitTune)
+            tuneTarget = -1
+            // Re-selecting the playing station may not trigger a player callback.
+            state?.takeIf { it.selected == i }?.let { render(it) }
+        }
+        actions.pick(i)
     }
 
     /** Shows India time or the phone's own time on the radio's clock. */
@@ -286,246 +281,10 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         clock.contentDescription = zone.label
     }
 
-    private fun dialPanel() = panel().apply {
-        background = raised(Finish.METAL)
-        orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        val meters = LinearLayout(act).apply {
-            for (meter in listOf(streamMeter, levelMeter)) {
-                addView(meter, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-                    .apply { if (meter === levelMeter) marginStart = px(6f) })
-            }
-        }
-        val heightPx = px(if (shortScreen) 58f else 72f)
-        if (wide) {
-            addView(meters, LinearLayout.LayoutParams(px(if (compact) 166f else 210f), heightPx))
-            addView(dial, LinearLayout.LayoutParams(0, heightPx, 1f).apply { marginStart = px(8f) })
-        } else {
-            addView(meters, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(50f)))
-            addView(dial, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(64f))
-                .apply { topMargin = px(5f) })
-        }
-    }
-
-    private fun nowPanel(): View {
-        val bezelSize = px(if (compact) 82f else if (wide) 132f else 108f)
-        // The station's logo fills its button edge to edge, under a thin glass rim.
-        val bezel = FrameLayout(act).apply {
-            elevation = 3 * dp
-            Ui.round(this, 16 * dp)
-            logo.scaleType = ImageView.ScaleType.CENTER_CROP
-            addView(logo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            addView(View(act).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = 16 * dp
-                    setStroke(px(1.5f), Color.argb(0x73, 0, 0, 0))
-                }
-            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        }
-        val display = FrameLayout(act).apply {
-            background = trim(Finish.GLASS)
-            addView(column().apply {
-                setPadding(px(11f), px(10f), px(11f), px(10f))
-                addView(dStation.apply { maxLines = 2 })
-                addView(screenText(10.5f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NOW ON AIR"; letterSpacing = 0.08f },
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(5f) })
-                addView(dShow)
-                addView(dBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(5f)).apply { topMargin = px(6f) })
-                addView(dTill)
-                addView(dNextHead, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(5f) })
-                addView(dNext)
-                addView(dStatus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4f) })
-            })
-            addView(noise, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            clipToOutline = true
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-        }
-        return panel().apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = raised(Finish.METAL)
-            addView(bezel, LinearLayout.LayoutParams(bezelSize, bezelSize).apply { marginEnd = px(10f) })
-            addView(display, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-    }
-
-    private fun controlsPanel(): View {
-        rec.contentDescription = "Record"
-        rec.setOnClickListener { actions.record() }
-        play.setOnClickListener { actions.togglePlay() }
-        volume.onTurn = { d -> turnVolume(d) }
-        volume.onTap = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
-        fun cell(v: View, w: Int, h: Int, name: String, caption: TextView = label(name)) = column().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            if (wide) {
-                caption.maxLines = 1
-                caption.setAutoSizeTextTypeUniformWithConfiguration(7, 10, 1, TypedValue.COMPLEX_UNIT_SP)
-                addView(caption, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(17f)))
-            } else addView(caption)
-            v.minimumWidth = px(w * 10f)
-            addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(h.toFloat())).apply {
-                topMargin = px(3f)
-            })
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w.toFloat()).apply {
-                marginStart = px(3f)
-                marginEnd = px(3f)
-            }
-        }
-        return panel().apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = raised(Finish.METAL)
-            if (wide) setPadding(px(5f), px(6f), px(5f), px(6f))
-            addView(cell(play, if (wide) 10 else 12, 66, "STOP / PLAY"))
-            addView(cell(rec, 10, 66, "RECORD"))
-            addView(cell(tuning, if (wide && compact) 14 else 18, 66, "FINE TUNE"))
-            if (wide) addView(cell(volume, 12, if (shortScreen) 74 else 88, "VOLUME", volumeLabel))
-        }
-    }
-
-    private fun counterPanel() = panel().apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        if (!wide) {
-            val size = px(if (compact) 96f else 116f)
-            addView(column().apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                addView(volume, LinearLayout.LayoutParams(size, size))
-                addView(volumeLabel)
-            }, LinearLayout.LayoutParams(size, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        counter.apply {
-            typeface = mono
-            setTextColor(RadioPaint.SCREEN_TEXT)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            gravity = Gravity.CENTER
-            setPadding(px(10f), px(9f), px(10f), px(9f))
-            background = trim(Finish.GLASS)
-            setOnClickListener { actions.openSaved() }
-        }
-        addView(column().apply {
-            addView(counter)
-            addView(Grille(act), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                px(if (compact) 52f else 68f)).apply { topMargin = px(5f) })
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (!wide) marginStart = px(8f) })
-    }
-
-    private fun switchPanel(names: List<String>) = panel().apply {
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(px(4f), px(10f), px(4f), px(6f))
-        for (n in names) {
-            val momentary = n == "SHARE" || n.startsWith("WRONG")
-            val sw = BatSwitch(act, n, momentary).apply {
-                onFlip = when (n) {
-                    "SCHEDULE" -> { { toggle(scheduleSheet) } }
-                    "TAPES" -> { { toggle(tapesSheet) } }
-                    "SLEEP" -> { { actions.sleep() } }
-                    "CAST" -> { { actions.cast() } }
-                    "SHARE" -> { { actions.share() } }
-                    else -> { { actions.wrongShow() } }
-                }
-            }
-            switches[n.substringBefore('\n')] = sw
-            addView(sw, LinearLayout.LayoutParams(0, px(81f), 1f))
-        }
-    }
-
-    private fun presetsPanel(): View = column().apply {
-        setPadding(px(10f), px(10f), px(10f), px(4f))
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(0x96, 0xAB, 0x9C), Color.rgb(0x7F, 0x95, 0x85)))
-            .apply { cornerRadius = 12 * dp; setStroke(px(1f), Color.argb(0x40, 255, 255, 255)) }
-        addView(FrameLayout(act).apply {
-            addView(label("STATION PRESETS · ON AIR NOW", 11f, RadioPaint.INK).apply {
-                setPadding(px(16f), px(2f), px(16f), px(2f))
-            })
-        },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(8f) })
-        for (i in Stations.all.indices) {
-            val st = Stations.all[i]
-            val button = PushButton(act, PushButton.Kind.PRESET).apply {
-                lens = when (st.id) {
-                    "radio-mirchi" -> Part.RED
-                    "radio-city" -> Part.BLUE
-                    "hello-fm" -> Part.VIOLET
-                    else -> Part.AMBER
-                }
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                setOnClickListener {
-                    if (tuneTarget >= 0) {
-                        removeCallbacks(commitTune)
-                        tuneTarget = -1
-                        // Re-selecting the playing station may not trigger a player callback.
-                        state?.takeIf { it.selected == i }?.let { render(it) }
-                    }
-                    actions.pick(i)
-                }
-            }
-            val name = TextView(act).apply { text = st.title; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0xF2, 0xE2, 0xC0)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-            val show = TextView(act).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(Color.rgb(0xCB, 0xB5, 0x8E)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-            val bar = Progress(act)
-            val till = TextView(act).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f); setTextColor(RadioPaint.SCREEN_DIM); maxLines = 1; gravity = Gravity.END }
-            presetTexts[i] = Triple(show, bar, till)
-            val card = LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(px(11f), px(10f), px(11f), px(10f))
-                addView(ImageView(act).apply {
-                    setImageBitmap(Ui.logo(i)); scaleType = ImageView.ScaleType.CENTER_CROP; Ui.round(this, 7 * dp)
-                }, LinearLayout.LayoutParams(px(40f), px(40f)).apply { marginEnd = px(9f) })
-                addView(column().apply {
-                    name.maxLines = 2
-                    addView(name)
-                    addView(show)
-                    if (compact) {
-                        addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(3f)))
-                        addView(till)
-                    }
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                if (!compact) addView(column().apply {
-                    addView(bar, LinearLayout.LayoutParams(px(62f), px(4f)).apply { bottomMargin = px(4f); gravity = Gravity.END })
-                    addView(till, LinearLayout.LayoutParams(px(70f), LinearLayout.LayoutParams.WRAP_CONTENT))
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = px(6f) })
-            }
-            presetButtons[i] = button
-            presetCards[i] = card
-            addView(LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { button.performClick() }
-                // Pressing anywhere on the row presses the button.
-                setOnTouchListener { _, e ->
-                    when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> button.isPressed = true
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> button.isPressed = false
-                    }
-                    false
-                }
-                addView(button, LinearLayout.LayoutParams(px(58f), px(54f)).apply { marginEnd = px(10f) })
-                addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(8f) })
-        }
-    }
-
-    private fun deckPanel(): View = column().apply {
-        setPadding(px(12f), px(12f), px(12f), px(12f))
-        background = drawerBackground()
-        addView(LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(act).apply { text = "TAPE DECK"; letterSpacing = 0.15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(0xF6, 0xD4, 0x8D)) },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(TextView(act).apply { text = "Music/${Recorder.FOLDER}"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); setTextColor(RadioPaint.SCREEN_DIM) })
-        })
-        addView(deckReels, LinearLayout.LayoutParams(px(180f), px(40f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = px(10f); bottomMargin = px(12f) })
-        addView(deckList)
-    }
-
     // ---------------- State ----------------
 
     fun render(s: RadioState) {
         state = s
-        val st = Stations.all[s.selected]
         val slot = order.indexOf(s.selected)
         if (s.selected != shownStation && tuneTarget < 0) {
             val first = shownStation < 0
@@ -534,7 +293,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             logo.setImageBitmap(Ui.logo(s.selected))
             if (!first) tuned()
         }
-        onAir.background = lamp(s.live)
+        onAir.on = s.live
         when {
             s.live -> streamMeter.indicate(0.84f, "Live")
             s.playing -> streamMeter.indicate(0.5f, "Buffering")
@@ -544,39 +303,23 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
             if (s.live) { append(" · "); val a = length; append("LIVE"); setSpan(ForegroundColorSpan(Color.rgb(0xFF, 0x6A, 0x4D)), a, length, 0) }
         }
         dShow.text = s.subtitle
-        val show = Schedule.current(st.id)
-        dBar.fraction = show?.let { Schedule.progress(it) }
-        dBar.visibility = if (show != null) VISIBLE else GONE
-        dTill.text = show?.let { Schedule.endLabel(it) }.orEmpty()
-        dTill.visibility = if (show != null) VISIBLE else GONE
         dNext.text = s.next.orEmpty().removePrefix("Next: ")
         dNext.visibility = if (s.next.isNullOrEmpty()) GONE else VISIBLE
         dNextHead.visibility = dNext.visibility
-        dStatus.text = s.status
-        play.glyph = if (s.playing) PushButton.Glyph.STOP else PushButton.Glyph.PLAY
+        if (s.status != shownStatus) { shownStatus = s.status; dStatus.text = s.status }
+        play.stop = s.playing
+        play.latched = s.playing
         play.contentDescription = if (s.playing) "Stop" else "Play"
         play.isEnabled = s.playEnabled
         switches["CAST"]?.apply { on = s.casting; sub = if (s.casting) "ON" else null }
-        for (i in order) {
+        keys.forEachIndexed { i, key ->
             val on = i == s.selected
-            presetButtons[i]?.apply { latched = on; lit = on }
-            presetCards[i]?.let { card ->
-                if (card.background == null || card.isSelected != on) {
-                    card.isSelected = on
-                    card.background = trim(if (on) Finish.GOLD else Finish.GLASS)
-                }
-            }
-            val cur = Schedule.current(Stations.all[i].id)
-            presetTexts[i]?.let { (showText, bar, till) ->
-                showText.text = Stations.subtitleNow(Stations.all[i])
-                bar.fraction = cur?.let { Schedule.progress(it) }
-                bar.visibility = if (cur != null) VISIBLE else INVISIBLE
-                till.text = cur?.let { Schedule.endLabel(it) }.orEmpty()
-            }
-            (presetCards[i]?.parent as? View)?.contentDescription =
-                "${Stations.all[i].title}, ${Stations.subtitleNow(Stations.all[i])}" + if (on) ", selected" else ""
+            val now = Stations.subtitleNow(Stations.all[i])
+            key.latched = on
+            key.show = Schedule.current(Stations.all[i].id)?.name ?: "Live"
+            key.contentDescription = "${Stations.all[i].title}, $now" + if (on) ", selected" else ""
         }
-        if (scheduleSheet.visibility == VISIBLE) scheduleView.update(s.selected)
+        if (scheduleSheet.visibility == VISIBLE) updateSchedule(s)
     }
 
     /** The REC button and counter (and the deck's reels), from the recorder. */
@@ -589,27 +332,35 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
                 recBlink = !recBlink
                 rec.latched = true; rec.lit = recBlink; rec.isEnabled = true
                 rec.contentDescription = "Stop recording"
-                counter.text = "● REC  $time · $size\n${Stations.all.getOrNull(Recorder.stationIndex)?.title.orEmpty()} · stops at ${Recording.duration(Recording.LIMIT_MS)}"
+                say("● REC $time · $size")
                 counter.contentDescription = "Recording, $time, $size"
                 counter.isClickable = false
             }
             Recorder.State.SAVING -> {
                 rec.latched = true; rec.lit = false; rec.isEnabled = false
-                counter.text = "SAVING…  $time · $size"
+                say("SAVING…")
                 counter.isClickable = false
             }
             Recorder.State.IDLE -> {
                 rec.latched = false; rec.lit = false; rec.isEnabled = true
                 rec.contentDescription = "Record"
-                counter.text = listOfNotNull(
-                    if (saved != null) "SAVED  $time · $size" + (if (saved.uri != null) " · TAP TO PLAY" else "") else "--:--",
-                    Recorder.message ?: "RECORDER · Music/${Recorder.FOLDER}",
-                ).joinToString("\n")
+                val message = Recorder.message
+                // Why a saved recording ended early: takes the status line until the status next changes.
+                if (saved != null && message != null && message != shownNote) dStatus.text = message
+                shownNote = message
+                if (saved != null) say("SAVED $time" + if (saved.uri != null) " · PLAY ▸" else "")
+                else say(message.orEmpty(), alone = message != null)
                 counter.contentDescription = if (saved?.uri != null) "Saved recording, $time. Tap to play" else null
                 counter.isClickable = saved?.uri != null
             }
         }
-        deckReels.spinning = Recorder.state == Recorder.State.RECORDING
+    }
+
+    /** Shows the recorder's [text] on the display's bottom line, beside the status or [alone]. */
+    private fun say(text: String, alone: Boolean = false) {
+        counter.text = text
+        counter.visibility = if (text.isEmpty()) GONE else VISIBLE
+        dStatus.visibility = if (alone) GONE else VISIBLE
     }
 
     fun renderSleep() {
@@ -635,20 +386,25 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     }
 
     fun showUpdate(version: String) {
-        updateTag.text = "⬆ UPDATE v$version"
+        updateTag.text = "⬆  UPDATE v$version"
         updateTag.contentDescription = "Update available, version $version. Opens the download page."
         updateTag.visibility = VISIBLE
     }
 
-    /** Re-reads the recordings for whatever shows them (the deck, or the drawer if open). */
+    /** Re-reads the recordings if their drawer is open. */
     fun refreshTapes() {
-        if (wide || tapesSheet.visibility == VISIBLE) setRecordings(Recordings.list(act))
+        if (tapesSheet.visibility == VISIBLE) setRecordings(Recordings.list(act))
     }
 
-    fun refreshSchedule() { state?.let { if (scheduleSheet.visibility == VISIBLE) scheduleView.update(it.selected) } }
+    fun refreshSchedule() { state?.let { if (scheduleSheet.visibility == VISIBLE) updateSchedule(it) } }
+
+    private fun updateSchedule(s: RadioState) {
+        scheduleView.update(s.selected)
+        airRows.forEach { it.update(s.selected) }
+    }
 
     private fun setRecordings(items: List<Recordings.Item>?) {
-        val list = if (wide) deckList else tapeList
+        val list = tapeList
         list.removeAllViews()
         val lp = { LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(12f) } }
         when {
@@ -724,7 +480,7 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         if (open) {
             openSheet = sheet
             sw?.on = true
-            if (sheet == scheduleSheet) state?.let { scheduleView.update(it.selected) } else setRecordings(Recordings.list(act))
+            if (sheet == scheduleSheet) state?.let(::updateSchedule) else setRecordings(Recordings.list(act))
             (sheet.layoutParams as LayoutParams).topMargin = (height * 0.25f).toInt()
             sheet.visibility = VISIBLE
             scrim.visibility = VISIBLE
@@ -878,71 +634,72 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
     private fun drawerBackground() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(0x3B, 0x30, 0x29), Color.rgb(0x24, 0x1C, 0x16)))
         .apply { cornerRadius = 18 * dp; setStroke(px(3f), Color.rgb(0x5F, 0x40, 0x26)) }
 
-    private fun lamp(on: Boolean) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        gradientType = GradientDrawable.RADIAL_GRADIENT
-        gradientRadius = 7 * dp
-        colors = if (on) intArrayOf(Color.rgb(0xFF, 0xF2, 0xC4), RadioPaint.AMBER, Color.rgb(0xA3, 0x5B, 0x00))
-            else intArrayOf(Color.rgb(0xB9, 0xA7, 0x8A), Color.rgb(0x6B, 0x5A, 0x45))
+    /** The name plate's ON AIR lamp. */
+    private inner class OnAirLamp : StagePart(act, stage) {
+        var on = false; set(v) { if (field != v) { field = v; invalidate() } }
+        init { quiet() }
+        override fun drawPart(c: Canvas) { if (on) stage.drawOn(c, form.lamp) }
     }
 
-    private fun tag(v: TextView, text: String) = v.apply {
+    /** What's on now at a station, in the schedule drawer; tap to tune to it. */
+    private inner class AirRow(private val index: Int) : LinearLayout(act) {
+        private val show = Ui.text(act, 12.5f, RadioPaint.SCREEN_DIM)
+        private val bar = Progress(act)
+        private val till = Ui.text(act, 11f, RadioPaint.SCREEN_DIM)
+
+        init {
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setPadding(px(8f), px(7f), px(8f), px(7f))
+            addView(ImageView(act).apply {
+                setImageBitmap(Ui.logo(index)); scaleType = ImageView.ScaleType.CENTER_CROP; Ui.round(this, 8 * dp)
+            }, LayoutParams(px(42f), px(42f)).apply { marginEnd = px(10f) })
+            addView(column().apply {
+                addView(Ui.text(act, 14.5f, RadioPaint.SCREEN_TEXT, bold = true).apply { text = Stations.all[index].title })
+                addView(show)
+            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(column().apply {
+                gravity = Gravity.END
+                addView(bar, LayoutParams(px(56f), px(4f)).apply { bottomMargin = px(5f) })
+                addView(till, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = px(8f) })
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                RadioSounds.play(RadioSounds.Kind.CLUNK)
+                closePanels()
+                pick(index)
+            }
+        }
+
+        fun update(selected: Int) {
+            val station = Stations.all[index]
+            val cur = Schedule.current(station.id)
+            show.text = Stations.subtitleNow(station)
+            bar.fraction = cur?.let { Schedule.progress(it) }
+            bar.visibility = if (cur != null) VISIBLE else INVISIBLE
+            till.text = cur?.let { Schedule.endLabel(it) }.orEmpty()
+            background = if (index == selected) GradientDrawable().apply { cornerRadius = 10 * dp; setColor(0x24FFB23F) } else null
+            contentDescription = "${station.title}, ${show.text}, ${till.text}" + if (index == selected) ", selected" else ""
+        }
+    }
+
+    private fun sheetHead(text: String) = Ui.text(act, 11.5f, RadioPaint.SCREEN_HEAD, bold = true).apply {
         this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        typeface = Typeface.DEFAULT_BOLD
-        letterSpacing = 0.08f
-        setTextColor(Color.rgb(0x3A, 0x2A, 0x12))
-        setPadding(px(10f), px(6f), px(10f), px(6f))
-        background = RadioPaint.brass(dp, 12f)
-        isClickable = true
-        isFocusable = true
+        letterSpacing = 0.1f
+        setPadding(px(4f), px(10f), 0, px(8f))
     }
 
-    private fun panel() = column().apply {
-        setPadding(px(8f), px(8f), px(8f), px(8f))
-        background = Raised(RadioPaint.cream(dp), dp, 12 * dp)
-    }
-
-    /** A sampled finish, raised off the cabinet. */
-    private fun raised(finish: Finish, lift: Float = 1f) = Raised(trim(finish), dp, finish.edge * dp, lift)
-
-    /**
-     * Panels cast their shadows into the gaps between them, so the layouts holding them
-     * mustn't clip. Scrolling views keep clipping, or content would spill past them.
-     */
-    private fun letShadowsShow(v: View) {
-        if (v !is ViewGroup) return
-        if (v !is ScrollView && v !is android.widget.HorizontalScrollView && v !is ScrollWindow) { v.clipChildren = false; v.clipToPadding = false }
-        for (i in 0 until v.childCount) letShadowsShow(v.getChildAt(i))
-    }
+    private fun <V : View> V.quiet() = apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     private fun column() = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
 
-    /**
-     * Holds a scrolling area and clips it to its own edges. The layouts around it don't clip
-     * (so panel shadows show), and without this, content scrolled past the top would draw
-     * over the panels above it instead of going under them.
-     */
-    private class ScrollWindow(scroll: ScrollView) : FrameLayout(scroll.context) {
-        init { addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
-    }
-
-    private fun gap() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(5f) }
-
-    private fun label(t: String, sp: Float = 10f, color: Int = RadioPaint.INK_SOFT) = TextView(act).apply {
-        text = t
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        typeface = Typeface.DEFAULT_BOLD
-        letterSpacing = 0.06f
-        setTextColor(color)
-        gravity = Gravity.CENTER
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    private fun screenText(sp: Float, color: Int, bold: Boolean = false, lines: Int = 1) = TextView(act).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+    /** A line on the display: [phone] and [large] are its sizes in the pictures' pixels. */
+    private fun screenText(phone: Float, large: Float, color: Int, bold: Boolean = false, lines: Int = 1) = TextView(act).apply {
+        sizes += Triple(this, phone, large)
         setTextColor(color)
         if (bold) typeface = Typeface.DEFAULT_BOLD
+        includeFontPadding = false
         maxLines = lines
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
@@ -961,19 +718,4 @@ class RadioSkin(private val act: Activity, private val wide: Boolean, private va
         }
     }
 
-    private class Grille(ctx: android.content.Context) : View(ctx) {
-        private val dp = resources.displayMetrics.density
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-        override fun onDraw(c: Canvas) {
-            val box = android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
-            paint.color = RadioPaint.BRASS_DARK
-            c.drawRoundRect(box, 10 * dp, 10 * dp, paint)
-            box.inset(2 * dp, 2 * dp)
-            paint.color = RadioPaint.INK
-            c.drawRoundRect(box, 8 * dp, 8 * dp, paint)
-            box.inset(2 * dp, 2 * dp)
-            RadioHardware.draw(resources, c, Part.CLOTH, box, 6 * dp)
-        }
-    }
 }

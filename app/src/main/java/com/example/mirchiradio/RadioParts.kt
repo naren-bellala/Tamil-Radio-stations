@@ -1,15 +1,10 @@
 package com.example.mirchiradio
 
-import com.example.mirchiradio.RadioHardware.Finish
-import com.example.mirchiradio.RadioHardware.Part
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -29,58 +24,19 @@ import kotlin.math.min
 
 /** The Radio look's colours and surfaces (from the approved mockups). */
 object RadioPaint {
-    val WOOD = Color.rgb(0x7A, 0x4A, 0x2A)
-    val WOOD_DARK = Color.rgb(0x4E, 0x2C, 0x17)
-    val SAGE_LIGHT = Color.rgb(0xA9, 0xBC, 0xAE)
-    val SAGE = Color.rgb(0x8F, 0xA5, 0x96)
-    val SAGE_DARK = Color.rgb(0x6F, 0x86, 0x76)
-    val CREAM = Color.rgb(0xEF, 0xE6, 0xCF)
-    val CREAM_DARK = Color.rgb(0xD9, 0xCB, 0xA8)
     val INK = Color.rgb(0x2B, 0x21, 0x18)
     val INK_SOFT = Color.rgb(0x5A, 0x4A, 0x35)
     val BRASS = Color.rgb(0xC9, 0xA5, 0x5A)
-    val BRASS_DARK = Color.rgb(0x8A, 0x6A, 0x2C)
-    val AMBER = Color.rgb(0xFF, 0xB2, 0x3F)
-    val RED = Color.rgb(0xE2, 0x40, 0x2F)
-    val SCREEN = Color.rgb(0x24, 0x1B, 0x14)
     val SCREEN_TEXT = Color.rgb(0xF3, 0xDC, 0xAE)
     val SCREEN_HEAD = Color.rgb(0xD9, 0xA0, 0x4A)
     val SCREEN_DIM = Color.rgb(0xB7, 0x9C, 0x74)
     val TICK = Color.rgb(0x6B, 0x5A, 0x45)
 
-    fun cream(dp: Float, radius: Float = 12f) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(Color.rgb(0xF3, 0xEA, 0xD3), CREAM, CREAM_DARK)).apply { cornerRadius = radius * dp }
-
     fun brass(dp: Float, radius: Float = 6f) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(Color.rgb(0xF2, 0xDC, 0x9C), BRASS, Color.rgb(0xA8, 0x84, 0x3E))).apply { cornerRadius = radius * dp }
 
-    /** What the radio sits on: a dark wall, behind the system bars too. */
-    val BACKDROP = Color.rgb(0x1C, 0x14, 0x0E)
-
-    /**
-     * The cabinet: a sage front inside a rounded wooden bezel [rim] wide, with a dark lip
-     * where the wood meets the front.
-     */
-    fun cabinet(dp: Float, radius: Float, rim: Float) = android.graphics.drawable.LayerDrawable(arrayOf(
-        GradientDrawable().apply { cornerRadius = radius * dp; setColor(Color.rgb(0x2E, 0x19, 0x0C)) },
-        GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(0xA8, 0x6E, 0x3E), WOOD, Color.rgb(0x8A, 0x55, 0x2E), WOOD_DARK))
-            .apply { cornerRadius = (radius - 1.5f) * dp },
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(0x55, 0xFF, 0xE8, 0xC8), Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(0x55, 0, 0, 0)))
-            .apply { cornerRadius = (radius - 1.5f) * dp },
-        GradientDrawable().apply { cornerRadius = maxOf(2f, radius - rim + 2) * dp; setColor(Color.rgb(0x33, 0x1D, 0x0F)) },
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(SAGE_LIGHT, SAGE, SAGE_DARK))
-            .apply { cornerRadius = maxOf(2f, radius - rim) * dp },
-    )).apply {
-        val e = (1.5f * dp).toInt()
-        setLayerInset(1, e, e, e, e)
-        setLayerInset(2, e, e, e, e)
-        val lip = ((rim - 2) * dp).toInt()
-        setLayerInset(3, lip, lip, lip, lip)
-        val r = (rim * dp).toInt()
-        setLayerInset(4, r, r, r, r)
-    }
+    /** The room round the radio, until its picture is drawn. */
+    val BACKDROP = Color.rgb(0x34, 0x42, 0x3D)
 
     /** False when the system's "remove animations" setting is on. */
     fun animationsOn() = ValueAnimator.areAnimatorsEnabled()
@@ -91,37 +47,32 @@ object RadioPaint {
     }
 }
 
-/**
- * A chunky push button that goes down when pressed, and stays down while [latched].
- * PLAY_STOP shows a triangle or square; RECORD a red lamp; PRESET a coloured lamp.
- */
-class PushButton(context: Context, private val kind: Kind) : View(context) {
-    enum class Kind { PLAY_STOP, RECORD, PRESET }
-    enum class Glyph { PLAY, STOP, DOT, NONE }
+/** Lettering on the radio: one line, or as many as [text] has, shrunk to fit its box. */
+class StageLabel(context: Context, stage: RadioStage, text: String, private val size: Float, private val wideSize: Float,
+                 color: Int = 0xff33291d.toInt(), private val box: (StageForm) -> Box) : StagePart(context, stage) {
+    var text = text; set(v) { if (field != v) { field = v; invalidate() } }
+    private val paint = RadioPaint.text(1f, size, color).apply { letterSpacing = 0.05f; setShadowLayer(0.6f, 0f, 0.6f, 0x66FFF4D6) }
 
-    private val dp = resources.displayMetrics.density
-    var latched = false; set(v) { if (field != v) { field = v; invalidate() } }
-    var lit = false; set(v) { if (field != v) { field = v; invalidate() } }
-    internal var lens = Part.RED; set(v) { field = v; invalidate() }
-    var glyph = when (kind) { Kind.PLAY_STOP -> Glyph.PLAY; Kind.RECORD -> Glyph.DOT; Kind.PRESET -> Glyph.NONE }
-        set(v) { if (field != v) { field = v; invalidate() } }
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rect = RectF()
-    private val key = RadioHardware.panel(resources, Finish.KEY)
-    private val path = Path()
-    /** An unlit lamp: its colour faded and darkened. */
-    private val unlit = ColorMatrixColorFilter(ColorMatrix().apply {
-        setSaturation(0.75f)
-        postConcat(ColorMatrix().apply { setScale(0.6f, 0.6f, 0.6f, 1f) })
-    })
-
-    private fun glowColor(part: Part) = when (part) {
-        Part.RED -> 0xffff5a3c.toInt()
-        Part.BLUE -> 0xff7cc4ff.toInt()
-        Part.VIOLET -> 0xffe0a6f0.toInt()
-        else -> 0xffffc46b.toInt()
+    override fun drawPart(c: Canvas) {
+        val b = box(form)
+        val lines = text.split("\n")
+        paint.textSize = if (form.wide) wideSize else size
+        paint.textSize *= min(1f, (b.w - 2) / lines.maxOf { paint.measureText(it) })
+        val step = paint.textSize * 1.02f
+        var y = b.cy - step * (lines.size - 1) / 2 + paint.textSize * 0.36f
+        for (line in lines) { c.drawText(line, b.cx, y, paint); y += step }
     }
+}
+
+/** A push button that goes down when pressed, and stays down while [latched]: STOP / PLAY, or RECORD. */
+class PushButton(context: Context, stage: RadioStage, private val record: Boolean) : StagePart(context, stage) {
+    var latched = false; set(v) { if (field != v) { field = v; invalidate() } }
+    /** RECORD's lamp, which blinks while it's down. */
+    var lit = true; set(v) { if (field != v) { field = v; invalidate() } }
+    /** Whether the key shows a square (stop) rather than a triangle (play). */
+    var stop = false; set(v) { if (field != v) { field = v; invalidate() } }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
 
     init { isClickable = true; isFocusable = true }
 
@@ -131,70 +82,22 @@ class PushButton(context: Context, private val kind: Kind) : View(context) {
         return super.performClick()
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(resolveSize(suggestedMinimumWidth, widthMeasureSpec),
-            resolveSize(suggestedMinimumHeight, heightMeasureSpec))
-    }
-
     override fun drawableStateChanged() { super.drawableStateChanged(); invalidate() }
 
-    override fun onDraw(c: Canvas) {
-        val travel = if (isPressed) 3f else if (latched) 1.5f else 0f
-        val inset = (1f + travel * 0.35f) * dp
-        rect.set(inset, (1f + travel) * dp, width - inset, height - (5f - travel) * dp)
-        val corner = rect.height() * 0.16f
-        paint.shader = null
-        paint.color = 0x680f0904
-        c.drawRoundRect(dp, 4 * dp, width - dp, height - dp, corner, corner, paint)
-        if (kind == Kind.PRESET) {
-            // The lamp sits dim in its colour until its station is picked, then lights up like a toggle.
-            val room = 4 * dp
-            rect.inset(room, room)
-            val r = rect.height() * 0.16f
-            if (latched) {
-                paint.color = glowColor(lens)
-                for (k in 6 downTo 1) {
-                    paint.alpha = 0x16
-                    val g = room * k / 6f
-                    c.drawRoundRect(rect.left - g, rect.top - g, rect.right + g, rect.bottom + g, r + g, r + g, paint)
-                }
-                RadioHardware.draw(resources, c, lens, rect, r)
-            } else {
-                RadioHardware.draw(resources, c, lens, rect, r, unlit)
-            }
+    override fun drawPart(c: Canvas) {
+        val down = latched || isPressed
+        if (down) stage.drawOn(c, if (record) form.rec else form.play)
+        if (record) {
+            if (down && !lit) { paint.color = 0xff5a0f08.toInt(); c.drawCircle(form.recDot.cx, form.recDot.cy, form.recDot.w / 2, paint) }
             return
         }
-        if (kind == Kind.RECORD) {
-            RadioHardware.draw(resources, c, Part.RECORD, rect, corner)
-        } else {
-            key.setBounds(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt())
-            key.draw(c)
-        }
-        val cx = rect.centerX(); val cy = rect.centerY(); val s = min(rect.width(), rect.height())
-        when (glyph) {
-            Glyph.PLAY -> {
-                paint.color = RadioPaint.INK
-                val a = s * 0.22f
-                path.reset(); path.moveTo(cx - a * 0.7f, cy - a); path.lineTo(cx + a, cy); path.lineTo(cx - a * 0.7f, cy + a); path.close()
-                c.drawPath(path, paint)
-            }
-            Glyph.STOP -> {
-                paint.color = RadioPaint.INK
-                val a = s * 0.18f
-                c.drawRoundRect(cx - a, cy - a, cx + a, cy + a, 2 * dp, 2 * dp, paint)
-            }
-            Glyph.DOT -> {
-                val a = s * 0.175f
-                if (lit) {
-                    paint.shader = RadialGradient(cx, cy, a * 2.7f, 0xffffeaa2.toInt(), 0x00ff2400, Shader.TileMode.CLAMP)
-                    c.drawCircle(cx, cy, a * 2.7f, paint)
-                    paint.shader = null
-                } else {
-                    paint.color = 0x902e0602.toInt()
-                    c.drawCircle(cx, cy, a, paint)
-                }
-            }
-            Glyph.NONE -> Unit
+        val f = form.playFace[if (down) 1 else 0]
+        val a = f.h * 0.2f
+        paint.color = if (isEnabled) RadioPaint.INK else 0x772B2118
+        if (stop) c.drawRoundRect(f.cx - a, f.cy - a, f.cx + a, f.cy + a, 1.5f, 1.5f, paint)
+        else {
+            path.rewind(); path.moveTo(f.cx - a * 0.85f, f.cy - a * 1.1f); path.lineTo(f.cx + a * 1.1f, f.cy); path.lineTo(f.cx - a * 0.85f, f.cy + a * 1.1f); path.close()
+            c.drawPath(path, paint)
         }
     }
 }
@@ -204,8 +107,8 @@ class PushButton(context: Context, private val kind: Kind) : View(context) {
  * lever; [momentary] ones spring back. The owner sets [on] to what's true (a timer set,
  * a speaker connected), and the lever settles there.
  */
-class BatSwitch(context: Context, private val label: String, private val momentary: Boolean) : View(context) {
-    private val dp = resources.displayMetrics.density
+class BatSwitch(context: Context, stage: RadioStage, private val index: Int, private val label: String,
+                private val momentary: Boolean) : StagePart(context, stage) {
     /** 0 = down (off) … 1 = up (on). */
     private var pos = 0f
     private var anim: ValueAnimator? = null
@@ -216,9 +119,8 @@ class BatSwitch(context: Context, private val label: String, private val momenta
     var sub: String? = null; set(v) { if (field != v) { field = v; invalidate(); describe() } }
     var onFlip: (() -> Unit)? = null
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val labelPaint = RadioPaint.text(dp, 9f, Color.rgb(0x4A, 0x3B, 0x2C))
-    private val subPaint = RadioPaint.text(dp, 9f, RadioPaint.BRASS_DARK)
+    private val labelPaint = RadioPaint.text(1f, 8.5f, 0xff33291d.toInt())
+    private val subPaint = RadioPaint.text(1f, 8f, 0xff8a3a10.toInt())
 
     init {
         isClickable = true; isFocusable = true
@@ -240,7 +142,7 @@ class BatSwitch(context: Context, private val label: String, private val momenta
     }
 
     private fun describe() {
-        val name = label.replace("\n", " ").lowercase().replaceFirstChar { it.uppercase() }
+        val name = label.lowercase().replaceFirstChar { it.uppercase() }
         contentDescription = if (momentary) name else "$name, ${sub ?: if (on) "on" else "off"}"
     }
 
@@ -248,44 +150,74 @@ class BatSwitch(context: Context, private val label: String, private val momenta
         anim?.cancel()
         if (!RadioPaint.animationsOn() || !isAttachedToWindow) { pos = to; invalidate(); return }
         anim = ValueAnimator.ofFloat(pos, to).apply {
-            duration = 120
-            interpolator = OvershootInterpolator(1.6f)
+            duration = 90
             addUpdateListener { pos = it.animatedValue as Float; invalidate() }
             start()
         }
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(resolveSize((60 * dp).toInt(), widthMeasureSpec), resolveSize((100 * dp).toInt(), heightMeasureSpec))
+    override fun drawPart(c: Canvas) {
+        val sw = form.switches[index]
+        if (pos > 0f) stage.drawOn(c, sw.art, pos)
+        val lines = listOfNotNull(label, sub)
+        val size = if (form.wide) 10.5f else 8f
+        val step = min(size * 1.05f, sw.label.h / lines.size)
+        var y = sw.label.cy - step * (lines.size - 1) / 2 + size * 0.36f
+        lines.forEachIndexed { i, line ->
+            val p = if (sub != null && i == lines.lastIndex) subPaint else labelPaint
+            p.textSize = size
+            p.textSize = size * min(1f, (sw.label.w - 3) / p.measureText(line))
+            c.drawText(line, sw.label.cx, y, p)
+            y += step
+        }
+    }
+}
+
+/** A station's key: its logo, pressed in and lit while it's the one tuned; the wide set's also say what's on. */
+class StationKey(context: Context, stage: RadioStage, private val index: Int, private val logo: Bitmap) : StagePart(context, stage) {
+    var latched = false; set(v) { if (field != v) { field = v; invalidate() } }
+    var show = ""; set(v) { if (field != v) { field = v; lines = null; invalidate() } }
+    private var lines: List<String>? = null
+    private val art = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.BitmapShader(logo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
+    private val text = android.text.TextPaint(RadioPaint.text(1f, 11.5f, RadioPaint.SCREEN_TEXT, bold = false))
+    private val matrix = android.graphics.Matrix()
+
+    init { isClickable = true; isFocusable = true }
+
+    override fun performClick(): Boolean {
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        RadioSounds.play(RadioSounds.Kind.CLUNK)
+        return super.performClick()
     }
 
-    override fun onDraw(c: Canvas) {
-        val cx = width / 2f
-        // Lamp.
-        val lampY = 6 * dp
-        paint.shader = null
-        paint.color = if (on) RadioPaint.AMBER else RadioPaint.TICK
-        if (on) {
-            paint.shader = RadialGradient(cx, lampY, 8 * dp, Color.argb(0x99, 0xFF, 0xB2, 0x3F), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            c.drawCircle(cx, lampY, 8 * dp, paint)
-            paint.shader = null; paint.color = RadioPaint.AMBER
-        }
-        c.drawCircle(cx, lampY, 3.2f * dp, paint)
-        val cy = 34 * dp
-        val bh = min(17 * dp, cx - dp)
-        c.save()
-        c.rotate(180f * pos, cx, cy)
-        RadioHardware.draw(resources, c, Part.SWITCH, RectF(cx-bh, cy-bh, cx+bh, cy+bh), bh)
-        c.restore()
-        // Label (and a value line under it, e.g. minutes left on the sleep timer).
-        var y = cy + bh + 13 * dp
-        for (line in label.split("\n")) {
-            labelPaint.textScaleX = 1f
-            labelPaint.textScaleX = min(1f, (width - 2 * dp) / labelPaint.measureText(line))
-            c.drawText(line, cx, y, labelPaint)
-            y += 11 * dp
-        }
-        sub?.let { c.drawText(it, cx, y, subPaint) }
+    override fun drawableStateChanged() { super.drawableStateChanged(); invalidate() }
+
+    override fun drawPart(c: Canvas) {
+        val k = form.keys.getOrNull(index) ?: return
+        val down = latched || isPressed
+        if (down) stage.drawOn(c, k.box)
+        val b = k.logo[if (down) 1 else 0]
+        val fill = maxOf(b.w / logo.width, b.h / logo.height)
+        matrix.setScale(fill, fill)
+        matrix.postTranslate(b.cx - logo.width * fill / 2, b.cy - logo.height * fill / 2)
+        art.shader.setLocalMatrix(matrix)
+        c.drawRoundRect(b.x, b.y, b.right, b.bottom, 9f, 9f, art)
+        if (!latched) c.drawRoundRect(b.x, b.y, b.right, b.bottom, 9f, 9f, shade)
+        val t = k.text.getOrNull(if (down) 1 else 0) ?: return
+        text.color = if (latched) RadioPaint.SCREEN_TEXT else RadioPaint.SCREEN_DIM
+        val all = lines ?: wrap(show, t.w - 10).also { lines = it }
+        var y = t.y + 10
+        for (line in all) { c.drawText(line, t.cx, y, text); y += 14f }
+    }
+
+    /** At most two lines, the second cut short with "…". */
+    private fun wrap(s: String, width: Float): List<String> {
+        val words = s.split(" ")
+        var n = words.size
+        while (n > 1 && text.measureText(words.take(n).joinToString(" ")) > width) n--
+        val cut = { v: String -> android.text.TextUtils.ellipsize(v, text, width, android.text.TextUtils.TruncateAt.END).toString() }
+        return listOf(cut(words.take(n).joinToString(" ")), cut(words.drop(n).joinToString(" "))).filter { it.isNotEmpty() }
     }
 }
 
@@ -293,8 +225,7 @@ class BatSwitch(context: Context, private val label: String, private val momenta
  * A knurled knob. Drag round it to turn ([onTurn] gets the change in degrees); a tap
  * on the left or right half gives [onTap] -1 or +1, as do TalkBack's scroll actions.
  */
-class Knob(context: Context) : View(context) {
-    private val dp = resources.displayMetrics.density
+class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
     var angle = 0f; set(v) { field = v; invalidate() }
     var onTurn: ((Float) -> Unit)? = null
     var onTap: ((Int) -> Unit)? = null
@@ -304,11 +235,6 @@ class Knob(context: Context) : View(context) {
     private var travelled = 0f
 
     init { isClickable = true; isFocusable = true }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val s = (116 * dp).toInt()
-        setMeasuredDimension(resolveSize(s, widthMeasureSpec), resolveSize(s, heightMeasureSpec))
-    }
 
     private fun at(e: MotionEvent) = Math.toDegrees(atan2((e.y - height / 2f).toDouble(), (e.x - width / 2f).toDouble())).toFloat()
 
@@ -350,120 +276,42 @@ class Knob(context: Context) : View(context) {
         else -> super.performAccessibilityAction(action, arguments)
     }
 
-    override fun onDraw(c: Canvas) {
-        val cx = width / 2f; val cy = height / 2f
-        val outer = min(cx, cy)
-        val r = outer * 0.79f
-        paint.strokeWidth = dp
-        paint.color = RadioPaint.INK
+    override fun drawPart(c: Canvas) {
+        // The scale is round the knob's base; its mark is on the cap, which stands nearer.
+        val base = form.knob; val r = form.knobRadius
+        paint.color = 0xff3a2f22.toInt()
+        paint.strokeWidth = 1f
         c.save()
-        c.rotate(-135f, cx, cy)
-        for (i in 0..54) {
-            val tick = if (i % 3 == 0) 0.99f else 0.93f
-            c.drawLine(cx, cy - outer * 0.85f, cx, cy - outer * tick, paint)
-            c.rotate(5f, cx, cy)
+        c.rotate(-135f, base.cx, base.cy)
+        for (i in 0..30) {
+            c.drawLine(base.cx, base.cy - r - 2.5f, base.cx, base.cy - r - (if (i % 3 == 0) 6f else 4.5f), paint)
+            c.rotate(9f, base.cx, base.cy)
         }
         c.restore()
-        for (i in 1..5) {
-            paint.color = 0x200f0904
-            c.drawCircle(cx + dp, cy + 3 * dp, r + i * dp * 0.5f, paint)
-        }
-        // Keep the reflected light stationary as the engraved mark moves.
-        RadioHardware.draw(resources, c, Part.KNOB, RectF(cx-r, cy-r, cx+r, cy+r), r)
+        val cap = form.knobCap; val reach = cap.w / 2
         c.save()
-        c.rotate(angle, cx, cy)
+        c.rotate(angle, cap.cx, cap.cy)
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = 3.5f * dp
-        paint.color = 0xff30251b.toInt()
-        c.drawLine(cx, cy - r * 0.9f, cx, cy - r * 0.57f, paint)
-        paint.strokeWidth = 1.7f * dp
-        paint.color = 0xffffdea1.toInt()
-        c.drawLine(cx, cy - r * 0.9f, cx, cy - r * 0.57f, paint)
+        for ((w, color) in listOf(4f to 0xb0280f05.toInt(), 2.8f to 0xffc5301d.toInt())) {
+            paint.strokeWidth = w; paint.color = color
+            c.drawLine(cap.cx, cap.cy - reach * 0.88f, cap.cx, cap.cy - reach * 0.4f, paint)
+        }
         paint.strokeCap = Paint.Cap.BUTT
         c.restore()
     }
 }
 
-/**
- * Gives a panel depth: a soft shadow under it, then the panel's own face, then a bevel
- * (lit top edge, shaded bottom edge). The shadow falls outside the panel's bounds, into
- * the gap below it, so the parent must not clip its children.
- */
-class Raised(private val face: android.graphics.drawable.Drawable, private val dp: Float,
-             private val radius: Float, private val lift: Float = 1f) : android.graphics.drawable.Drawable() {
-    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bevel = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val r = RectF()
-
-    override fun onBoundsChange(bounds: android.graphics.Rect) {
-        face.bounds = bounds
-        bevel.strokeWidth = 1.6f * dp
-        bevel.shader = LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.bottom.toFloat(),
-            intArrayOf(0x8CFFFFFF.toInt(), 0x00FFFFFF, 0x00000000, 0x66000000),
-            floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
-    }
-
-    override fun draw(c: Canvas) {
-        val b = bounds
-        if (b.isEmpty) return
-        // Stacked translucent outlines: soft on every Android version, no blur filter needed.
-        for (i in 6 downTo 1) {
-            val g = i * 0.7f * dp * lift
-            shadow.color = Color.argb(0x0E, 0x14, 0x0C, 0x05)
-            r.set(b.left - g * 0.6f, b.top + g * 0.3f, b.right + g * 0.6f, b.bottom + g)
-            c.drawRoundRect(r, radius + g, radius + g, shadow)
-        }
-        face.draw(c)
-        val h = bevel.strokeWidth / 2
-        r.set(b.left + h, b.top + h, b.right - h, b.bottom - h)
-        c.drawRoundRect(r, radius, radius, bevel)
-    }
-
-    override fun getOutline(outline: android.graphics.Outline) = face.getOutline(outline)
-    override fun getPadding(padding: android.graphics.Rect) = face.getPadding(padding)
-    override fun setAlpha(alpha: Int) { face.alpha = alpha }
-    override fun setColorFilter(filter: android.graphics.ColorFilter?) { face.colorFilter = filter }
-    @Deprecated("Deprecated in Android")
-    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-}
-
-/** A small knob with a cog on its cap: opens Settings when tapped. */
-class CogKnob(context: Context) : View(context) {
-    private val dp = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cog = context.getDrawable(R.drawable.ic_settings)!!.mutate().apply { setTint(0xff3a2a12.toInt()) }
-
+/** The small knob with a cog on its cap: opens Settings when tapped. */
+class CogKnob(context: Context, stage: RadioStage) : StagePart(context, stage) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x50000000 }
     init { isClickable = true; isFocusable = true; contentDescription = "Settings" }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val s = (40 * dp).toInt()
-        setMeasuredDimension(resolveSize(s, widthMeasureSpec), resolveSize(s, heightMeasureSpec))
-    }
-
     override fun setPressed(pressed: Boolean) { super.setPressed(pressed); invalidate() }
-
-    override fun onDraw(c: Canvas) {
-        val cx = width / 2f; val cy = height / 2f
-        val r = min(cx, cy) * 0.9f
-        for (i in 1..3) {
-            paint.color = 0x200f0904
-            c.drawCircle(cx + dp * 0.5f, cy + 2 * dp, r + i * dp * 0.4f, paint)
-        }
-        RadioHardware.draw(resources, c, Part.KNOB, RectF(cx - r, cy - r, cx + r, cy + r), r)
-        val g = (r * 0.62f).toInt()
-        cog.setBounds((cx - g).toInt(), (cy - g).toInt(), (cx + g).toInt(), (cy + g).toInt())
-        cog.alpha = if (isPressed) 255 else 215
-        cog.draw(c)
-        if (isPressed) { paint.color = 0x30000000; c.drawCircle(cx, cy, r, paint) }
-    }
+    override fun drawPart(c: Canvas) { if (isPressed) c.drawCircle(form.cog.cx, form.cog.cy, form.cog.w * 0.36f, paint) }
 }
 
 /** A mechanical indicator of player state or output volume, independent of audio capture. */
-internal class PointerMeter(context: Context, private val caption: String) : View(context) {
-    private val dp = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = RadioPaint.text(dp, 10f, RadioPaint.INK)
-    private val box = RectF()
+internal class PointerMeter(context: Context, stage: RadioStage, private val index: Int, private val caption: String) : StagePart(context, stage) {
+    private val label = RadioPaint.text(1f, 9f, RadioPaint.INK).apply { letterSpacing = 0.05f }
     private val arc = RectF()
     private var position = 0f
     private var target = 0f
@@ -488,71 +336,54 @@ internal class PointerMeter(context: Context, private val caption: String) : Vie
         }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        box.set(0f, 0f, w.toFloat(), h.toFloat())
-        if (h > 0) paint.shader = RadialGradient(w / 2f, h * 0.65f, h.toFloat(),
-            intArrayOf(0xffffecc1.toInt(), 0xfff6cc87.toInt(), 0xff955623.toInt()),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-    }
-
-    override fun onDraw(c: Canvas) {
-        c.drawRoundRect(box, 5 * dp, 5 * dp, paint)
-        val x = width / 2f
-        val y = height * 0.94f
-        val r = min(width * 0.58f, height * 0.7f)
+    override fun drawPart(c: Canvas) {
+        val b = form.meters[index]
+        val m = RadioMath.meterShape(b.w, b.h)
+        val x = b.cx; val y = b.y + m.pivot; val r = m.radius
+        c.clipRect(b.x, b.y, b.right, b.bottom)
         arc.set(x - r, y - r, x + r, y + r)
         label.style = Paint.Style.STROKE
-        label.strokeWidth = dp
+        label.strokeWidth = 1f
         label.color = RadioPaint.INK
-        c.drawArc(arc, 228f, 65f, false, label)
-        label.color = RadioPaint.RED
-        label.strokeWidth = 2 * dp
-        c.drawArc(arc, 293f, 19f, false, label)
+        c.drawArc(arc, 270 - m.swing, m.swing * 1.6f, false, label)
+        label.color = 0xffc5301d.toInt()
+        label.strokeWidth = 1.5f
+        c.drawArc(arc, 270 + m.swing * 0.6f, m.swing * 0.4f, false, label)
         c.save()
-        c.rotate(-42f, x, y)
-        label.strokeWidth = dp
+        c.rotate(-m.swing, x, y)
+        label.strokeWidth = 1f
         for (i in 0..20) {
-            label.color = if (i >= 16) RadioPaint.RED else RadioPaint.INK
-            c.drawLine(x, y - r, x, y - r - (if (i % 5 == 0) 6 else 3) * dp, label)
-            c.rotate(4.2f, x, y)
+            label.color = if (i >= 16) 0xffc5301d.toInt() else RadioPaint.INK
+            c.drawLine(x, y - r, x, y - r - b.h * (if (i % 5 == 0) 0.14f else 0.07f), label)
+            c.rotate(m.swing / 10, x, y)
         }
         c.restore()
         label.style = Paint.Style.FILL
         label.color = RadioPaint.INK
-        label.textSize = min(10 * dp, height * 0.18f)
-        c.drawText(caption, x, height * 0.75f, label)
+        label.textSize = if (form.wide) 11f else 9f
+        c.drawText(caption, x, b.y + b.h * (if (form.wide) 0.72f else 0.8f), label)
         c.save()
-        c.rotate(position * 84f - 42f, x, y)
-        label.strokeWidth = 1.5f * dp
-        c.drawLine(x, y, x, y - r - 6 * dp, label)
+        c.rotate((position * 2 - 1) * m.swing, x, y)
+        label.strokeWidth = 1.5f
+        label.color = 0x40421a00
+        c.drawLine(x + 1.5f, y, x + 1.5f, y - r - b.h * 0.14f, label)
+        label.color = 0xffa31f0e.toInt()
+        c.drawLine(x, y, x, y - r - b.h * 0.16f, label)
         c.restore()
-        c.drawCircle(x, y, 3 * dp, label)
     }
 }
 
 /** The backlit station scale uses equal preset spacing to keep nearby stations legible. */
-class Dial(context: Context, private val names: List<String>, private val freqs: List<String>) : View(context) {
+class Dial(context: Context, stage: RadioStage, private val names: List<String>, private val freqs: List<String>) : StagePart(context, stage) {
 
-    private val dp = resources.displayMetrics.density
     private var pos = -1f           // needle, 0..1 across the scale
     private var slot = -1
     private var glow = 1f
     private var needleAnim: ValueAnimator? = null
-    private val tip = Path()
-    private val backlight = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        rect.set(0f, 0f, w.toFloat(), h.toFloat())
-        if (h > 0) backlight.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
-            intArrayOf(0xff895027.toInt(), 0xffedc17e.toInt(), 0xffffe9b7.toInt(),
-                0xfff7d599.toInt(), 0xffbe8851.toInt()),
-            floatArrayOf(0f, 0.13f, 0.54f, 0.9f, 1f), Shader.TileMode.CLAMP)
-    }
-
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val freqPaint = RadioPaint.text(dp, 13f, Color.rgb(0x3A, 0x2A, 0x12))
-    private val namePaint = RadioPaint.text(dp, 9f, RadioPaint.TICK)
-    private val endPaint = RadioPaint.text(dp, 9f, Color.rgb(0x8A, 0x75, 0x56))
+    private val freqPaint = RadioPaint.text(1f, 15f, RadioPaint.INK)
+    private val namePaint = RadioPaint.text(1f, 9.5f, RadioPaint.INK_SOFT)
+    private val endPaint = RadioPaint.text(1f, 8.5f, 0xff6b4a1c.toInt())
     private val rect = RectF()
 
     fun moveTo(slot: Int, animate: Boolean) {
@@ -578,61 +409,40 @@ class Dial(context: Context, private val names: List<String>, private val freqs:
         }
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(resolveSize((320 * dp).toInt(), widthMeasureSpec), resolveSize((82 * dp).toInt(), heightMeasureSpec))
-    }
-
-    override fun onDraw(c: Canvas) {
-        val h = height.toFloat()
-        val r = 5 * dp
-        c.drawRoundRect(rect, r, r, backlight)
-        val sx = 12 * dp
-        val sw = width - 2 * sx
-        if (sw <= 0f) return
+    override fun drawPart(c: Canvas) {
+        val b = form.dial; val big = if (form.wide) 1.4f else 1f
+        rect.set(b.x, b.y, b.right, b.bottom)
+        val sx = b.x; val sw = b.w
         val nx = sx + sw * pos.coerceIn(0f, 1f)
-        // Back-light glow following the needle.
+        // The back-light brightens round the needle.
         if (pos >= 0) {
-            paint.shader = RadialGradient(nx, h / 2, sw * 0.3f, Color.argb((0x73 * glow).toInt(), 0xFF, 0xBE, 0x50), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            c.drawRoundRect(rect, r, r, paint)
+            paint.shader = RadialGradient(nx, b.cy, b.h * 1.3f, Color.argb((0xB0 * glow).toInt(), 0xFF, 0xF2, 0xC8), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            c.drawRoundRect(rect, 6f, 6f, paint)
+            paint.shader = null
         }
-        paint.shader = null
-        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * dp; paint.color = Color.rgb(0xB9, 0xA3, 0x7A)
-        c.drawRoundRect(rect, r, r, paint)
-        paint.style = Paint.Style.FILL
-        // Ticks.
-        val ty = h * 0.40f
-        paint.color = RadioPaint.TICK; paint.strokeWidth = 1 * dp
-        val divisions = (names.size + 1) * 10
+        val line = b.y + b.h * 0.64f
+        paint.color = RadioPaint.INK
+        paint.strokeWidth = 0.9f
+        val divisions = (names.size + 1) * 8
         for (i in 0..divisions) {
             val x = sx + sw * i / divisions
-            c.drawLine(x, ty, x, ty + (if (i % 5 == 0) 12 else 7) * dp, paint)
+            c.drawLine(x, line, x, line - b.h * (if (i % 4 == 0) 0.2f else 0.12f), paint)
         }
-        c.drawLine(sx, ty + 12 * dp, sx + sw, ty + 12 * dp, paint)
-        // The pin passes behind the lettering and ends in a triangular foot.
+        c.drawLine(sx, line, sx + sw, line, paint)
         if (pos >= 0) {
-            paint.color = 0x38ac310b
-            c.drawRect(nx - 3 * dp, 0f, nx + 3 * dp, h, paint)
-            paint.color = 0xe6bb3212.toInt()
-            c.drawRect(nx - dp, 0f, nx + dp, h, paint)
-            tip.rewind()
-            tip.moveTo(nx - 6 * dp, h)
-            tip.lineTo(nx, h - 7 * dp)
-            tip.lineTo(nx + 6 * dp, h)
-            tip.close()
-            c.drawPath(tip, paint)
+            paint.strokeWidth = 2f
+            paint.color = 0x40421a00; c.drawLine(nx + 2, b.y, nx + 2, b.bottom, paint)
+            paint.color = 0xffc92a1a.toInt(); c.drawLine(nx, b.y, nx, b.bottom, paint)
         }
-        val spacing = sw / (names.size + 1)
-        freqPaint.textSize = min(16 * dp, spacing * 0.32f)
-        namePaint.textSize = min(11 * dp, spacing * 0.224f)
-        endPaint.textSize = min(10 * dp, spacing * 0.21f)
-        endPaint.textAlign = Paint.Align.LEFT; c.drawText("87.5", sx, h * 0.25f, endPaint)
-        endPaint.textAlign = Paint.Align.RIGHT; c.drawText("108", sx + sw, h * 0.25f, endPaint)
-        c.drawText("MHz", sx + sw, h - 8 * dp, endPaint)
+        freqPaint.textSize = 15f * big; namePaint.textSize = 9.5f * big; endPaint.textSize = 8.5f * (if (form.wide) 1.3f else 1f)
+        endPaint.textAlign = Paint.Align.LEFT; c.drawText("87.5", b.x + 6, b.y + 3 + endPaint.textSize, endPaint)
+        endPaint.textAlign = Paint.Align.RIGHT; c.drawText("108", b.right - 6, b.y + 3 + endPaint.textSize, endPaint)
+        c.drawText("MHz", b.right - 6, b.bottom - 5, endPaint)
         for (i in names.indices) {
             val x = sx + sw * RadioMath.stopFraction(i, names.size)
-            c.drawText(freqs[i], x, h * 0.30f, freqPaint)
-            namePaint.color = if (i == slot) 0xff6b210d.toInt() else RadioPaint.TICK
-            c.drawText(names[i], x, h * 0.80f, namePaint)
+            c.drawText(freqs[i], x, b.y + 3 + freqPaint.textSize, freqPaint)
+            namePaint.color = if (i == slot) 0xffa3230f.toInt() else RadioPaint.INK_SOFT
+            c.drawText(names[i], x, b.bottom - 5, namePaint)
         }
     }
 }
