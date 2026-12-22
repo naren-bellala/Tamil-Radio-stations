@@ -62,7 +62,16 @@ def image(name,path,emit=0,alpha=False,rough=.4,coat=0):
     if alpha: lk(m,t.outputs[1],P(m).inputs['Alpha'])
     return m
 walnut=wood('walnut',(.10,.030,.010),(.36,.135,.048)); table=wood('table',(.045,.018,.009),(.13,.055,.025),'X',.55,.35)
-sage=mat('sage',(.23,.33,.27),0,.42,.25); cream=mat('cream',(.74,.65,.47),0,.32,.5)
+def textured(name,col,rough,coat,size,depth,mottle=.25):
+    "painted or leather surface: fine grain, and colour that wanders a little"
+    m=mat(name,col,0,rough,coat); tc=N(m,'ShaderNodeTexCoord'); v=N(m,'ShaderNodeTexVoronoi'); v.inputs['Scale'].default_value=size
+    n=N(m,'ShaderNodeTexNoise'); n.inputs['Scale'].default_value=1.7; n.inputs['Detail'].default_value=8; rp=N(m,'ShaderNodeValToRGB'); e=rp.color_ramp.elements
+    e[0].position=.3; e[1].position=.7; e[0].color=(*[q*(1-mottle) for q in col],1); e[1].color=(*[min(1,q*(1+mottle*.5)) for q in col],1)
+    lk(m,tc.outputs['Object'],v.inputs['Vector']); lk(m,tc.outputs['Object'],n.inputs['Vector']); lk(m,n.outputs[0],rp.inputs[0]); lk(m,rp.outputs[0],P(m).inputs['Base Color'])
+    bp=N(m,'ShaderNodeBump'); bp.inputs['Strength'].default_value=depth; bp.inputs['Distance'].default_value=.01; lk(m,v.outputs['Distance'],bp.inputs['Height']); lk(m,bp.outputs[0],P(m).inputs['Normal'])
+    return m
+sage=textured('sage',(.21,.33,.25),.45,.35,38,.18,.2); leather=textured('leather',(.115,.036,.014),.42,.25,30,.55,.45); thread=mat('thread',(.62,.42,.22),0,.7)
+cream=textured('cream',(.88,.77,.56),.34,.5,60,.05,.12)
 steel=brushed('steel',(.60,.56,.49)); brass=brushed('brass',(.78,.55,.24),.28); chrome=mat('chrome',(.86,.86,.86),1,.09); gold=mat('gold',(.80,.55,.22),1,.2)
 dark=mat('dark',(.02,.017,.014),0,.45); rubber=mat('rubber',(.03,.028,.026),0,.5,.2)
 def backlit(name,edge=.55):
@@ -128,8 +137,10 @@ def window(rect,f,m_ring,t=4,r=6,sink=.05,proud=.05,li=None):
     decal(rect,f+proud-sink,li or screenm,rect)
 # ---------- cabinet
 FR=L['frame']
-ring((FR,FR,W-2*FR,H-2*FR),FR,.16,-DEPTH,walnut,L['radius'],L['radius']-FR+2,.045)
-slab((FR-2,FR-2,W-2*FR+4,H-2*FR+4),0,-DEPTH+.05,sage,20,0)
+ring((FR,FR,W-2*FR,H-2*FR),FR,.16,-DEPTH,sage,L['radius'],L['radius']-FR+2,.045)
+inset=L['radius']*.9; TOP=.02
+bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,verts=bm.verts,vec=((W-2*inset)*U,DEPTH-.34,TOP*2)); o=obj('top',bm,walnut,.015); o.location=(0,DEPTH/2+.06,H*U)
+slab((FR-2,FR-2,W-2*FR+4,H-2*FR+4),0,-DEPTH+.05,walnut,20,0)
 ring((FR,FR,W-2*FR,H-2*FR),2.2,.175,.0,gold,L['radius']-FR+4,L['radius']-FR+2,.01)
 for x in (W*.14,W*.86):
     for yb in (.35,DEPTH-.35): cyl((X(x),yb,.03),(X(x),yb,-.13),.17,.14,rubber,48,.02)
@@ -144,13 +155,13 @@ for i in range(8*4):
 bm.faces.new([bm.verts.new(p) for p in pts][::-1]); g=bmesh.ops.extrude_face_region(bm,geom=bm.faces[:]); bmesh.ops.translate(bm,verts=[v for v in g['geom'] if isinstance(v,bmesh.types.BMVert)],vec=(0,.03,0)); obj('cog',bm,dark,.004)
 cyl(C(gx,gy,P1+.15),C(gx,gy,P1+.153),2.4*U*gr/14,2.4*U*gr/14,steel,32)
 # ---------- dial and meters
-P2=G.METAL; slab(L['dialp'],P2,0,steel,8,.02)
+P2=G.METAL; slab(L['dialp'],P2,0,cream,8,.02)
 for i,r in enumerate(L['meters']):
     window(r,P2,dark,3,5,.045,.05,meterface)
 window(L['dial'],P2,gold,3,5,.05,.06,dialface);
 # ---------- now playing
 slab(L['nowp'],P2,0,steel,8,.02)
-x,y,w,h=L['logo']; ring(L['logo'],4,P2+.06,P2-.02,chrome,18,14); slab((x+1,y+1,w-2,h-2),P2+.085,P2,dark,13,.03)
+x,y,w,h=L['logo']; ring(L['logo'],5.5,P2+.10,P2-.02,gold,21,14,.03); slab((x+1,y+1,w-2,h-2),P2+.085,P2,dark,13,.03)
 window(L['screen'],P2,chrome,4,6,.055,.06)
 # ---------- controls
 slab(L['ctlp'],P2,0,steel,8,.02)
@@ -197,7 +208,7 @@ for i,(sx,sy) in enumerate(G.switches(L)):
 for i,(c,rect) in enumerate(zip(G.KEY_LAMPS,L['keys'])):
     x,y,w,h=rect; ring(rect,2.6,.07,-.01,gold if ON else chrome,9,7); hh=G.KEY_DOWN if ON else G.KEY_UP
     slab((x+1.2,y+1.2,w-2.4,h-2.4),hh,0,dark,6.5,.035)
-    lm=mat('k%d'%i,c if ON else tuple(q*.25 for q in c),0,.2,.5,c if ON else tuple(q*.3 for q in c),1.6 if ON else .15); slab((x+w*.22,y+h-9,w*.56,4),hh+.02,hh-.01,lm,2,.006)
+    lm=mat('k%d'%i,c if ON else tuple(q*.25 for q in c),0,.2,.5,c if ON else tuple(q*.3 for q in c),1.6 if ON else .15); slab((x+w*.2,y+h-(10 if h<90 else 14),w*.6,5 if h<90 else 8),hh+.02,hh-.01,lm,2.4,.008)
 # ---------- aerial: telescopic, from the top's rear corner
 fx,fa,ln=L['aerial']; ax=X(W*fx); ay=DEPTH*.62; az=H*U
 cyl((ax,ay,az-.02),(ax,ay,az+.05),.17,.16,chrome,64,.012); cyl((ax,ay,az+.05),(ax,ay,az+.17),.075,.07,chrome,48,.01); ball((ax,ay,az+.2),.085,chrome)
@@ -205,17 +216,48 @@ an=math.radians(fa); d=Vector((math.sin(an),0,math.cos(an))); p=Vector((ax,ay,az
 for i in range(segs):
     q=p+d*ln/segs; r=.052-.0065*i; cyl(p,q,r,r,chrome,40,.004); p=q
 ball(p+d*.03,.055,chrome)
+# ---------- leather handle: a stitched strap between two hinged chrome loops
+hx,hs,hr,ht=L['handle']; hy=DEPTH*.42; top=H*U+TOP; mid=X(W*hx)
+def strap(t):
+    "the strap's middle line, t from -1 to 1: flat on top, turning down at the ends"
+    return Vector((mid+hs*.40*t,hy,top+hr-hr*.40*abs(t)**2.6))
+def across(t):
+    d=(strap(min(1,t+.01))-strap(max(-1,t-.01))).normalized(); return Vector((-d.z,0,d.x))
+bm=bmesh.new(); steps=64; loops=[]; sect=rr(-.5,-.5,1,1,.28,6)
+for i in range(steps+1):
+    t=-1+2*i/steps; c0,u=strap(t),across(t); slim=1-.30*abs(t)**5
+    loops.append([bm.verts.new(c0+u*(b*ht*slim)+Vector((0,a*ht*1.5,0))) for a,b in sect])
+n=len(sect)
+for a,b in zip(loops,loops[1:]):
+    for i in range(n): bm.faces.new((a[i],a[(i+1)%n],b[(i+1)%n],b[i]))
+bm.faces.new(loops[0]); bm.faces.new(loops[-1]); obj('strap',bm,leather,0,4,True,False)
+ns_=int(hs*.8/(ht*.42))
+for i in range(ns_):
+    t=-.93+1.86*(i+.5)/ns_
+    for side in (-.27,.27):
+        c0,u=strap(t),across(t); d=Vector((u.z,0,-u.x)); q=c0+u*(ht*side)+Vector((0,-ht*.745,0)); g=ht*.13
+        cyl(q-d*g,q+d*g,ht*.042,ht*.042,thread,10); 
+def tube(pts,r,m):
+    for a,b in zip(pts,pts[1:]): cyl(a,b,r,r,m,24)
+    for p_ in pts: ball(p_,r,m)
+for sgn in (-1,1):
+    e=strap(sgn); foot=Vector((mid+sgn*hs*.5,hy,top+ht*.42)); r_=ht*.17; wd_=ht*.95
+    tube([foot+Vector((0,-wd_,0)),e+Vector((-sgn*ht*.1,-wd_,0)),e+Vector((-sgn*ht*.1,wd_,0)),foot+Vector((0,wd_,0)),foot+Vector((0,-wd_,0))],r_,chrome)
+    # the strap's end folds round the loop
+    cyl(e+Vector((-sgn*ht*.1,-ht*.72,0)),e+Vector((-sgn*ht*.1,ht*.72,0)),ht*.42,ht*.42,leather,40,.02)
+    bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,verts=bm.verts,vec=(ht*2.7,ht*2.4,ht*.26)); o=obj('foot',bm,chrome,ht*.1); o.location=(foot.x+sgn*ht*.35,hy,top+ht*.1)
+    cyl(foot+Vector((0,-ht*.75,0)),foot+Vector((0,ht*.75,0)),ht*.32,ht*.32,chrome,32,.01)
 # ---------- room
 built=list(sc.collection.objects)
 bpy.ops.mesh.primitive_plane_add(size=80,location=(0,0,-.13)); floor=bpy.context.object; floor.data.materials.append(table)
-wall=mat('wall',(.13,.18,.165),0,.9); n=N(wall,'ShaderNodeTexNoise'); n.inputs['Scale'].default_value=1.5; bp=N(wall,'ShaderNodeBump'); bp.inputs['Strength'].default_value=.12; lk(wall,n.outputs[0],bp.inputs['Height']); lk(wall,bp.outputs[0],P(wall).inputs['Normal'])
+wall=mat('wall',(.075,.058,.038),0,.9); n=N(wall,'ShaderNodeTexNoise'); n.inputs['Scale'].default_value=1.5; bp=N(wall,'ShaderNodeBump'); bp.inputs['Strength'].default_value=.12; lk(wall,n.outputs[0],bp.inputs['Height']); lk(wall,bp.outputs[0],P(wall).inputs['Normal'])
 bpy.ops.mesh.primitive_plane_add(size=80,location=(0,DEPTH+2.2,0),rotation=(math.radians(90),0,0)); back=bpy.context.object; back.data.materials.append(wall)
 # The room picture has the radio's shadow and reflection but not the radio; the others, the reverse.
 for o in ([*built] if ROOM else [floor,back]): o.visible_camera=False
 def area(loc,tgt,size,power,col=(1,1,1),sy=None):
     l=bpy.data.lights.new('a','AREA'); l.energy=power; l.color=col; l.size=size; l.shape='RECTANGLE'; l.size_y=sy or size; o=bpy.data.objects.new('a',l); o.location=loc; o.rotation_euler=(Vector(tgt)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
 c=(0,0,H*U/2); k=L['light']; ex=W*U/2-1.73
-area((-5-ex,-6,H*U+4.5),c,3.5,520*k,(1,.90,.76)); area((6+ex,-5,H*U*.6),c,1.6,130*k,(.78,.88,1),5); area((1.5,DEPTH+.6,H*U+4.5),(0,DEPTH*.4,H*U),2.5,230*k,(1,.82,.6))
+area((-5-ex,-6,H*U+4.5),c,3.5,600*k,(1,.90,.76)); area((6+ex,-5,H*U*.6),c,1.6,130*k,(.78,.88,1),5); area((1.5,DEPTH+.6,H*U+4.5),(0,DEPTH*.4,H*U),2.5,230*k,(1,.82,.6))
 area((0,-13,H*U*.5),c,12,300*k,(1,.93,.84),9)
 wd=bpy.data.worlds.new('w'); sc.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.55,.5,.45,1); wd.node_tree.nodes['Background'].inputs[1].default_value=.45
 # ---------- camera: looks straight at the front from above, shifted, so the front stays a true rectangle

@@ -12,8 +12,8 @@ FULL = ["SCHEDULE", "TAPES", "SLEEP", "CAST", "SHARE", "WRONG"]
 WEB = ["SCHEDULE", "SLEEP", "SHARE", "WRONG"]
 
 PHONE = dict(
-    stage=(390, 740), front=(346, 650), origin=(22, 76), frame=13, radius=34, depth=1.9, slats=6,
-    cam=(-.9, 14, 2.3), aerial=(.87, -84, 2.45), light=1.4,
+    stage=(390, 752), front=(346, 650), origin=(22, 88), frame=13, radius=34, depth=1.9, slats=6,
+    cam=(-.9, 14, 2.3), aerial=(.12, 70, 1.2), handle=(.56, 2.0, .60, .17), light=1.4,
     plate=(16, 16, 314, 44), lamp=(35, 32), name=(56, 21, 146, 34), clock=(208, 25, 80, 26), cog=(309, 38, 14),
     dialp=(16, 66, 314, 122), meters=[(24, 73, 144, 48), (178, 73, 144, 48)], dial=(24, 128, 298, 53),
     nowp=(16, 194, 314, 122), logo=(25, 211, 88, 88), screen=(123, 202, 199, 106),
@@ -22,8 +22,8 @@ PHONE = dict(
     swp=(16, 512, 314, 64), keys=[(21 + i * 61.7, 582, 57.2, 50) for i in range(STATIONS)], names=FULL)
 
 WIDE = dict(
-    stage=(1140, 632), front=(1080, 512), origin=(30, 104), frame=18, radius=44, depth=3.0, slats=6,
-    cam=(-1.5, 19, 2.6), aerial=(.9, -82, 4.2), light=2.2,
+    stage=(1140, 648), front=(1080, 512), origin=(30, 120), frame=18, radius=44, depth=3.0, slats=6,
+    cam=(-1.5, 19, 2.6), aerial=(.1, 76, 2.5), handle=(.5, 4.7, .86, .26), light=2.2,
     plate=(22, 22, 1036, 46), lamp=(50, 38), name=(400, 26, 300, 38), clock=(880, 30, 122, 30), cog=(1032, 45, 16),
     dialp=(22, 76, 1036, 100), meters=[(32, 85, 134, 82), (176, 85, 134, 82)], dial=(322, 86, 726, 80),
     nowp=(22, 184, 520, 154), logo=(35, 198, 126, 126), screen=(178, 197, 352, 128),
@@ -76,7 +76,7 @@ def export(L):
 
     kx, ky, kr = L["knob"]; gx, gy, gr = L["cog"]; lx, ly = L["lamp"]; sx, sy, sw, sh = L["swp"]
     cell = sw / len(L["names"])
-    side = lambda k: min(k[2] - 10, k[3] - 12)          # logos are square
+    side = lambda k: min(k[2] - 10, k[3] - 13)          # logos are square
     key_logo = lambda k: (k[0] + (k[2] - side(k)) / 2, k[1] + 3.5, side(k), side(k))
     ctl = lambda r: rect(r, METAL, (6, 3, 6, 12))
     out = dict(
@@ -97,7 +97,7 @@ def export(L):
         switches=[dict(name=n, box=rect((sx + cell * i, sy, cell, sh), CREAM), art=rect((sx + cell * i, sy + 1, cell, sh - 2), CREAM),
                        label=rect((sx + cell * i, sy + sh * .69, cell, sh * .29), CREAM)) for i, n in enumerate(L["names"])],
         keys=[dict(box=rect(k, .07, (3, 3, 3, 5)), logo=[rect(key_logo(k), KEY_UP), rect(key_logo(k), KEY_DOWN)],
-                   text=[rect((k[0], k[1] + k[3] - 46, k[2], 34), f) for f in (KEY_UP, KEY_DOWN)] if k[3] > 90 else None) for k in L["keys"]],
+                   text=[rect((k[0], k[1] + k[3] - 48, k[2], 32), f) for f in (KEY_UP, KEY_DOWN)] if k[3] > 90 else None) for k in L["keys"]],
         tag=rect((L["front"][0] / 2 - 75, -21, 150, 18)))
     if L["rec"]:
         r = L["rec"]
