@@ -9,6 +9,12 @@ sits partly folded, low along the top, so there's little empty space above the r
 and dividers, cream panels, gold logo frame, larger key lamps, and the aerial on the left. No screws, and
 no switches for things the app can't do.
 
+**Third version (3.2, approved from previews):** the user's own CAD radio. The wide set follows its layout; the
+tall one stacks the same parts for upright phones. The brass tube, knobs, switches, handle and aerial are the
+CAD model's meshes (`parts.npz`); the case, panels, dial, keys and speaker are rebuilt to its sizes and colours.
+Kept as it was, at the user's request: each station's coloured button is dim when off, and stays pressed in and
+lit when picked. The thumbwheel became a knob with the same gestures, and RECORD has a time counter.
+
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.
 - Real depth from a 3D render, not drawn shadows. Controls still move and work as before.
@@ -25,14 +31,14 @@ Actions, sounds, haptics, Settings, clock choice, TalkBack labels, the Modern lo
 ## How
 - `tools/radio3d/` holds the layout and a Blender script. It renders each set twice: *off* (switches down,
   keys up, lamps dark) and *on*. A control shows its state by drawing its piece of the *on* picture.
-  It also renders the thumbwheel's frames and the room (wall, table, the radio's shadow).
+  It also renders the room (wall, table, the radio's shadow).
 - The camera looks straight ahead from above with a shifted lens, so the front stays a true rectangle and
   the renderer can export exactly where each control lands (`radio_stage.json`, `stage.js`).
-- Lettering, needles, the knob's mark, logos and show details are drawn live over the picture.
+- Lettering, needles, the knobs' marks, logos and show details are drawn live over the picture.
 - Two layouts, phone and wide; whichever reads larger is used, scaled to fit.
 - The web set has no RECORD, TAPES or CAST.
 
 ## Moved
-- Presets are five station keys. What's on at every station heads the Schedule sheet.
+- Presets are five station rows with what's on. The Schedule sheet starts with the same, with progress bars.
 - Tablets: the built-in tape deck becomes the TAPES switch and drawer.
 - The recording counter shows on the display's bottom line.

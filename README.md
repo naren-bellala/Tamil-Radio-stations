@@ -70,37 +70,37 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
 look**, சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and aerial, always
-shown whole. It has a tuning dial whose needle glides to the station, a FINE TUNE thumbwheel (slide it,
+shown whole. It has a tuning dial whose needle glides to the station, a FINE TUNE knob (slide across it,
 or tap its left or right side), a VOLUME knob, push buttons for Record and Stop/Play, and bat switches
-for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". The five keys along the bottom are the
-stations: the one you're on stays pressed in, with its lamp lit.
+for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". Each station has its own coloured button beside
+its logo, name and current show: dim until you pick it, then it stays pressed in and lit.
 
 The SCHEDULE switch opens a drawer with what's on now at every station (tap one to tune in) and each
 day's shows. Your recordings are cassettes in the TAPES drawer. Tablets and phones held sideways get a
-wide set, whose keys also say what's on.
+wide set, with the stations on the left and the controls on the right.
 
-Everything works the same as in the usual look; the cog knob on the name plate opens Settings, where
+Everything works the same as in the usual look; the cog knob beside the name plate opens Settings, where
 you can switch back. The app remembers your choice; switching doesn't stop playback, a recording or a
 speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the radio at its
 volume; never recorded or sent to a speaker).
 
-**Settings** (the gear at the top, or the cog knob on the radio's name plate) picks the theme
+**Settings** (the gear at the top, or the cog knob on the radio) picks the theme
 (Modern or Radio), sets the radio's clock to India time or your local time, and turns the Radio
 sounds on or off.
 
 The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output volume. While
-recording, the display's bottom line shows the time and size; afterwards, tap it to play the recording.
+recording, REC TIME counts up and the display's bottom line shows the size too; afterwards, tap it to play the recording.
 
 **Android screenshots**
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, logo and display, Stop/Play and Record buttons, thumbwheel, volume knob, speaker grille, six switches and five station keys" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, the station's logo in a round brass screen, display, Stop/Play and Record buttons, recording time, fine-tuning and volume knobs, six switches, speaker, and five station rows with coloured buttons" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
 
-<img width="820" alt="Radio look on a tablet: a wide sage green radio with a leather handle, the dial across the top, display and station keys on the left, controls, speaker grille and switches on the right" src="screenshots/radio-tablet.jpg" />
+<img width="820" alt="Radio look on a tablet: a wide sage green radio with a leather handle, the meters and dial across the top, five station rows with coloured buttons on the left, logo, display, controls, switches and speaker on the right" src="screenshots/radio-tablet.jpg" />
 
 ## Download
 
@@ -127,10 +127,10 @@ with lock-screen controls where the browser allows it (iPhone: keep the page ope
 
 The ⚙ button opens **Settings**: pick the **Modern** or **Radio** look, India or local time for
 the radio's clock, and turn the radio's click sounds on or off. The Radio look works like the
-Android one: drag the fine-tune wheel or press a station key to change station, and turn the knob for
+Android one: slide the fine-tune knob or press a station's button to change station, and turn the knob for
 the volume (on iPhone, use the phone's volume buttons). The choice is saved in the browser.
 
-<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, dial, display, Stop/Play, fine-tune wheel, volume knob, switches and station keys" src="screenshots/web-radio.jpg" />
+<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, dial, display, Stop/Play, fine-tune and volume knobs, switches and station rows" src="screenshots/web-radio.jpg" />
 
 The page lives in [`docs/`](docs) and is served by GitHub Pages
 (**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small

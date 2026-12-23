@@ -9,7 +9,7 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlin.math.abs
 
-/** A recessed flywheel viewed edge-on. Each notch tunes one available stream. */
+/** The fine-tuning knob: slide across it, or tap either side. Each notch tunes one available stream. */
 internal class TuningWheel(context: Context, stage: RadioStage, private val step: (Int) -> Unit) : StagePart(context, stage) {
     private val dp = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -17,7 +17,7 @@ internal class TuningWheel(context: Context, stage: RadioStage, private val step
     private var downX = 0f
     private var downY = 0f
     private var start = 0f
-    /** How far the wheel has turned, in screen pixels; [rest] is where the last turn left it. */
+    /** How far the finger has turned it, in screen pixels; [rest] is where the last turn left it. */
     private var phase = 0f
     private var rest = 0f
     private var dragging = false
@@ -25,13 +25,13 @@ internal class TuningWheel(context: Context, stage: RadioStage, private val step
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "Fine tuning. Slide left or right, or tap either end to change station"
+        contentDescription = "Fine tuning. Slide left or right, or tap either side to change station"
     }
 
-    override fun drawPart(c: Canvas) = stage.drawWheel(c, phase / stage.scale)
+    override fun drawPart(c: Canvas) = drawKnobMark(c, form.wheelKnob, phase / travel * RadioMath.TUNE_TURN)
 
     private fun turn(steps: Int) {
-        rest += steps * travel * 0.35f
+        rest += steps * travel
         phase = rest
         step(steps)
         invalidate()

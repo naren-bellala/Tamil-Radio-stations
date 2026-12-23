@@ -31,8 +31,8 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd :focus-visible { outline: 2px solid #ffd27a; outline-offset: -1px; border-radius: 8px; }
 .rd-room { position: absolute; max-width: none; pointer-events: none; }
 .rd-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.rd-stage > *, #rdSwitches > *, #rdPresets > *, .rd-key > *, .rd-switch > *, .rd-preset > *, .rd-knob > * { position: absolute; }
-#rdSwitches, #rdPresets { position: static; }
+.rd-stage > *, #rdSwitches > *, #rdPresets > *, #rdHeads > *, .rd-wheel > *, .rd-key > *, .rd-switch > *, .rd-preset > *, .rd-knob > * { position: absolute; }
+#rdSwitches, #rdPresets, #rdHeads { position: static; }
 .rd-set { inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* A piece of the set's "on" picture, shown while its control is on. */
@@ -42,7 +42,7 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 
 /* Name plate */
 .rd-onair { font-size: 7px; font-weight: 800; letter-spacing: .02em; text-align: center; line-height: 11px; color: #4a3512; white-space: nowrap; }
-.wide .rd-onair { font-size: 8px; }
+.wide .rd-onair { font-size: 10px; }
 .rd-name { display: flex; align-items: center; justify-content: center; font-weight: 800; color: #3a2609; white-space: nowrap; overflow: hidden; text-shadow: 0 .8px 0 rgba(255, 244, 214, .7); }
 .rd-clock { display: flex; align-items: center; justify-content: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight: 600; color: #ffc766; text-shadow: 0 0 5px rgba(255, 160, 40, .55); white-space: nowrap; overflow: hidden; }
 .rd-cog { border-radius: 50%; }
@@ -57,22 +57,22 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-meter .needle { stroke: #a31f0e; stroke-width: 1.5; filter: drop-shadow(1px 1.5px 1px rgba(60, 25, 0, .5)); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
 .rd-dial { overflow: hidden; border-radius: 6px; }
 .rd-scale {
-  position: absolute; left: 0; width: 100%; top: 44%; height: 20%; overflow: visible;
+  position: absolute; left: 0; width: 100%; top: 47%; height: 18%; overflow: visible;
 }
 .rd-scale path { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.rd-end { position: absolute; top: 3px; font-size: 8.5px; font-weight: 600; color: #6b4a1c; }
+.rd-end { position: absolute; top: 3px; font-size: 8px; line-height: 1; font-weight: 600; color: #6b4a1c; }
 .rd-end.lo { left: 6px; } .rd-end.hi { right: 6px; }
-.rd-mhz { position: absolute; right: 6px; bottom: 3px; font-size: 8.5px; font-weight: 600; color: #6b4a1c; }
+.rd-mhz { position: absolute; right: 6px; bottom: 3px; font-size: 8px; line-height: 1; font-weight: 600; color: #6b4a1c; }
 .rd-stop { position: absolute; top: 0; bottom: 0; width: 16%; margin-left: -8%; padding: 3px 0 !important; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
-.rd-stop b { font-size: 15px; line-height: 1.1; }
-.rd-stop span { font-size: 9.5px; line-height: 1.1; font-weight: 800; letter-spacing: .03em; color: var(--ink-soft); }
+.rd-stop b { font-size: 13px; line-height: 1; }
+.rd-stop span { font-size: 8.5px; line-height: 1; font-weight: 800; letter-spacing: .03em; color: var(--ink-soft); }
 .rd-stop.on span { color: #a3230f; }
 .wide .rd-stop b { font-size: 21px; } .wide .rd-stop span { font-size: 13px; } .wide .rd-end, .wide .rd-mhz { font-size: 11px; }
 .rd-needle { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; z-index: 1; pointer-events: none; background: #c92a1a; box-shadow: 1.5px 1px 2px rgba(60, 25, 0, .5), 0 0 5px rgba(255, 90, 40, .6); transition: left .6s cubic-bezier(.25, 1.2, .4, 1); }
 
 /* Now playing */
-.rd-logo { border-radius: 11px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
-.rd-screen { overflow: hidden; border-radius: 6px; padding: 4px 9px; color: var(--screen-text); font-size: 12.5px; line-height: 1.16; }
+.rd-logo { border-radius: 18%; object-fit: cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+.rd-screen { overflow: hidden; border-radius: 6px; padding: 4px 9px; color: var(--screen-text); font-size: 12px; line-height: 1.16; }
 .rd-screen > * { overflow: hidden; }
 .rd-title, #rdNext, .rd-status { white-space: nowrap; text-overflow: ellipsis; }
 .rd-title { font-weight: 700; font-size: 14px; }
@@ -81,7 +81,8 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-head { margin-top: 2px; font-size: 8.5px; font-weight: 700; letter-spacing: .08em; color: var(--screen-head); }
 .rd-head[hidden] { display: none; }
 .rd-status { position: absolute; left: 9px; right: 9px; bottom: 4px; font-size: 9.5px; color: var(--screen-dim); }
-.wide .rd-screen { padding: 7px 14px; font-size: 16px; } .wide .rd-title { font-size: 19px; } .wide .rd-head { font-size: 10px; margin-top: 4px; } .wide .rd-status { font-size: 12px; left: 14px; }
+.wide #rdNext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; font-size: 18px; }
+.wide .rd-screen { padding: 11px 15px; font-size: 19px; } .wide .rd-title { font-size: 22px; } .wide .rd-head { font-size: 12px; margin-top: 9px; } .wide .rd-status { font-size: 14px; left: 15px; bottom: 9px; }
 
 /* Controls */
 .rd-cap { font-size: 8.5px; line-height: 14px; font-weight: 800; letter-spacing: .07em; color: #33291d; text-align: center; white-space: nowrap; text-shadow: 0 .6px 0 rgba(255, 255, 255, .35); }
@@ -89,22 +90,27 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-key b { left: 50%; top: var(--up); width: 15px; height: 17px; margin: -8.5px 0 0 -7px; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .rd-key.on b, .rd-key:active b { top: var(--down); }
 .rd-key.on b { clip-path: inset(1px 0); border-radius: 2px; }
-.rd-wheel { cursor: ew-resize; touch-action: none; background-repeat: no-repeat; }
+.rd-wheel { --turn: 0deg; cursor: ew-resize; touch-action: none; }
+.rd-title-plate { display: grid; place-items: center; font-weight: 700; letter-spacing: .04em; white-space: nowrap; color: #33291d; text-shadow: 0 .8px 0 rgba(255, 255, 255, .3); }
 .rd-knob { --turn: 0deg; touch-action: none; cursor: grab; }
 .rd-knob svg { inset: 0; width: 100%; height: 100%; }
 .rd-knob line { stroke: #3a2f22; stroke-width: 1; }
-.rd-knob > i { transform: rotate(var(--turn)); }
-.rd-knob > i::after { content: ""; position: absolute; left: 50%; top: 4%; width: 3px; height: 30%; margin-left: -1.5px; border-radius: 2px; background: #c5301d; box-shadow: 0 0 0 .6px rgba(40, 15, 5, .7); }
+.rd-knob > i, .rd-wheel > i { transform: rotate(var(--turn)); }
+.rd-knob > i::after, .rd-wheel > i::after { content: ""; position: absolute; left: 50%; top: 4%; width: 3px; height: 30%; margin-left: -1.5px; border-radius: 2px; background: #c5301d; box-shadow: 0 0 0 .6px rgba(40, 15, 5, .7); }
 .rd-switch span { display: grid; place-items: center; font-size: 8.5px; line-height: 1; font-weight: 800; letter-spacing: .03em; color: #33291d; white-space: nowrap; }
 .wide .rd-switch span { font-size: 10.5px; }
 
-/* Station keys */
-.rd-preset img { border-radius: 9px; object-fit: cover; filter: brightness(.78) saturate(.9); transition: transform .08s, filter .2s; }
-.rd-preset.on img, .rd-preset:active img { transform: var(--in); }
+/* Station keys: a coloured button (in the picture) and what's on. Dim when off, lit when picked. */
+.rd-preset img { border-radius: 5px; object-fit: cover; filter: brightness(.78) saturate(.9); transition: filter .2s; }
 .rd-preset.on img { filter: none; }
-.rd-preset span { display: none; }
-.wide .rd-preset span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding: 0 5px; box-sizing: border-box; font-size: 11.5px; line-height: 1.25; text-align: center; color: var(--screen-dim); }
-.wide .rd-preset.on span { color: var(--screen-text); }
+.rd-preset b, .rd-preset span, .rd-preset em { display: flex; align-items: center; white-space: nowrap; overflow: hidden; line-height: 1; font-style: normal; }
+.rd-preset b { font-size: 13px; color: var(--screen-text); }
+.rd-preset span { display: block; font-size: 11px; text-overflow: ellipsis; text-align: left; color: var(--screen-dim); }
+.rd-preset em { justify-content: flex-end; font-size: 10px; font-weight: 700; color: var(--screen-head); }
+.rd-preset.on span { color: #ffdc9c; }
+.rd-preset.on em { color: #ffd27a; }
+.wide .rd-preset img { border-radius: 8px; }
+.wide .rd-preset b { font-size: 22px; } .wide .rd-preset span { font-size: 17px; } .wide .rd-preset em { font-size: 15px; }
 
 /* What's on at every station, in the schedule sheet */
 .rd-h { margin: 14px 0 6px; font-size: 12px; letter-spacing: .1em; color: var(--screen-head); }

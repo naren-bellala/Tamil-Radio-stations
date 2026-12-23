@@ -22,8 +22,8 @@ class RadioStageTest {
 
     @Test fun `every part is on the picture`() {
         for (f in forms) {
-            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.logo, f.screen, f.play, f.rec, f.recDot, f.wheel, f.knob, f.knobCap, f.volumeCap) +
-                f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { listOf(it.box) + it.logo + it.text }
+            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelKnob, f.knob, f.knobCap, f.volumeCap) +
+                f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { listOf(it.box, it.button, it.logo, it.title, it.show, it.till) } + f.heads.map { it.box }
             for (b in all) assertTrue("${f.name} $b", b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.right <= f.w && b.bottom <= f.h)
         }
     }
@@ -37,7 +37,7 @@ class RadioStageTest {
 
     @Test fun `controls don't share space`() {
         for (f in forms) {
-            val hit = listOf(f.cog, f.dial, f.knob, f.wheel, f.rec) + f.switches.map { it.box } + f.keys.map { it.box }
+            val hit = listOf(f.cog, f.dial, f.knob, f.wheel, f.rec, f.play) + f.switches.map { it.box } + f.keys.map { it.box }
             for (i in hit.indices) for (j in 0 until i) {
                 val a = hit[i]; val b = hit[j]
                 val across = minOf(a.right, b.right) - maxOf(a.x, b.x); val down = minOf(a.bottom, b.bottom) - maxOf(a.y, b.y)
@@ -53,9 +53,10 @@ class RadioStageTest {
         }
     }
 
-    @Test fun `the wheel's pictures repeat every rib`() {
-        assertEquals(listOf(0, 1, 2, 3, 4, 0), listOf(0f, 1.1f, 2.1f, 3.1f, 4.1f, 5f).map { RadioMath.wheelFrame(it, 5f, 5) })
-        assertEquals(4, RadioMath.wheelFrame(-0.5f, 5f, 5))
-        assertEquals(RadioMath.wheelFrame(2.5f, 5f, 5), RadioMath.wheelFrame(-497.5f, 5f, 5))
+    @Test fun `a station's button, logo and lettering sit apart on its own row`() {
+        for (f in forms) for (k in f.keys) {
+            assertTrue(k.button.right < k.logo.x && k.logo.right < k.title.x && k.title.right < k.till.x && k.show.right < k.till.x)
+            for (b in listOf(k.button, k.logo, k.title, k.show, k.till)) assertTrue("${f.name} $b", b.x >= k.box.x && b.right <= k.box.right && b.y >= k.box.y - 2 && b.bottom <= k.box.bottom + 2)
+        }
     }
 }

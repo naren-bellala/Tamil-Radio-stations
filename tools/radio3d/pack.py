@@ -10,27 +10,22 @@ os.makedirs(os.path.join(res, "raw"), exist_ok=True)
 
 
 def pack(key, save):
-    L = G.LAYOUTS[key]; E = G.export(L); W, H = L["stage"]
+    L = G.LAYOUTS[key]; E = G.export(L)
     shot = lambda p: Image.open(os.path.join(work, f"{key}-{p}.png")).convert("RGBA")
-    off, on = shot("off"), shot("on"); s = off.width / W
+    off, on = shot("off"), shot("on"); s = off.width / E["w"]
     px = lambda r: tuple(round(v * s) for v in (r[0], r[1], r[0] + r[2], r[1] + r[3]))
     save("", off, 88)
     # Only the pieces that change are used from the "on" picture, so the rest is left empty.
     lit = Image.new("RGBA", on.size, (0, 0, 0, 0))
-    for r in [E["lamp"], E["play"], *([E["rec"]] if "rec" in E else []), *(q["box"] for q in E["keys"])]:
-        lit.paste(on.crop(px(r)), px(r)[:2])
-    # Switches fade out at their edges, so a neighbour's shadow isn't cut off in a line.
-    for q in E["switches"]:
-        x0, y0, x1, y1 = px(q["art"]); piece = on.crop((x0, y0, x1, y1)); soft = round(3 * s)
+    # Each fades out at its edges, so a neighbour's shadow or glow isn't cut off in a line.
+    for r in [E["lamp"], E["play"], *([E["rec"]] if "rec" in E else []), *(q["art"] for q in E["switches"]), *(q["box"] for q in E["keys"])]:
+        x0, y0, x1, y1 = px(r); piece = on.crop((x0, y0, x1, y1)); soft = round(1.5 * s)
         fade = Image.new("L", piece.size, 0)
         ImageDraw.Draw(fade).rectangle([soft, soft, piece.width - soft, piece.height - soft], fill=255)
         piece.putalpha(ImageChops.multiply(piece.getchannel("A"), fade.filter(ImageFilter.GaussianBlur(soft / 2))))
         lit.paste(piece, (x0, y0))
+    assert all(lit.crop(px(q["box"])).getchannel("A").getextrema()[1] for q in E["keys"]), "a station key has no lit picture"
     save("on", lit, 88)
-    box = px(E["wheel"]); frames = [shot(f"wheel{i}").crop(box) for i in range(G.WHEEL_FRAMES)]
-    strip = Image.new("RGB", (frames[0].width, frames[0].height * len(frames)))
-    for i, f in enumerate(frames): strip.paste(f.convert("RGB"), (0, i * f.height))
-    save("wheel", strip, 86)
     return E
 
 

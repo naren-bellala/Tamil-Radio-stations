@@ -47,7 +47,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
 
     interface Actions {
         fun pick(index: Int)           // a preset: tune in and play
-        fun tune(index: Int)           // the thumbwheel: like swiping the Modern carousel
+        fun tune(index: Int)           // the fine-tuning knob: like swiping the Modern carousel
         fun togglePlay()
         fun record()
         fun openSaved()
@@ -73,7 +73,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
 
     private var state: RadioState? = null
     private var shownStation = -1
-    /** Where the thumbwheel is heading while it's still being turned. */
+    /** Where the fine-tuning knob is heading while it's still being turned. */
     private var tuneTarget = -1
     private val commitTune = Runnable { if (tuneTarget >= 0) actions.tune(tuneTarget); tuneTarget = -1 }
     private var volumeMax = 15
@@ -96,23 +96,25 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
     private val noise = StaticNoise(act)
     /** The display's lines, each with its size on the phone and wide sets. */
     private val sizes = mutableListOf<Triple<TextView, Float, Float>>()
-    private val dStation = screenText(14f, 19f, Color.rgb(0xFF, 0xD3, 0x8A), bold = true)
-    private val dHead = screenText(8.5f, 10f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NOW ON AIR"; letterSpacing = 0.08f }
-    private val dShow = screenText(12.5f, 16f, RadioPaint.SCREEN_TEXT, lines = 2)
-    private val dNextHead = screenText(8.5f, 10f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NEXT"; letterSpacing = 0.08f }
-    private val dNext = screenText(12.5f, 16f, RadioPaint.SCREEN_TEXT)
-    private val dStatus = screenText(9.5f, 12f, RadioPaint.SCREEN_DIM)
+    private val dStation = screenText(14f, 22f, Color.rgb(0xFF, 0xD3, 0x8A), bold = true)
+    private val dHead = screenText(8.5f, 12f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NOW ON AIR"; letterSpacing = 0.08f }
+    private val dShow = screenText(12f, 19f, RadioPaint.SCREEN_TEXT, lines = 2)
+    private val dNextHead = screenText(8.5f, 12f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NEXT"; letterSpacing = 0.08f }
+    private val dNext = screenText(12f, 18f, RadioPaint.SCREEN_TEXT)
+    private val dStatus = screenText(9f, 14f, RadioPaint.SCREEN_DIM)
     /** The recorder: time and size while recording, then "saved" (tap to play) or what went wrong. */
-    private val counter = screenText(9.5f, 12f, Color.rgb(0xFF, 0xB2, 0x6A), bold = true)
+    private val counter = screenText(9f, 14f, Color.rgb(0xFF, 0xB2, 0x6A), bold = true)
     private val screen = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val bottomLine = LinearLayout(act)
+    /** The little window beside RECORD: how long the recording is. */
+    private val recTime = StageLabel(act, stage, "00:00", 14f, 22f, 0xff8a5a22.toInt()) { it.count }
     private val rec = PushButton(act, stage, record = true)
     private val play = PushButton(act, stage, record = false)
     private val tuning = TuningWheel(act, stage, ::stepTuning)
     private val volume = Knob(act, stage)
     private val volumeLabel = StageLabel(act, stage, "VOLUME", 8.5f, 10.5f) { it.volumeCap }
     private val switches = mutableMapOf<String, BatSwitch>()
-    private val keys = Stations.all.indices.map { StationKey(act, stage, it, Ui.logo(it)) }
+    private val keys = Stations.all.indices.map { StationKey(act, stage, it, Stations.all[it].title, Ui.logo(it)) }
     private val airRows = mutableListOf<AirRow>()
 
     // Slide-up panels (phone: schedule and tapes; wide screens: schedule).
@@ -167,8 +169,8 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
     private fun fillStage() = with(stage) {
         val ink = 0xff3a2609.toInt()
         put(onAir) { it.lamp }
-        put(StageLabel(act, this, "ON AIR", 7f, 8f, ink) { it.onAir }.quiet()) { it.onAir }
-        put(StageLabel(act, this, "சென்னை வானொலி", 19f, 26f, ink) { it.plateName }.apply { contentDescription = "Chennai Vanoli" }) { it.plateName }
+        put(StageLabel(act, this, "ON AIR", 7f, 10f, ink) { it.onAir }.quiet()) { it.onAir }
+        put(StageLabel(act, this, "சென்னை வானொலி", 16f, 26f, ink) { it.plateName }.apply { contentDescription = "Chennai Vanoli" }) { it.plateName }
         clock.apply {
             typeface = mono
             gravity = Gravity.CENTER
@@ -218,7 +220,14 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         put(StageLabel(act, this, "STOP / PLAY", 8.5f, 10.5f) { it.playCap }.quiet()) { it.playCap }
         put(StageLabel(act, this, "RECORD", 8.5f, 10.5f) { it.recCap }.quiet()) { it.recCap }
         put(StageLabel(act, this, "FINE TUNE", 8.5f, 10.5f) { it.wheelCap }.quiet()) { it.wheelCap }
+        put(StageLabel(act, this, "REC TIME", 8.5f, 10.5f) { it.countCap }.quiet()) { it.countCap }
+        put(recTime.quiet()) { it.count }
         put(volumeLabel.quiet()) { it.volumeCap }
+        for (i in 0 until forms.maxOf { it.heads.size }) {
+            val head = { f: StageForm -> f.heads.getOrNull(i) }
+            val text = forms.firstNotNullOf(head)
+            put(StageLabel(act, this, text.text, text.box.h * 0.72f, text.box.h * 0.72f) { head(it)?.box ?: text.box }.quiet()) { head(it)?.box }
+        }
         rec.contentDescription = "Record"
         rec.setOnClickListener { actions.record() }
         play.setOnClickListener { actions.togglePlay() }
@@ -255,11 +264,12 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
             val wide = form.wide
             for ((view, phone, large) in sizes) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, (if (wide) large else phone) * scale)
             updateTag.setTextSize(TypedValue.COMPLEX_UNIT_PX, 10.5f * scale)
-            val side = ((if (wide) 14 else 9) * scale).toInt()
-            screen.setPadding(side, (5 * scale).toInt(), side, (3 * scale).toInt())
-            for (head in listOf(dHead, dNextHead)) (head.layoutParams as MarginLayoutParams).topMargin = (3 * scale).toInt()
-            counter.setPadding(side, (3 * scale).toInt(), 0, (3 * scale).toInt())
-            Ui.round(logo, 11 * scale)
+            val side = ((if (wide) 15 else 10) * scale).toInt()
+            dNext.maxLines = if (wide) 2 else 1
+            screen.setPadding(side, ((if (wide) 11 else 4) * scale).toInt(), side, ((if (wide) 8 else 2) * scale).toInt())
+            for (head in listOf(dHead, dNextHead)) (head.layoutParams as MarginLayoutParams).topMargin = ((if (wide) 9f else 1.5f) * scale).toInt()
+            counter.setPadding(side, ((if (wide) 3 else 1) * scale).toInt(), 0, ((if (wide) 3 else 1) * scale).toInt())
+            Ui.round(logo, form.logo.w * 0.18f * scale)
         }
     }
 
@@ -316,7 +326,9 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
             val on = i == s.selected
             val now = Stations.subtitleNow(Stations.all[i])
             key.latched = on
-            key.show = Schedule.current(Stations.all[i].id)?.name ?: "Live"
+            val show = Schedule.current(Stations.all[i].id)
+            key.show = show?.name ?: "Live"
+            key.till = if (on && s.live) "ON AIR" else show?.let(Schedule::endLabel).orEmpty()
             key.contentDescription = "${Stations.all[i].title}, $now" + if (on) ", selected" else ""
         }
         if (scheduleSheet.visibility == VISIBLE) updateSchedule(s)
@@ -327,6 +339,9 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         val time = Recording.duration(Recorder.elapsedMs)
         val size = Recording.size(Recorder.bytes)
         val saved = Recorder.lastSaved
+        val running = Recorder.state != Recorder.State.IDLE
+        recTime.text = if (running) time else "00:00"
+        recTime.color = if (running) 0xffffb84a.toInt() else 0xff8a5a22.toInt()
         when (Recorder.state) {
             Recorder.State.RECORDING -> {
                 recBlink = !recBlink

@@ -51,6 +51,7 @@ object RadioPaint {
 class StageLabel(context: Context, stage: RadioStage, text: String, private val size: Float, private val wideSize: Float,
                  color: Int = 0xff33291d.toInt(), private val box: (StageForm) -> Box) : StagePart(context, stage) {
     var text = text; set(v) { if (field != v) { field = v; invalidate() } }
+    var color = color; set(v) { if (field != v) { field = v; paint.color = v; invalidate() } }
     private val paint = RadioPaint.text(1f, size, color).apply { letterSpacing = 0.05f; setShadowLayer(0.6f, 0f, 0.6f, 0x66FFF4D6) }
 
     override fun drawPart(c: Canvas) {
@@ -159,28 +160,24 @@ class BatSwitch(context: Context, stage: RadioStage, private val index: Int, pri
     override fun drawPart(c: Canvas) {
         val sw = form.switches[index]
         if (pos > 0f) stage.drawOn(c, sw.art, pos)
-        val lines = listOfNotNull(label, sub)
-        val size = if (form.wide) 10.5f else 8f
-        val step = min(size * 1.05f, sw.label.h / lines.size)
-        var y = sw.label.cy - step * (lines.size - 1) / 2 + size * 0.36f
-        lines.forEachIndexed { i, line ->
-            val p = if (sub != null && i == lines.lastIndex) subPaint else labelPaint
-            p.textSize = size
-            p.textSize = size * min(1f, (sw.label.w - 3) / p.measureText(line))
-            c.drawText(line, sw.label.cx, y, p)
-            y += step
-        }
+        // What's set goes beside the name: "SLEEP 29m", "CAST ON".
+        val line = listOfNotNull(label, sub).joinToString(" ")
+        val p = if (sub != null) subPaint else labelPaint
+        p.textSize = if (form.wide) 10.5f else 8.5f
+        p.textSize *= min(1f, (sw.label.w - 3) / p.measureText(line))
+        c.drawText(line, sw.label.cx, sw.label.cy + p.textSize * 0.36f, p)
     }
 }
 
-/** A station's key: its logo, pressed in and lit while it's the one tuned; the wide set's also say what's on. */
-class StationKey(context: Context, stage: RadioStage, private val index: Int, private val logo: Bitmap) : StagePart(context, stage) {
+/** A station's key: a coloured button that's dim until it's picked, then stays pressed in and lit; beside it, what's on. */
+class StationKey(context: Context, stage: RadioStage, private val index: Int, private val title: String, private val logo: Bitmap) : StagePart(context, stage) {
     var latched = false; set(v) { if (field != v) { field = v; invalidate() } }
-    var show = ""; set(v) { if (field != v) { field = v; lines = null; invalidate() } }
-    private var lines: List<String>? = null
+    var show = ""; set(v) { if (field != v) { field = v; invalidate() } }
+    /** When the show ends, or "ON AIR" while it's this one playing. */
+    var till = ""; set(v) { if (field != v) { field = v; invalidate() } }
     private val art = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.BitmapShader(logo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 }
-    private val text = android.text.TextPaint(RadioPaint.text(1f, 11.5f, RadioPaint.SCREEN_TEXT, bold = false))
+    private val text = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val matrix = android.graphics.Matrix()
 
     init { isClickable = true; isFocusable = true }
@@ -195,29 +192,30 @@ class StationKey(context: Context, stage: RadioStage, private val index: Int, pr
 
     override fun drawPart(c: Canvas) {
         val k = form.keys.getOrNull(index) ?: return
-        val down = latched || isPressed
-        if (down) stage.drawOn(c, k.box)
-        val b = k.logo[if (down) 1 else 0]
+        if (latched || isPressed) stage.drawOn(c, k.box)
+        val b = k.logo; val round = if (form.wide) 8f else 5f
         val fill = maxOf(b.w / logo.width, b.h / logo.height)
         matrix.setScale(fill, fill)
         matrix.postTranslate(b.cx - logo.width * fill / 2, b.cy - logo.height * fill / 2)
         art.shader.setLocalMatrix(matrix)
-        c.drawRoundRect(b.x, b.y, b.right, b.bottom, 9f, 9f, art)
-        if (!latched) c.drawRoundRect(b.x, b.y, b.right, b.bottom, 9f, 9f, shade)
-        val t = k.text.getOrNull(if (down) 1 else 0) ?: return
-        text.color = if (latched) RadioPaint.SCREEN_TEXT else RadioPaint.SCREEN_DIM
-        val all = lines ?: wrap(show, t.w - 10).also { lines = it }
-        var y = t.y + 10
-        for (line in all) { c.drawText(line, t.cx, y, text); y += 14f }
+        c.drawRoundRect(b.x, b.y, b.right, b.bottom, round, round, art)
+        if (!latched) c.drawRoundRect(b.x, b.y, b.right, b.bottom, round, round, shade)
+        val wide = form.wide
+        write(c, title, k.title, if (wide) 22f else 13f, RadioPaint.SCREEN_TEXT, bold = true)
+        write(c, show, k.show, if (wide) 17f else 11f, if (latched) 0xffffdc9c.toInt() else RadioPaint.SCREEN_DIM)
+        write(c, till, k.till, if (wide) 15f else 10f, if (latched) 0xffffd27a.toInt() else RadioPaint.SCREEN_HEAD, bold = true, right = true)
     }
 
-    /** At most two lines, the second cut short with "…". */
-    private fun wrap(s: String, width: Float): List<String> {
-        val words = s.split(" ")
-        var n = words.size
-        while (n > 1 && text.measureText(words.take(n).joinToString(" ")) > width) n--
-        val cut = { v: String -> android.text.TextUtils.ellipsize(v, text, width, android.text.TextUtils.TruncateAt.END).toString() }
-        return listOf(cut(words.take(n).joinToString(" ")), cut(words.drop(n).joinToString(" "))).filter { it.isNotEmpty() }
+    /** One line in [b], shrunk a little to fit and then cut short with "…". */
+    private fun write(c: Canvas, s: String, b: Box, size: Float, color: Int, bold: Boolean = false, right: Boolean = false) {
+        if (s.isEmpty()) return
+        text.color = color
+        text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        text.textAlign = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
+        text.textSize = size
+        text.textSize = size * (b.w / text.measureText(s)).coerceIn(0.85f, 1f)
+        val line = android.text.TextUtils.ellipsize(s, text, b.w, android.text.TextUtils.TruncateAt.END).toString()
+        c.drawText(line, if (right) b.right else b.x, b.cy + size * 0.36f, text)
     }
 }
 
@@ -288,17 +286,22 @@ class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
             c.rotate(9f, base.cx, base.cy)
         }
         c.restore()
-        val cap = form.knobCap; val reach = cap.w / 2
-        c.save()
-        c.rotate(angle, cap.cx, cap.cy)
-        paint.strokeCap = Paint.Cap.ROUND
-        for ((w, color) in listOf(4f to 0xb0280f05.toInt(), 2.8f to 0xffc5301d.toInt())) {
-            paint.strokeWidth = w; paint.color = color
-            c.drawLine(cap.cx, cap.cy - reach * 0.88f, cap.cx, cap.cy - reach * 0.4f, paint)
-        }
-        paint.strokeCap = Paint.Cap.BUTT
-        c.restore()
+        drawKnobMark(c, form.knobCap, angle)
     }
+}
+
+private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+
+/** The red mark on a knob's [cap], turned by [angle] degrees. */
+internal fun drawKnobMark(c: Canvas, cap: Box, angle: Float) {
+    val reach = cap.w / 2
+    c.save()
+    c.rotate(angle, cap.cx, cap.cy)
+    for ((w, color) in listOf(4f to 0xb0280f05.toInt(), 2.8f to 0xffc5301d.toInt())) {
+        markPaint.strokeWidth = w; markPaint.color = color
+        c.drawLine(cap.cx, cap.cy - reach * 0.84f, cap.cx, cap.cy - reach * 0.4f, markPaint)
+    }
+    c.restore()
 }
 
 /** The small knob with a cog on its cap: opens Settings when tapped. */
@@ -410,7 +413,7 @@ class Dial(context: Context, stage: RadioStage, private val names: List<String>,
     }
 
     override fun drawPart(c: Canvas) {
-        val b = form.dial; val big = if (form.wide) 1.4f else 1f
+        val b = form.dial
         rect.set(b.x, b.y, b.right, b.bottom)
         val sx = b.x; val sw = b.w
         val nx = sx + sw * pos.coerceIn(0f, 1f)
@@ -420,13 +423,13 @@ class Dial(context: Context, stage: RadioStage, private val names: List<String>,
             c.drawRoundRect(rect, 6f, 6f, paint)
             paint.shader = null
         }
-        val line = b.y + b.h * 0.64f
+        val line = b.y + b.h * 0.65f
         paint.color = RadioPaint.INK
         paint.strokeWidth = 0.9f
         val divisions = (names.size + 1) * 8
         for (i in 0..divisions) {
             val x = sx + sw * i / divisions
-            c.drawLine(x, line, x, line - b.h * (if (i % 4 == 0) 0.2f else 0.12f), paint)
+            c.drawLine(x, line, x, line - b.h * (if (i % 4 == 0) 0.18f else 0.11f), paint)
         }
         c.drawLine(sx, line, sx + sw, line, paint)
         if (pos >= 0) {
@@ -434,15 +437,15 @@ class Dial(context: Context, stage: RadioStage, private val names: List<String>,
             paint.color = 0x40421a00; c.drawLine(nx + 2, b.y, nx + 2, b.bottom, paint)
             paint.color = 0xffc92a1a.toInt(); c.drawLine(nx, b.y, nx, b.bottom, paint)
         }
-        freqPaint.textSize = 15f * big; namePaint.textSize = 9.5f * big; endPaint.textSize = 8.5f * (if (form.wide) 1.3f else 1f)
+        freqPaint.textSize = if (form.wide) 21f else 13f; namePaint.textSize = if (form.wide) 13f else 8.5f; endPaint.textSize = if (form.wide) 11f else 8f
         endPaint.textAlign = Paint.Align.LEFT; c.drawText("87.5", b.x + 6, b.y + 3 + endPaint.textSize, endPaint)
         endPaint.textAlign = Paint.Align.RIGHT; c.drawText("108", b.right - 6, b.y + 3 + endPaint.textSize, endPaint)
-        c.drawText("MHz", b.right - 6, b.bottom - 5, endPaint)
+        c.drawText("MHz", b.right - 6, b.bottom - (if (form.wide) 5 else 3), endPaint)
         for (i in names.indices) {
             val x = sx + sw * RadioMath.stopFraction(i, names.size)
-            c.drawText(freqs[i], x, b.y + 3 + freqPaint.textSize, freqPaint)
+            c.drawText(freqs[i], x, b.y + 1 + freqPaint.textSize, freqPaint)
             namePaint.color = if (i == slot) 0xffa3230f.toInt() else RadioPaint.INK_SOFT
-            c.drawText(names[i], x, b.bottom - 5, namePaint)
+            c.drawText(names[i], x, b.bottom - (if (form.wide) 5 else 3), namePaint)
         }
     }
 }

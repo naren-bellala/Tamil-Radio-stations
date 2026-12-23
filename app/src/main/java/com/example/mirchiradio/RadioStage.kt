@@ -23,15 +23,14 @@ data class Box(val x: Float, val y: Float, val w: Float, val h: Float) {
 /** One set (phone or wide): its size, and where tools/radio3d put each part on it. */
 class StageForm(val name: String, o: JSONObject) {
     class Switch(val name: String, val box: Box, val art: Box, val label: Box)
-    /** A station key: its place, and its logo (and text, on the wide set) when up [0] and pressed in [1]. */
-    class Key(val box: Box, val logo: List<Box>, val text: List<Box>)
+    /** A station key: the whole row, its coloured [button], and where its logo and lettering go. */
+    class Key(val box: Box, val button: Box, val logo: Box, val title: Box, val show: Box, val till: Box)
+    class Heading(val text: String, val box: Box)
 
     val w = o.getDouble("w").toFloat()
     val h = o.getDouble("h").toFloat()
     val roomW = o.getJSONArray("room").getDouble(0).toFloat()
     val roomH = o.getJSONArray("room").getDouble(1).toFloat()
-    val wheelFrames = o.getInt("wheelFrames")
-    val wheelPitch = o.getDouble("wheelPitch").toFloat()
     val knobRadius = o.getDouble("knobRadius").toFloat()
     val plateName = box(o, "name"); val clock = box(o, "clock"); val lamp = box(o, "lamp"); val onAir = box(o, "onAir")
     val cog = box(o, "cog"); val tag = box(o, "tag")
@@ -39,16 +38,19 @@ class StageForm(val name: String, o: JSONObject) {
     val logo = box(o, "logo"); val screen = box(o, "screen")
     val play = box(o, "play"); val playFace = boxes(o.getJSONArray("playFace")); val playCap = box(o, "playCap")
     val rec = box(o, "rec"); val recDot = box(o, "recDot"); val recCap = box(o, "recCap")
-    val wheel = box(o, "wheel"); val wheelCap = box(o, "wheelCap")
+    val count = box(o, "count"); val countCap = box(o, "countCap")
+    val wheel = box(o, "wheel"); val wheelCap = box(o, "wheelCap"); val wheelKnob = box(o, "wheelKnob")
     val knob = box(o, "knob"); val knobCap = box(o, "knobCap"); val volumeCap = box(o, "volumeCap")
     val switches = o.getJSONArray("switches").let { a ->
         List(a.length()) { i -> a.getJSONObject(i).let { Switch(it.getString("name"), box(it, "box"), box(it, "art"), box(it, "label")) } }
     }
     val keys = o.getJSONArray("keys").let { a ->
         List(a.length()) { i ->
-            a.getJSONObject(i).let { Key(box(it, "box"), boxes(it.getJSONArray("logo")), it.optJSONArray("text")?.let(::boxes).orEmpty()) }
+            a.getJSONObject(i).let { Key(box(it, "box"), box(it, "button"), box(it, "logo"), box(it, "title"), box(it, "show"), box(it, "till")) }
         }
     }
+    /** The panels' titles (the wide set only). */
+    val heads = o.getJSONArray("heads").let { a -> List(a.length()) { i -> a.getJSONObject(i).let { Heading(it.getString("text"), box(it, "box")) } } }
     val wide get() = name == "wide"
 
     companion object {
@@ -66,7 +68,7 @@ class StageForm(val name: String, o: JSONObject) {
  * shows its own piece of the second one ([drawOn]).
  */
 class RadioStage(context: Context) : ViewGroup(context) {
-    private val forms = StageForm.parse(resources.openRawResource(R.raw.radio_stage).use { it.readBytes().decodeToString() })
+    val forms = StageForm.parse(resources.openRawResource(R.raw.radio_stage).use { it.readBytes().decodeToString() })
     var form = forms[0]; private set
     /** Screen pixels per picture pixel, and where the picture starts in this view. */
     var scale = 1f; private set
@@ -78,7 +80,6 @@ class RadioStage(context: Context) : ViewGroup(context) {
     private var loaded: String? = null
     private lateinit var off: Bitmap
     private lateinit var on: Bitmap
-    private lateinit var wheel: Bitmap
     private var room: Bitmap? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val src = Rect()
@@ -121,14 +122,10 @@ class RadioStage(context: Context) : ViewGroup(context) {
     private fun load() {
         if (loaded == form.name) return
         loaded = form.name
-        fun read(id: Int, solid: Boolean = false) = BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply {
-            inScaled = false
-            if (solid) inPreferredConfig = Bitmap.Config.RGB_565
-        })
+        fun read(id: Int) = BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })
         val wide = form.wide
         off = read(if (wide) R.drawable.radio_wide else R.drawable.radio_phone)
         on = read(if (wide) R.drawable.radio_wide_on else R.drawable.radio_phone_on)
-        wheel = read(if (wide) R.drawable.radio_wide_wheel else R.drawable.radio_phone_wheel, solid = true)
         room = read(if (wide) R.drawable.radio_wide_room else R.drawable.radio_phone_room)
     }
 
@@ -157,16 +154,6 @@ class RadioStage(context: Context) : ViewGroup(context) {
         src.set((b.x * k).toInt() + 1, (b.y * k).toInt() + 1, (b.right * k).toInt() - 1, (b.bottom * k).toInt() - 1)
         dst.set(src.left / k, src.top / k, src.right / k, src.bottom / k)
         c.drawBitmap(on, src, dst, paint)
-    }
-
-    /** Draws the thumbwheel turned by [travel] picture pixels. */
-    fun drawWheel(c: Canvas, travel: Float) {
-        val frame = RadioMath.wheelFrame(travel, form.wheelPitch, form.wheelFrames)
-        val h = wheel.height / form.wheelFrames
-        paint.alpha = 255
-        src.set(0, h * frame, wheel.width, h * (frame + 1))
-        dst.set(form.wheel.x, form.wheel.y, form.wheel.right, form.wheel.bottom)
-        c.drawBitmap(wheel, src, dst, paint)
     }
 }
 

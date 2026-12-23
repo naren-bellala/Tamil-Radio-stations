@@ -134,9 +134,10 @@
   <span class="rd-cap" id="rdPlayCap">STOP / PLAY</span>
   <button class="rd-key" id="rdPlay"><i class="rd-on"></i><b></b></button>
   <span class="rd-cap" id="rdTuneCap">FINE TUNE</span>
-  <div class="rd-wheel" id="rdWheel" tabindex="0" role="slider" aria-label="Fine tuning. Slide left or right, or tap either end, to change station"></div>
+  <div class="rd-wheel" id="rdWheel" tabindex="0" role="slider" aria-label="Fine tuning. Slide left or right, or tap either side, to change station"><i></i></div>
   <div class="rd-knob" id="rdKnob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><svg aria-hidden="true"></svg><i></i></div>
   <span class="rd-cap" id="rdVolCap">VOLUME</span>
+  <div id="rdHeads"></div>
   <div id="rdSwitches"></div>
   <div id="rdPresets" role="group" aria-label="Station keys"></div>
 </div>
@@ -191,9 +192,9 @@
     APP.tune(Number(b.dataset.i));
   }));
 
-  // Station keys: the picked one stays pressed in, with its lamp lit.
+  // Station keys: the picked one's coloured button stays pressed in, and lit.
   const presets = STATIONS.map((s, i) => {
-    const b = el("button", "rd-preset", `<i class="rd-on"></i><img alt="" src="${s.logo}" draggable="false"><span></span>`);
+    const b = el("button", "rd-preset", `<i class="rd-on"></i><img alt="" src="${s.logo}" draggable="false"><b>${s.title}</b><span></span><em></em>`);
     b.addEventListener("click", () => { sound("clunk"); buzz(); APP.pick(i); });
     q("rdPresets").appendChild(b);
     return b;
@@ -231,30 +232,26 @@
   q("rdPlay").addEventListener("click", () => { sound("clunk"); buzz(); $("play").click(); });
   q("rdCog").addEventListener("click", () => { sound("key"); buzz(); openSettings(); });
 
-  // FINE TUNE: drag the ribbed wheel (one station per 40px), or tap either end.
+  // FINE TUNE: slide across the knob (one station per 40px), or tap either side of it.
   const wheel = q("rdWheel");
   let drag = null;
-  let ribs = 0;
-  // The wheel's pictures show one rib's travel, so any distance is one of them.
-  function showRibs() {
-    if (!fit) return;
-    const f = part.wheelFrames, p = part.wheelPitch, phase = ((ribs / fit.scale) % p + p) % p;
-    wheel.style.backgroundPosition = `0 ${Math.floor(phase / p * f) / (f - 1) * 100}%`;
-  }
+  let turned = 0;   // degrees
+  const turnKnob = (d) => { turned += d; wheel.style.setProperty("--turn", `${turned.toFixed(1)}deg`); };
   const stepBy = (d) => {
     const next = L.radioStep(order, APP.state().selected, d);
     if (next !== APP.state().selected) { sound("tick"); buzz(); APP.tune(next); }
   };
+  const nudge = (d) => { turnKnob(d * L.TUNE_TURN); stepBy(d); };
   wheel.addEventListener("pointerdown", (e) => {
-    drag = { x: e.clientX, used: 0, moved: 0 };
+    drag = { x: e.clientX, dx: 0, used: 0, moved: 0 };
     wheel.setPointerCapture(e.pointerId);
   });
   wheel.addEventListener("pointermove", (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x;
     drag.moved = Math.max(drag.moved, Math.abs(dx));
-    ribs += e.movementX || 0;
-    showRibs();
+    turnKnob((dx - drag.dx) / L.DETENT * L.TUNE_TURN);
+    drag.dx = dx;
     const steps = L.tuneSteps(dx) - drag.used;
     if (steps) { drag.used += steps; stepBy(Math.sign(steps)); }
   });
@@ -262,7 +259,7 @@
     if (!drag) return;
     if (drag.moved < 6) {
       const r = wheel.getBoundingClientRect();
-      stepBy(e.clientX < r.left + r.width / 2 ? -1 : 1);
+      nudge(e.clientX < r.left + r.width / 2 ? -1 : 1);
     }
     drag = null;
   };
@@ -270,7 +267,7 @@
   wheel.addEventListener("pointercancel", () => { drag = null; });
   wheel.addEventListener("keydown", (e) => {
     const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
-    if (d) { e.preventDefault(); stepBy(d); }
+    if (d) { e.preventDefault(); nudge(d); }
   });
 
   // Volume knob: turn it like a real one, or use the arrow keys.
@@ -391,6 +388,7 @@
     const next = $("next").textContent;
     q("rdNext").textContent = next.replace(/^Next:\s*/i, "");
     q("rdNextHead").hidden = !next;
+    if (fit) fitText();
     q("rdStatus").textContent = $("status").textContent;
     const play = q("rdPlay");
     play.classList.toggle("on", st.wantPlaying);
@@ -401,6 +399,7 @@
       key.classList.toggle("on", on);
       key.setAttribute("aria-pressed", String(on));
       key.querySelector("span").textContent = show ? show.name : "Live";
+      key.querySelector("em").textContent = on && live ? "ON AIR" : till;
       key.setAttribute("aria-label", `${x.title}${show ? `: ${show.name}, ${till}` : ""}`);
       row.classList.toggle("on", on);
       row.querySelector(".rd-ps").textContent = show ? `${show.name}${show.rj ? ` · ${show.rj}` : ""}` : "Chennai · Live";
@@ -419,7 +418,7 @@
   /** Shows the "on" picture's piece for `r`, inside a box placed at `box`. */
   const litPiece = (e, r, box) => {
     place(e, [r[0] - box[0], r[1] - box[1], r[2], r[3]]);
-    e.style.background = `url(radio/${fit.form}-on.webp?v=2) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
+    e.style.background = `url(radio/${fit.form}-on.webp?v=3) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
   };
   /** Shrinks text until it fits its box, never cut off. */
   function shrink(e, max, min) {
@@ -430,8 +429,8 @@
   function build() {
     const P = part, wide = fit.form === "wide";
     root.classList.toggle("wide", wide);
-    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=2`;
-    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=2`;
+    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=3`;
+    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=3`;
     const stage = root.querySelector(".rd-stage");
     stage.style.width = `${P.w}px`; stage.style.height = `${P.h}px`;
     litPiece(q("rdLamp"), P.lamp, [0, 0]);
@@ -451,8 +450,8 @@
     litPiece(play.querySelector(".rd-on"), P.play, P.play);
     P.playFace.forEach((r, i) => play.style.setProperty(i ? "--down" : "--up", `${r[1] + r[3] / 2 - P.play[1]}px`));
     place(wheel, P.wheel);
-    wheel.style.backgroundImage = `url(radio/${fit.form}-wheel.webp?v=2)`;
-    wheel.style.backgroundSize = `100% ${P.wheelFrames * 100}%`;
+    place(wheel.querySelector("i"), [P.wheelKnob[0] - P.wheel[0], P.wheelKnob[1] - P.wheel[1], P.wheelKnob[2], P.wheelKnob[3]]);
+    q("rdHeads").replaceChildren(...P.heads.map((t) => { const e = el("span", "rd-title-plate", t.text); place(e, t.box); e.style.fontSize = `${t.box[3] * 0.72}px`; return e; }));
     // The knob: a scale round its base, and a mark on its cap (which stands nearer, so it's drawn apart).
     place(knob, P.knob);
     const c = P.knob[2] / 2;
@@ -475,10 +474,7 @@
       if (!b) return;
       place(b, k.box);
       litPiece(b.querySelector(".rd-on"), k.box, k.box);
-      place(b.querySelector("img"), [k.logo[0][0] - k.box[0], k.logo[0][1] - k.box[1], k.logo[0][2], k.logo[0][3]]);
-      const d = k.logo[1];
-      b.style.setProperty("--in", `translate(${d[0] + d[2] / 2 - k.logo[0][0] - k.logo[0][2] / 2}px, ${d[1] + d[3] / 2 - k.logo[0][1] - k.logo[0][3] / 2}px) scale(${d[2] / k.logo[0][2]})`);
-      if (k.text) place(b.querySelector("span"), [k.text[0][0] - k.box[0], k.text[0][1] - k.box[1], k.text[0][2], k.text[0][3]]);
+      for (const [tag, r] of [["img", k.logo], ["b", k.title], ["span", k.show], ["em", k.till]]) place(b.querySelector(tag), [r[0] - k.box[0], r[1] - k.box[1], r[2], r[3]]);
     });
   }
   function layout() {
@@ -495,11 +491,11 @@
     root.querySelector(".rd-stage").style.transform = `translate(${x}px, ${y}px) scale(${sc})`;
     place(root.querySelector(".rd-room"), [x - part.w * sc * (part.room[0] - 1) / 2, y - part.h * sc * (part.room[1] - 1) / 2, part.w * sc * part.room[0], part.h * sc * part.room[1]]);
     fitText();
-    showRibs();
   }
   function fitText() {
-    shrink(root.querySelector(".rd-name"), fit.form === "wide" ? 26 : 19, 9);
-    shrink(clockText, fit.form === "wide" ? 15 : 12, 7);
+    shrink(root.querySelector(".rd-name"), fit.form === "wide" ? 26 : 16, 9);
+    shrink(clockText, fit.form === "wide" ? 21 : 12, 7);
+    if (fit.form !== "wide") shrink(q("rdNext"), 12, 10); else q("rdNext").style.fontSize = "";
   }
   window.addEventListener("resize", layout);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);

@@ -205,7 +205,8 @@
   // ---- Radio look (mirrors RadioMath.kt and RadioSounds.kt) ----
 
   const SWEEP = 270;   // the volume knob turns -135° .. +135°
-  const DETENT = 40;   // px of thumbwheel travel per station
+  const DETENT = 40;      // px of sliding per station
+  const TUNE_TURN = 45;   // degrees the fine-tuning knob turns per station
 
   /** The station's frequency: the last number in its name ("Suryan 93.5 FM" → 93.5). */
   function frequency(title) {
@@ -300,7 +301,7 @@
   }
 
   const api = { frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
-    THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
+    THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, TUNE_TURN, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;
 })(this);

@@ -4,8 +4,9 @@ import kotlin.math.roundToInt
 
 /** The Radio look's dial and knobs, as numbers (kept apart from the drawing so it can be tested). */
 object RadioMath {
-    /** Horizontal thumbwheel travel in dp per station. */
+    /** How far a finger slides across the fine-tuning knob per station (dp), and how far that turns it (degrees). */
     const val DETENT = 40f
+    const val TUNE_TURN = 45f
     /** How far the volume knob turns, end to end (-135° to +135°). */
     const val SWEEP = 270f
 
@@ -52,8 +53,4 @@ object RadioMath {
         val reach = Math.toDegrees(kotlin.math.asin((w * 0.4f / radius).coerceAtMost(1f).toDouble())).toFloat()
         return MeterShape(pivot, radius, minOf(46f, reach))
     }
-
-    /** Which of the thumbwheel's [frames] pictures (one rib's travel, [pitch]) shows it turned by [travel]. */
-    fun wheelFrame(travel: Float, pitch: Float, frames: Int): Int =
-        (travel.mod(pitch) / pitch * frames).toInt().coerceIn(0, frames - 1)
 }
