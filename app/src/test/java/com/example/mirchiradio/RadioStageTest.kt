@@ -22,7 +22,7 @@ class RadioStageTest {
 
     @Test fun `every part is on the picture`() {
         for (f in forms) {
-            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelKnob, f.knob, f.knobCap, f.volumeCap) +
+            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeCap) +
                 f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { listOf(it.box, it.button, it.logo, it.title, it.show, it.till) } + f.heads.map { it.box }
             for (b in all) assertTrue("${f.name} $b", b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.right <= f.w && b.bottom <= f.h)
         }
@@ -37,13 +37,18 @@ class RadioStageTest {
 
     @Test fun `controls don't share space`() {
         for (f in forms) {
-            val hit = listOf(f.cog, f.dial, f.knob, f.wheel, f.rec, f.play) + f.switches.map { it.box } + f.keys.map { it.box }
+            val hit = listOf(f.cog, f.dial, f.knob, f.wheelHit, f.rec, f.play) + f.switches.map { it.box } + f.keys.map { it.box }
             for (i in hit.indices) for (j in 0 until i) {
                 val a = hit[i]; val b = hit[j]
                 val across = minOf(a.right, b.right) - maxOf(a.x, b.x); val down = minOf(a.bottom, b.bottom) - maxOf(a.y, b.y)
                 assertTrue("${f.name} $a $b", across <= 3f || down <= 3f)
             }
         }
+    }
+
+    @Test fun `the tuning knob and its mark are inside the area that rolls it`() {
+        for (f in forms) for (b in listOf(f.wheel, f.tuneMark))
+            assertTrue("${f.name} $b", b.x >= f.wheelHit.x && b.y >= f.wheelHit.y && b.right <= f.wheelHit.right + 0.1f && b.bottom <= f.wheelHit.bottom)
     }
 
     @Test fun `a meter's scale stays in its window`() {

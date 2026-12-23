@@ -13,7 +13,13 @@ no switches for things the app can't do.
 tall one stacks the same parts for upright phones. The brass tube, knobs, switches, handle and aerial are the
 CAD model's meshes (`parts.npz`); the case, panels, dial, keys and speaker are rebuilt to its sizes and colours.
 Kept as it was, at the user's request: each station's coloured button is dim when off, and stays pressed in and
-lit when picked. The thumbwheel became a knob with the same gestures, and RECORD has a time counter.
+lit when picked. RECORD has a time counter.
+
+**Android only from here (at the user's request; the web player keeps the look above):** tuning moves to the ribbed
+knob on the right side, on both sets, and is rolled up and down. What shows it turns: its ribs move under the finger;
+"▲ TUNE ▼" is on the case beside it, with the arrow lit the way it turns; and until it's been used once, it rolls a
+little by itself when the radio opens. The volume knob takes the old tuning knob's place, the speaker is wider, and
+Big FM's button is square like the rest.
 
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.

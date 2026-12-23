@@ -45,4 +45,9 @@ class RadioMathTest {
         assertEquals(0, RadioMath.volumeFromAngle(-500f, 15))
         assertEquals(15, RadioMath.volumeFromAngle(500f, 15))
     }
+
+    @Test fun `the tuning knob's pictures repeat every rib, both ways`() {
+        assertEquals(listOf(0, 1, 5, 0), listOf(0f, 1.5f, 5.5f, 6f).map { RadioMath.wheelFrame(it, 6f, 6) })
+        assertEquals(5, RadioMath.wheelFrame(-0.5f, 6f, 6))
+    }
 }

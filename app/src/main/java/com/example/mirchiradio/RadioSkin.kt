@@ -47,7 +47,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
 
     interface Actions {
         fun pick(index: Int)           // a preset: tune in and play
-        fun tune(index: Int)           // the fine-tuning knob: like swiping the Modern carousel
+        fun tune(index: Int)           // the tuning knob: like swiping the Modern carousel
         fun togglePlay()
         fun record()
         fun openSaved()
@@ -73,7 +73,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
 
     private var state: RadioState? = null
     private var shownStation = -1
-    /** Where the fine-tuning knob is heading while it's still being turned. */
+    /** Where the tuning knob is heading while it's still being turned. */
     private var tuneTarget = -1
     private val commitTune = Runnable { if (tuneTarget >= 0) actions.tune(tuneTarget); tuneTarget = -1 }
     private var volumeMax = 15
@@ -219,7 +219,6 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
 
         put(StageLabel(act, this, "STOP / PLAY", 8.5f, 10.5f) { it.playCap }.quiet()) { it.playCap }
         put(StageLabel(act, this, "RECORD", 8.5f, 10.5f) { it.recCap }.quiet()) { it.recCap }
-        put(StageLabel(act, this, "FINE TUNE", 8.5f, 10.5f) { it.wheelCap }.quiet()) { it.wheelCap }
         put(StageLabel(act, this, "REC TIME", 8.5f, 10.5f) { it.countCap }.quiet()) { it.countCap }
         put(recTime.quiet()) { it.count }
         put(volumeLabel.quiet()) { it.volumeCap }
@@ -233,7 +232,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         play.setOnClickListener { actions.togglePlay() }
         put(rec) { it.rec }
         put(play) { it.play }
-        put(tuning) { it.wheel }
+        put(tuning) { it.wheelHit }
         volume.onTurn = { d -> turnVolume(d) }
         volume.onTap = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
         put(volume) { it.knob }
@@ -396,7 +395,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         }
         val pct = volumeLevel * 100 / volumeMax
         levelMeter.indicate(volumeLevel.toFloat() / volumeMax, "$pct percent")
-        volumeLabel.text = "VOLUME $pct%"
+        volumeLabel.text = "VOLUME\n$pct%"
         volume.contentDescription = "Volume $pct percent"
     }
 
@@ -449,7 +448,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         }
     }
 
-    /** Moves the needle now; tells the player once the wheel has rested for a moment. */
+    /** Moves the needle now; tells the player once the knob has rested for a moment. */
     private fun stepTuning(steps: Int) {
         val from = if (tuneTarget >= 0) tuneTarget else state?.selected ?: return
         val to = RadioMath.step(order, from, steps)

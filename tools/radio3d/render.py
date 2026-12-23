@@ -1,7 +1,7 @@
 """Renders the Radio look's pictures with Blender (pip install bpy). See README.md here.
 
   python render.py <layout> <pass> <scale> <samples> <out.png>
-  pass: off | on | room
+  pass: off | on | wheel0..wheel5 | room
 """
 import bpy, bmesh, math, os, sys
 import numpy as np
@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layout as G
 key, what, scale, spp, out = sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 L = G.LAYOUTS[key]; W, H = L['front']; SW, SH = L['stage']; OX, OY = L['origin']
-ON = what == 'on'; ROOM = what == 'room'
+ON = what == 'on'; ROOM = what == 'room'; WHEEL = int(what[5:]) if what.startswith('wheel') else 0
 HERE = os.path.dirname(os.path.abspath(__file__))
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 U = .02                     # Blender units to a millimetre
@@ -178,7 +178,7 @@ if L['rec']:
 # The caps are plain spun metal: the apps draw the marks, so they can turn.
 spun=mat('spun',(.74,.70,.62),1,.27,aniso=.85); tg=N(spun,'ShaderNodeTangent',direction_type='RADIAL',axis='Y'); lk(spun,tg.outputs[0],P(spun).inputs['Tangent'])
 def cap(x,y,f,r): o=cyl((0,0,0),(0,-.4*U,0),r*U,r*U*.99,spun,128,.004); o.location=C(x,y,f-.4)
-part('tune',(*L['tune'],0)); cap(*L['tune'],G.TUNE_CAP,G.TUNE_CAP_R); k=G.KNOB_SCALE; part('volume',(*L['knob'],0),k); cap(*L['knob'],G.KNOB_CAP*k,G.KNOB_CAP_R*k)
+k=L['kscale']; part('volume',(*L['knob'],0),k); cap(*L['knob'],G.KNOB_CAP*k,G.KNOB_CAP_R*k)
 for x,y in L['toggles']: part('toggle',(x,y,0),L['bat'],chromes,flip=not ON)   # up is on
 # ---------- speaker: brass wire over the dark
 gr=L['grille']; ring(gr,2.6,4,0,brass,4,2,.016); slab((gr[0]-.5,gr[1]-.5,gr[2]+1,gr[3]+1),.2,0,dark,1,0)
@@ -200,7 +200,18 @@ for side in (-2.9,2.9):
             a_=(-.93+1.86*(i+.5+e_)/30)*half; p_.append((X(hx)+(R_+side)*math.sin(a_)*k*U,DEPTH*.5-11.15*k*U,hz(269.5-R_+(R_+side)*math.cos(a_))))
         cyl(*p_,.0065,.0065,thread,10)
 ax,k=L['aerial']; o=part('aerial',(ax,-1.2,0),k,chromes); o.location.y=DEPTH*.78
-if L['side']: o=part('side',(W,L['side'],0)); o.location.y=30*U
+# The tuning knob: a drum on the model's side shaft, with ribs deep enough to see it turn.
+bm=bmesh.new(); n=G.SIDE_RIBS*8; so=L['sideout']; prof=[(0,.62),(1.2,.62),(1.2,.95),(2.2,1),(so-1.6,1),(so-.5,.93),(so,.86)]; loops=[]
+for sx,q in prof:
+    lp=[]
+    for i in range(n):
+        a=2*math.pi*(i/n+WHEEL/G.WHEEL_FRAMES/G.SIDE_RIBS); dip=(0,0,0,0,.7,1,1,.7)[i%8]*1.7 if q>.9 else 0; r=(G.SIDE_R*q-dip)*U
+        lp.append(bm.verts.new((X(W)+sx*U,G.SIDE_BACK*U-r*math.cos(a),Z(L['side'])+r*math.sin(a))))
+    loops.append(lp)
+for A,B in zip(loops,loops[1:]):
+    for i in range(n): bm.faces.new((A[i],A[(i+1)%n],B[(i+1)%n],B[i])).material_index=int(i%8>3)   # dark grooves
+bm.faces.new(loops[-1]); drum=obj('drum',bm,mat('drum',(.62,.59,.53),1,.30),0,4,True,False); drum.data.materials.append(mat('groove',(.05,.042,.034),.3,.6)); drum.data.set_sharp_from_angle(angle=math.radians(40))
+if what in ('off','on'): drum.visible_camera=False   # the app draws its frames there
 # ---------- room
 built=list(sc.collection.objects)
 wall=mat('wall',(.075,.058,.038),0,.9); bpy.ops.mesh.primitive_plane_add(size=80,location=(0,0,-.12)); floor=bpy.context.object; floor.data.materials.append(table)
@@ -219,4 +230,7 @@ fw,fh=(SW*G.ROOM[0],SH*G.ROOM[1]) if ROOM else (SW,SH); big=max(fw,fh)*U; cam.se
 ccx=(SW/2-OX-W/2)*U; ccz=(H-(SH/2-OY))*U; cam.shift_x=(ccx-cxo)/big; cam.shift_y=(ccz-hu-up_)/big; cam.clip_end=200
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=spp; cy.use_denoising=True; cy.max_bounces=6; cy.caustics_reflective=False; cy.caustics_refractive=False; cy.sample_clamp_indirect=2
 sc.render.resolution_x=round(fw*L['px']*scale); sc.render.resolution_y=round(fh*L['px']*scale); sc.render.film_transparent=not ROOM; sc.view_settings.view_transform='Standard'; sc.view_settings.look='None'; sc.view_settings.exposure=-.1
+if what.startswith('wheel'):
+    x,y,w,h=[q/L['px'] for q in G.side_box(L)]; x-=2; y-=2; h+=4; sc.render.use_border=True; sc.render.use_crop_to_border=False
+    sc.render.border_min_x,sc.render.border_max_x=x/SW,1; sc.render.border_min_y,sc.render.border_max_y=1-(y+h)/SH,1-y/SH
 sc.render.filepath=out; bpy.ops.render.render(write_still=True)

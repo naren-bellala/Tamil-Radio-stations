@@ -4,9 +4,8 @@ import kotlin.math.roundToInt
 
 /** The Radio look's dial and knobs, as numbers (kept apart from the drawing so it can be tested). */
 object RadioMath {
-    /** How far a finger slides across the fine-tuning knob per station (dp), and how far that turns it (degrees). */
+    /** How far a finger rolls the tuning knob per station (dp). */
     const val DETENT = 40f
-    const val TUNE_TURN = 45f
     /** How far the volume knob turns, end to end (-135° to +135°). */
     const val SWEEP = 270f
 
@@ -23,6 +22,9 @@ object RadioMath {
 
     /** Whole detents in [travelDp] of turn (toward zero). */
     fun tuneSteps(travelDp: Float): Int = (travelDp / DETENT).toInt()
+
+    /** Which picture of the tuning knob shows it rolled by [travel]; they repeat every [pitch], one rib. */
+    fun wheelFrame(travel: Float, pitch: Float, frames: Int): Int = Math.floorMod(Math.floor((travel / pitch * frames).toDouble()).toInt(), frames)
 
     /** The station [steps] stops along the dial from [current]; stops at the ends. */
     fun step(order: List<Int>, current: Int, steps: Int): Int {

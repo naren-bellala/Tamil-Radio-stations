@@ -282,7 +282,7 @@ class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
         c.save()
         c.rotate(-135f, base.cx, base.cy)
         for (i in 0..30) {
-            c.drawLine(base.cx, base.cy - r - 2.5f, base.cx, base.cy - r - (if (i % 3 == 0) 6f else 4.5f), paint)
+            c.drawLine(base.cx, base.cy - r - 2.5f, base.cx, base.cy - r - (if (i % 3 == 0) 5.5f else 4.2f), paint)
             c.rotate(9f, base.cx, base.cy)
         }
         c.restore()

@@ -39,7 +39,9 @@ class StageForm(val name: String, o: JSONObject) {
     val play = box(o, "play"); val playFace = boxes(o.getJSONArray("playFace")); val playCap = box(o, "playCap")
     val rec = box(o, "rec"); val recDot = box(o, "recDot"); val recCap = box(o, "recCap")
     val count = box(o, "count"); val countCap = box(o, "countCap")
-    val wheel = box(o, "wheel"); val wheelCap = box(o, "wheelCap"); val wheelKnob = box(o, "wheelKnob")
+    /** The tuning knob on the right side: its pictures, the area a finger can roll it from, and its mark on the case. */
+    val wheel = box(o, "wheel"); val wheelHit = box(o, "wheelHit"); val tuneMark = box(o, "tuneMark")
+    val wheelFrames = o.getInt("wheelFrames"); val wheelPitch = o.getDouble("wheelPitch").toFloat()
     val knob = box(o, "knob"); val knobCap = box(o, "knobCap"); val volumeCap = box(o, "volumeCap")
     val switches = o.getJSONArray("switches").let { a ->
         List(a.length()) { i -> a.getJSONObject(i).let { Switch(it.getString("name"), box(it, "box"), box(it, "art"), box(it, "label")) } }
@@ -80,6 +82,7 @@ class RadioStage(context: Context) : ViewGroup(context) {
     private var loaded: String? = null
     private lateinit var off: Bitmap
     private lateinit var on: Bitmap
+    private lateinit var wheel: Bitmap
     private var room: Bitmap? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val src = Rect()
@@ -126,6 +129,7 @@ class RadioStage(context: Context) : ViewGroup(context) {
         val wide = form.wide
         off = read(if (wide) R.drawable.radio_wide else R.drawable.radio_phone)
         on = read(if (wide) R.drawable.radio_wide_on else R.drawable.radio_phone_on)
+        wheel = read(if (wide) R.drawable.radio_wide_wheel else R.drawable.radio_phone_wheel)
         room = read(if (wide) R.drawable.radio_wide_room else R.drawable.radio_phone_room)
     }
 
@@ -144,6 +148,16 @@ class RadioStage(context: Context) : ViewGroup(context) {
         paint.alpha = 255
         dst.set(originX, originY, originX + form.w * scale, originY + form.h * scale)
         c.drawBitmap(off, null, dst, paint)
+    }
+
+    /** Draws the tuning knob rolled up by [travel] of the picture's pixels. */
+    fun drawWheel(c: Canvas, travel: Float) {
+        val b = form.wheel; val h = wheel.height / form.wheelFrames
+        val y = RadioMath.wheelFrame(travel, form.wheelPitch, form.wheelFrames) * h
+        paint.alpha = 255
+        src.set(0, y, wheel.width, y + h)
+        dst.set(b.x, b.y, b.right, b.bottom)
+        c.drawBitmap(wheel, src, dst, paint)
     }
 
     /** Draws the "on" picture's piece for [b], on a canvas in the picture's pixels. */
