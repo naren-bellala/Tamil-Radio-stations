@@ -73,8 +73,9 @@ look**, சென்னை வானொலி (Chennai Vanoli): a sage green rad
 shown whole. It has a tuning dial whose needle glides to the station, a TUNE knob on its right side (roll it
 up or down, or tap its top or bottom half), a big VOLUME knob
 (turn it round with a finger; taps don't count), push buttons for Record and Stop/Play, and bat switches
-for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". Each station has its own coloured button beside
-its logo, name and current show: dim until you pick it, then it stays pressed in and lit.
+for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". Each station has its own coloured
+button: dim until you pick it, then it stays pressed in and lit. Upright phones have the five in a row, in the order
+Mirchi, Suryan, Radio City, Big FM, Hello; the wide set also shows each one's logo, name and current show.
 
 The SCHEDULE switch opens a drawer with what's on now at every station (tap one to tune in) and each
 day's shows. Your recordings are cassettes in the TAPES drawer. Tablets and phones held sideways get a

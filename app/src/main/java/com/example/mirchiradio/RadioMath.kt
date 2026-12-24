@@ -40,11 +40,9 @@ object RadioMath {
 
     class Fit(val wide: Boolean, val scale: Float)
 
-    /** Which set fits a [w] x [h] screen better, and its scale. The wide one shows more on each key, so it wins when close. */
-    fun stageFit(w: Float, h: Float, phoneW: Float, phoneH: Float, wideW: Float, wideH: Float): Fit {
-        val phone = minOf(w / phoneW, h / phoneH); val wide = minOf(w / wideW, h / wideH)
-        return if (wide * 1.25f >= phone) Fit(true, wide) else Fit(false, phone)
-    }
+    /** Which set to show on a [w] x [h] screen, and its scale: the wide one if it's sideways, the tall one if it's upright or squarish. */
+    fun stageFit(w: Float, h: Float, phoneW: Float, phoneH: Float, wideW: Float, wideH: Float): Fit =
+        if (w > h * 1.15f) Fit(true, minOf(w / wideW, h / wideH)) else Fit(false, minOf(w / phoneW, h / phoneH))
 
     /** A meter's needle: its [pivot] below the middle of the window, the scale's [radius] from it, and its [swing] each way (degrees). */
     class MeterShape(val pivot: Float, val radius: Float, val swing: Float)

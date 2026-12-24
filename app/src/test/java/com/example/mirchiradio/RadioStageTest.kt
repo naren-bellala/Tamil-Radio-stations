@@ -8,10 +8,11 @@ import java.io.File
 class RadioStageTest {
     private val forms = StageForm.parse(File("src/main/res/raw/radio_stage.json").readText())
 
-    @Test fun `the set that reads larger is shown, whole`() {
+    @Test fun `upright screens get the tall set and sideways ones the wide set, whole`() {
         val (phone, wide) = forms
         val cases = listOf(Triple(411f, 840f, false), Triple(360f, 592f, false), Triple(844f, 390f, true),
-            Triple(1280f, 752f, true), Triple(768f, 1024f, false), Triple(1024f, 768f, true))
+            Triple(1280f, 752f, true), Triple(768f, 1024f, false), Triple(1024f, 768f, true),
+            Triple(800f, 1280f, false), Triple(1920f, 1080f, true), Triple(640f, 360f, true), Triple(411f, 400f, false))
         for ((w, h, expected) in cases) {
             val f = RadioMath.stageFit(w, h, phone.w, phone.h, wide.w, wide.h)
             assertEquals("$w x $h", expected, f.wide)
@@ -23,7 +24,7 @@ class RadioStageTest {
     @Test fun `every part is on the picture`() {
         for (f in forms) {
             val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.display, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeCap) +
-                f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { listOf(it.box, it.button, it.logo, it.title, it.show, it.till) } + f.heads.map { it.box }
+                f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { k -> listOf(k.box, k.button) + (k.row?.let { listOf(it.logo, it.title, it.show, it.till) } ?: emptyList()) } + f.heads.map { it.box }
             for (b in all) assertTrue("${f.name} $b", b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.right <= f.w && b.bottom <= f.h)
         }
     }
@@ -65,10 +66,17 @@ class RadioStageTest {
         }
     }
 
-    @Test fun `a station's button, logo and lettering sit apart on its own row`() {
-        for (f in forms) for (k in f.keys) {
-            assertTrue(k.button.right < k.logo.x && k.logo.right < k.title.x && k.title.right < k.till.x && k.show.right < k.till.x)
-            for (b in listOf(k.button, k.logo, k.title, k.show, k.till)) assertTrue("${f.name} $b", b.x >= k.box.x && b.right <= k.box.right && b.y >= k.box.y - 2 && b.bottom <= k.box.bottom + 2)
+    @Test fun `the phone's station buttons are one row, without names`() {
+        val keys = forms[0].keys
+        assertTrue(keys.all { it.row == null && it.button.y == keys[0].button.y })
+        for ((a, b) in keys.zipWithNext()) assertTrue(a.button.right < b.button.x)
+    }
+
+    @Test fun `on the wide set a station's button, logo and lettering sit apart on its own row`() {
+        for (f in forms.filter { it.wide }) for (k in f.keys) {
+            val r = k.row!!
+            assertTrue(k.button.right < r.logo.x && r.logo.right < r.title.x && r.title.right < r.till.x && r.show.right < r.till.x)
+            for (b in listOf(k.button, r.logo, r.title, r.show, r.till)) assertTrue("${f.name} $b", b.x >= k.box.x && b.right <= k.box.right && b.y >= k.box.y - 2 && b.bottom <= k.box.bottom + 2)
         }
     }
 }

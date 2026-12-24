@@ -20,17 +20,17 @@ def grid(xs, ys):
 
 # The tall set, for upright phones: the model's parts, stacked.
 PHONE = dict(
-    px=2, stage=(202, 390), front=(184, 344), origin=(2, 34), depth=95, radius=(14, 9),
+    px=2, stage=(202, 310), front=(184, 264), origin=(2, 34), depth=95, radius=(14, 9),
     cam=(-35, 700, 115), light=1,
-    creams=[(6.6, 6.6, 170.8, 62), (6.6, 71, 170.8, 158.5)], sages=[(6.6, 232, 170.8, 105.4)],
+    creams=[(6.6, 6.6, 170.8, 62), (6.6, 71, 170.8, 158.5)], sages=[(6.6, 232, 170.8, 25.4)],
     walnuts=[(6, 68.9, 172, 1.8), (6, 229.8, 172, 1.9)], heads=[],
     lamp=(16, 14), onair=(6.5, 18.6, 19, 4), name=(30, 9.5, 76, 13), clock=(112, 10, 44, 12), cog=(167, 16),
     bezel=(9, 25.5, 166, 42), meters=[(12, 28.5, 78.6, 15.6), (93.4, 28.5, 78.6, 15.6)], dial=(12, 47.4, 160, 17.4),
     nowp=(9, 73.5, 166, 62), display=(13.5, 79, 157, 51), logo=(18, 83.5, 42, 42), screen=(61, 79, 109.5, 51),
-    ctlp=(9, 138, 166, 44), capy=139.6, play=(13, 148, 36, 28), rec=(53, 148, 27, 28), count=(88.5, 148, 30, 13),
-    knob=(150.6, 161.3), kscale=1.2, volcap=(88.5, 165, 30, 12), grille=(87, 186, 85.5, 38.5),
+    ctlp=(9, 138, 166, 44), capy=145.4, play=(13, 153.8, 36, 16), rec=(53, 153.8, 27, 16), count=(88.5, 153.8, 30, 12),
+    knob=(150.6, 161.3), kscale=1.2, volcap=(88.5, 168, 30, 12), grille=(87, 186, 85.5, 38.5),
     names=FULL, toggles=grid((21.5, 46.5, 71.5), (191.5, 213)), cell=24.5, bat=1,
-    keys=[dict(button=(13, y + 2.4, 20, 12.6), row=(41, y, 133, 17.4)) for y in (235.2 + i * 20.3 for i in range(STATIONS))],
+    keys=[dict(button=(12.1 + i * 33.2, 237.2, 27, 13.6), row=None) for i in range(STATIONS)],   # just the buttons, side by side
     handle=(104, .70), aerial=(18, .35), side=104, sider=22, sideout=17.3, tag=(69, -12, 70, 9))
 
 # The wide set, for tablets, laptops and phones on their side: the model as it was designed.
@@ -43,8 +43,8 @@ WIDE = dict(
     lamp=(336, 14), onair=(324, 18.8, 24, 4), name=(122, 9, 116, 14.5), clock=(248, 10, 66, 12.6), cog=(22, 16),
     bezel=(12.7, 26.1, 334.6, 29.1), meters=[(17, 30.1, 38.6, 21.3), (60.2, 30.1, 38.6, 21.3)], dial=(104.4, 30.1, 238.4, 21.3),
     nowp=(186.9, 74.4, 161.8, 73.1), display=(192.4, 80.5, 150.8, 61), logo=(198.4, 86.5, 49, 49), screen=(249, 80.5, 94.2, 61),
-    ctlp=(186.9, 151.2, 161.8, 42), capy=153.6, play=(192, 162, 36, 25), rec=(234, 162, 26, 25), count=(267, 162, 30, 12.5),
-    knob=(326, 173.6), kscale=1.12, volcap=(267, 177.5, 30, 12), grille=(259, 197.5, 87, 43.5),
+    ctlp=(186.9, 151.2, 161.8, 42), capy=157.4, play=(192, 165.8, 36, 16), rec=(234, 165.8, 26, 16), count=(267, 165.8, 30, 12),
+    knob=(326, 173.6), kscale=1.12, volcap=(267, 179.6, 30, 12), grille=(259, 197.5, 87, 43.5),
     names=FULL, toggles=grid((199, 222, 245), (204, 226)), cell=22, bat=1,
     keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5), row=(46.1, y - 13.1, 122.9, 26.2)) for y in (97.5, 129.2, 160.9, 192.6, 224.3)],
     handle=(180, 1), aerial=(39, 1), side=65.6, sider=20, sideout=24, tag=(145, -13, 70, 8.5))
@@ -93,7 +93,9 @@ def export(L):
     around = lambda p, r: (p[0] - r, p[1] - r, 2 * r, 2 * r)
 
     def key(k):
-        b, r = k["button"], k["row"]; tall = r[3] > 20
+        b, r = k["button"], k["row"]
+        if not r: return dict(box=rect((b[0] - 3.1, b[1] - 3, b[2] + 6.2, b[3] + 8)), button=rect(b, KEY_UP))
+        tall = r[3] > 20
         side = r[3] - (8 if tall else 5); lx = r[0] + (r[3] - side) / 2 + .3; tx = lx + side + 3.5
         end = 30 if tall else 27; right = r[0] + r[2] - 4
         line = lambda y, h, w: rect((tx, r[1] + r[3] * y, w, r[3] * h), LABEL)

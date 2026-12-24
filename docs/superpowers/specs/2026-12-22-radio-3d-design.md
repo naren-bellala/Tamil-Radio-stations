@@ -24,6 +24,8 @@ Both knobs were too small for a finger, so they grew and the case got a little t
 brushes: it turns once a finger has moved 6 dp round it.
 It looks like the CAD model's: a silver base, a dark ribbed ring, a cap with three turned lines and a dark pointer, and
 41 marks round it.
+The bigger knob had stretched STOP / PLAY and RECORD, so they went back to their old height. The tall set's station
+rows gave way to one row of the coloured buttons, without names, to keep it short; the wide set keeps its rows.
 
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.
@@ -45,7 +47,8 @@ Actions, sounds, haptics, Settings, clock choice, TalkBack labels, the Modern lo
 - The camera looks straight ahead from above with a shifted lens, so the front stays a true rectangle and
   the renderer can export exactly where each control lands (`radio_stage.json`, `stage.js`).
 - Lettering, needles, the knobs' marks, logos and show details are drawn live over the picture.
-- Two layouts, phone and wide; whichever reads larger is used, scaled to fit.
+- Two layouts, phone and wide, scaled to fit. On Android a sideways screen gets the wide one and any other the
+  tall one; on the web, whichever reads larger is used.
 - The web set has no RECORD, TAPES or CAST.
 
 ## Moved
