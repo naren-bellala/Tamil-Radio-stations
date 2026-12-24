@@ -201,7 +201,14 @@ for side in (-2.9,2.9):
         for e_ in (-.30,.30):
             a_=(-.93+1.86*(i+.5+e_)/30)*half; p_.append((X(hx)+(R_+side)*math.sin(a_)*k*U,DEPTH*.5-11.15*k*U,hz(269.5-R_+(R_+side)*math.cos(a_))))
         cyl(*p_,.0065,.0065,thread,10)
-ax,k=L['aerial']; o=part('aerial',(ax,-1.2,0),k,chromes); o.location.y=DEPTH*.78
+# The aerial, asleep: slid shut and folded flat behind the handle, from its hinge on the left to a clip on the right.
+a0,a1,k=L['aerial']; at=lambda x,z: (X(x),DEPTH*.8,H*U+.025+z*k*U); rod=8.4
+def bar(x0,x1,r,m=chrome,z=rod): cyl(at(x0,z),at(x1,z),r*k*U,r*k*U,m,40,.35*k*U).name='aerial'
+cyl(at(a0,-1),at(a0,2),6.4*k*U,6*k*U,chrome,48,.6*k*U).name='aerial'; cyl(at(a0,1.5),at(a0,rod),4*k*U,3.8*k*U,chrome,48,.3*k*U).name='aerial'; ball(at(a0,rod),4.4*k*U,chrome)
+bar(a0,a0+11*k,3.5,satin); bar(a0+10*k,a1-17*k,2.7)
+for i,r in enumerate((2.2,1.75,1.3)): bar(a1-18*k+i*4.5*k,a1-12.5*k+i*4.5*k,r)   # the ends of the sections inside it
+bar(a1-3.6*k,a1,2.3)
+cyl(at(a1-30*k,-1),at(a1-30*k,rod-2),2.6*k*U,2.4*k*U,chrome,32,.2*k*U).name='aerial'; bar(a1-33*k,a1-27*k,3.6,satin)   # the clip
 # The tuning knob: a drum on the model's side shaft, with ribs deep enough to see it turn.
 bm=bmesh.new(); n=G.SIDE_RIBS*8; so=L['sideout']; prof=[(0,.62),(1.2,.62),(1.2,.95),(2.2,1),(so-1.6,1),(so-.5,.93),(so,.86)]; loops=[]
 for sx,q in prof:

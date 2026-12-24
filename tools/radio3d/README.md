@@ -5,7 +5,8 @@ The web player keeps its own earlier pictures in `docs/radio/`; commit `be44e49`
 
 - `layout.py`: where every part sits, for the phone and wide sets in the model's millimetres.
 - `render.py`: builds the set in Blender and renders it (`off`, `on`, the side knob's six positions, and the room).
-- `parts.npz`: the knobs, switch, handle and aerial, taken from the owner's CAD model of the radio.
+- `parts.npz`: the knobs, switch and handle, taken from the owner's CAD model of the radio. (Its raised aerial is in there too,
+  but unused: `render.py` draws one folded flat.)
 - `pack.py`: writes the app's `drawable-nodpi/radio_*.webp` + `raw/radio_stage.json`.
 - `blend.py`: saves a set as a Blender file to edit by hand, grouped and named by control, in millimetres:
   `python render.py phone off 3 28 radio.blend` (or `wide off 2 28`). `build.sh` doesn't read an edited file back in.

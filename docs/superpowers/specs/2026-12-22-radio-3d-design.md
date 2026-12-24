@@ -29,6 +29,8 @@ rows gave way to one row of the coloured buttons, without names, to keep it shor
 The volume's percentage was small dark print on the plate; it's now lit in a window of its own under REC TIME.
 The knobs vibrate (`KnobFeel.kt`): a click per station, a light tick per volume step, a bump at either end. Settings
 has a switch for it, on by default and hidden on devices that can't vibrate.
+The part-raised aerial looked stuck halfway, so it's now slid shut and folded flat behind the handle, its tip in a
+clip. The wide set lost the empty space above it. Raising it by hand may come later.
 
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.

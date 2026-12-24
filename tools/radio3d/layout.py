@@ -31,11 +31,11 @@ PHONE = dict(
     knob=(150.6, 161.3), kscale=1.2, volume=(88.5, 169.6, 30, 10), grille=(87, 186, 85.5, 38.5),
     names=FULL, toggles=grid((21.5, 46.5, 71.5), (191.5, 213)), cell=24.5, bat=1,
     keys=[dict(button=(12.1 + i * 33.2, 237.2, 27, 13.6), row=None) for i in range(STATIONS)],   # just the buttons, side by side
-    handle=(104, .70), aerial=(18, .35), side=104, sider=22, sideout=17.3, tag=(69, -12, 70, 9))
+    handle=(104, .70), aerial=(21, 167, .72), side=104, sider=22, sideout=17.3, tag=(69, -12, 70, 9))
 
 # The wide set, for tablets, laptops and phones on their side: the model as it was designed.
 WIDE = dict(
-    px=3, stage=(391, 307), front=(360, 252), origin=(8, 48), depth=107, radius=(14, 9),
+    px=3, stage=(391, 299), front=(360, 252), origin=(8, 40), depth=107, radius=(14, 9),
     cam=(-60, 950, 130), light=1.35,
     creams=[(6, 5.8, 348, 53.4), (181.7, 62.3, 172.3, 184.3)], sages=[(6, 62.3, 172.3, 184.3)],
     walnuts=[(6, 59.3, 348, 2.9), (178.4, 62, 3.2, 185)],
@@ -47,7 +47,7 @@ WIDE = dict(
     knob=(326, 173.6), kscale=1.12, volume=(267, 181.2, 30, 9.3), grille=(259, 197.5, 87, 43.5),
     names=FULL, toggles=grid((199, 222, 245), (204, 226)), cell=22, bat=1,
     keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5), row=(46.1, y - 13.1, 122.9, 26.2)) for y in (97.5, 129.2, 160.9, 192.6, 224.3)],
-    handle=(180, 1), aerial=(39, 1), side=65.6, sider=20, sideout=24, tag=(145, -13, 70, 8.5))
+    handle=(180, 1), aerial=(40, 320, 1), side=65.6, sider=20, sideout=24, tag=(145, -13, 70, 8.5))
 
 LAYOUTS = {"phone": PHONE, "wide": WIDE}
 

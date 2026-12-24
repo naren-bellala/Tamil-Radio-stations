@@ -72,7 +72,7 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 
 New installs open in the **Radio look** (from v3.3), and Settings switches to the Modern look in the screenshots
 above. Phones that already had the app keep the look they had; to switch, tap the radio button at the top
-(next to Cast). The radio is சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and aerial, always
+(next to Cast). The radio is சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and folded aerial, always
 shown whole. It has a tuning dial whose needle glides to the station, a TUNE knob on its right side (roll it
 up or down, or tap its top or bottom half), a big VOLUME knob
 (turn it round with a finger; taps don't count), push buttons for Record and Stop/Play, and bat switches
@@ -101,7 +101,7 @@ recording, REC TIME counts up and the display's bottom line shows the size too; 
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Record buttons, recording time and volume readouts, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and a row of five coloured station buttons" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and folded chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Record buttons, recording time and volume readouts, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and a row of five coloured station buttons" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>
