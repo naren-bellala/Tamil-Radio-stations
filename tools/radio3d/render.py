@@ -2,6 +2,7 @@
 
   python render.py <layout> <pass> <scale> <samples> <out.png>
   pass: off | on | wheel0..wheel5 | room
+With `off` and a name ending in .blend it saves the set as a Blender file to edit by hand (blend.py).
 """
 import bpy, bmesh, math, os, sys
 import numpy as np
@@ -233,4 +234,7 @@ sc.render.resolution_x=round(fw*L['px']*scale); sc.render.resolution_y=round(fh*
 if what.startswith('wheel'):
     x,y,w,h=[q/L['px'] for q in G.side_box(L)]; x-=2; y-=2; h+=4; sc.render.use_border=True; sc.render.use_crop_to_border=False
     sc.render.border_min_x,sc.render.border_max_x=x/SW,1; sc.render.border_min_y,sc.render.border_max_y=1-(y+h)/SH,1-y/SH
-sc.render.filepath=out; bpy.ops.render.render(write_still=True)
+if out.endswith('.blend'):
+    import blend; blend.save(bpy,L,U,H,out)
+else:
+    sc.render.filepath=out; bpy.ops.render.render(write_still=True)

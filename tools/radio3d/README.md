@@ -7,6 +7,8 @@ The web player keeps its own earlier pictures in `docs/radio/`; commit `be44e49`
 - `render.py`: builds the set in Blender and renders it (`off`, `on`, the side knob's six positions, and the room).
 - `parts.npz`: the knobs, switch, handle and aerial, taken from the owner's CAD model of the radio.
 - `pack.py`: writes the app's `drawable-nodpi/radio_*.webp` + `raw/radio_stage.json`.
+- `blend.py`: saves a set as a Blender file to edit by hand, grouped and named by control, in millimetres:
+  `python render.py phone off 3 28 radio.blend` (or `wide off 2 28`). `build.sh` doesn't read an edited file back in.
 - `build.sh`: does all of it (about 10 minutes on 4 cores).
 
 ```sh
