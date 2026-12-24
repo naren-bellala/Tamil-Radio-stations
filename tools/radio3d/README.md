@@ -9,6 +9,8 @@ The web player keeps its own earlier pictures in `docs/radio/`; commit `be44e49`
 - `pack.py`: writes the app's `drawable-nodpi/radio_*.webp` + `raw/radio_stage.json`.
 - `blend.py`: saves a set as a Blender file to edit by hand, grouped and named by control, in millimetres:
   `python render.py phone off 3 28 radio.blend` (or `wide off 2 28`). `build.sh` doesn't read an edited file back in.
+- `cad.py`: turns that Blender file into 3MF and OBJ for CAD programs, one closed, coloured object per control:
+  `python cad.py radio.blend radio`.
 - `build.sh`: does all of it (about 10 minutes on 4 cores).
 
 ```sh
