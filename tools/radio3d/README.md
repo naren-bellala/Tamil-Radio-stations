@@ -5,7 +5,7 @@ The web player keeps its own earlier pictures in `docs/radio/`; commit `be44e49`
 
 - `layout.py`: where every part sits, for the phone and wide sets in the model's millimetres.
 - `render.py`: builds the set in Blender and renders it (`off`, `on`, the side knob's six positions, and the room).
-- `parts.npz`: the brass tube, knobs, switch, handle and aerial, taken from the owner's CAD model of the radio.
+- `parts.npz`: the knobs, switch, handle and aerial, taken from the owner's CAD model of the radio.
 - `pack.py`: writes the app's `drawable-nodpi/radio_*.webp` + `raw/radio_stage.json`.
 - `build.sh`: does all of it (about 10 minutes on 4 cores).
 

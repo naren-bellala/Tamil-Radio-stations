@@ -19,7 +19,7 @@ lit when picked. RECORD has a time counter.
 knob on the right side, on both sets, and is rolled up and down. What shows it turns: its ribs move under the finger;
 "▲ TUNE ▼" is on the case beside it, with the arrow lit the way it turns; and until it's been used once, it rolls a
 little by itself when the radio opens. The volume knob takes the old tuning knob's place, the speaker is wider, and
-Big FM's button is square like the rest.
+Big FM's button is square like the rest. The brass tube is gone: the logo sits on the display, which now fills the panel.
 
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.

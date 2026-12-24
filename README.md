@@ -95,7 +95,7 @@ recording, REC TIME counts up and the display's bottom line shows the size too; 
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, the station's logo in a round brass screen, display, Stop/Play and Record buttons, recording time, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and five station rows with coloured buttons" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Record buttons, recording time, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and five station rows with coloured buttons" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>

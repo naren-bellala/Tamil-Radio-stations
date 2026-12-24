@@ -98,9 +98,9 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
     private val sizes = mutableListOf<Triple<TextView, Float, Float>>()
     private val dStation = screenText(14f, 22f, Color.rgb(0xFF, 0xD3, 0x8A), bold = true)
     private val dHead = screenText(8.5f, 12f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NOW ON AIR"; letterSpacing = 0.08f }
-    private val dShow = screenText(12f, 19f, RadioPaint.SCREEN_TEXT, lines = 2)
+    private val dShow = screenText(12f, 17.5f, RadioPaint.SCREEN_TEXT, lines = 2)
     private val dNextHead = screenText(8.5f, 12f, RadioPaint.SCREEN_HEAD, bold = true).apply { text = "NEXT"; letterSpacing = 0.08f }
-    private val dNext = screenText(12f, 18f, RadioPaint.SCREEN_TEXT)
+    private val dNext = screenText(12f, 17f, RadioPaint.SCREEN_TEXT)
     private val dStatus = screenText(9f, 14f, RadioPaint.SCREEN_DIM)
     /** The recorder: time and size while recording, then "saved" (tap to play) or what went wrong. */
     private val counter = screenText(9f, 14f, Color.rgb(0xFF, 0xB2, 0x6A), bold = true)
@@ -215,7 +215,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         }
         counter.setOnClickListener { actions.openSaved() }
         put(screen) { it.screen }
-        put(noise) { it.screen }
+        put(noise) { it.display }
 
         put(StageLabel(act, this, "STOP / PLAY", 8.5f, 10.5f) { it.playCap }.quiet()) { it.playCap }
         put(StageLabel(act, this, "RECORD", 8.5f, 10.5f) { it.recCap }.quiet()) { it.recCap }
@@ -265,8 +265,8 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
             updateTag.setTextSize(TypedValue.COMPLEX_UNIT_PX, 10.5f * scale)
             val side = ((if (wide) 15 else 10) * scale).toInt()
             dNext.maxLines = if (wide) 2 else 1
-            screen.setPadding(side, ((if (wide) 11 else 4) * scale).toInt(), side, ((if (wide) 8 else 2) * scale).toInt())
-            for (head in listOf(dHead, dNextHead)) (head.layoutParams as MarginLayoutParams).topMargin = ((if (wide) 9f else 1.5f) * scale).toInt()
+            screen.setPadding(side, ((if (wide) 9 else 4) * scale).toInt(), side, ((if (wide) 8 else 2) * scale).toInt())
+            for (head in listOf(dHead, dNextHead)) (head.layoutParams as MarginLayoutParams).topMargin = ((if (wide) 6f else 1.5f) * scale).toInt()
             counter.setPadding(side, ((if (wide) 3 else 1) * scale).toInt(), 0, ((if (wide) 3 else 1) * scale).toInt())
             Ui.round(logo, form.logo.w * 0.18f * scale)
         }

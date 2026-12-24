@@ -123,20 +123,16 @@ def ball(c,r,m):
     bm=bmesh.new(); bmesh.ops.create_uvsphere(bm,u_segments=48,v_segments=24,radius=r); bmesh.ops.translate(bm,verts=bm.verts,vec=c); return obj('ball',bm,m)
 def lin(h):
     return tuple((q/12.92 if q<=.04045 else ((q+.055)/1.055)**2.4) for q in ((h>>16&255)/255,(h>>8&255)/255,(h&255)/255))
-def radial(name,cx,cy,rx,ry):
-    "backlit, but centred on a place on the front rather than on a face's own picture"
-    m=backlit(name,.5); nt=m.node_tree; mp=[n for n in nt.nodes if n.type=='MAPPING'][0]; tc=nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(tc.outputs['Object'],mp.inputs[0])
-    mp.inputs['Scale'].default_value=(1/(2*rx*U),0,1/(2*ry*U)); mp.inputs['Location'].default_value=(-X(cx)/(2*rx*U),0,-Z(cy)/(2*ry*U)); return m
 sage=textured('sage',(.22,.34,.26),.42,.4,38,.15,.18); cream=textured('cream',(.80,.68,.46),.35,.5,60,.05,.12); leather=textured('leather',(.13,.042,.016),.40,.3,30,.5,.45); thread=mat('thread',(.72,.52,.30),0,.7)
 walnut=wood('walnut',(.10,.030,.010),(.36,.135,.048),'X'); table=wood('table',(.045,.018,.009),(.13,.055,.025),'X',.55,.35)
 steel=brushed('steel',(.62,.58,.51)); plate=brushed('plate',(.78,.53,.22),.26); chrome=mat('chrome',(.86,.86,.86),1,.09); satin=mat('satin',(.90,.87,.80),1,.33); brass=mat('brass',(.80,.52,.20),1,.24)
 mesh=mat('mesh',(.42,.30,.13),1,.42); dark=mat('dark',(.03,.026,.022),0,.45); ink=mat('ink',(.05,.03,.018),0,.6); glass=mat('glass',(.010,.008,.006),0,.3); P(glass).inputs['Specular IOR Level'].default_value=.25
-meterface,dialface=backlit('meterface',.5),backlit('dialface',.6); cx,cy_,ck=L['crt']; crt=radial('crt',cx,cy_+4.5,37*ck,40*ck)
-for m in (meterface,dialface,crt): P(m).inputs['Emission Strength'].default_value=.88
+meterface,dialface=backlit('meterface',.5),backlit('dialface',.6)
+for m in (meterface,dialface): P(m).inputs['Emission Strength'].default_value=.88
 P(dialface).inputs['Specular IOR Level'].default_value=.08; P(dialface).inputs['Roughness'].default_value=.4
 # The parts taken from the CAD model (see README.md), by the colours it gave them.
 PARTS=np.load(os.path.join(HERE,'parts.npz'))
-M={0xa9a8a4:satin,0xc4c2bc:satin,0xb5b4b0:satin,0x8f9296:satin,0x5d5953:mat('knurl',(.11,.10,.09),.6,.38),0xb8964f:brass,0xf6d692:crt,0x6e4632:leather}
+M={0xa9a8a4:satin,0xc4c2bc:satin,0xb5b4b0:satin,0x8f9296:satin,0x5d5953:mat('knurl',(.11,.10,.09),.6,.38),0xb8964f:brass,0x6e4632:leather}
 def part(name,at,s=1,swap=None,flip=False):
     "a CAD part at `at` (x, y on the front; depth), scaled by s; flip turns it upside down"
     v=PARTS[name+'_v']/100*s*U; f=PARTS[name+'_f'].astype(int); c=PARTS[name+'_c']
@@ -165,9 +161,9 @@ bm.faces.new([bm.verts.new(p) for p in pts]); g=bmesh.ops.extrude_face_region(bm
 # ---------- meters and dial in one brushed frame
 slab(L['bezel'],1.1,0,steel,4,.01)
 for r,m in [(r,meterface) for r in L['meters']]+[(L['dial'],dialface)]: ring(r,1.6,3.5,0,steel,2.6,1.4,.012); decal(r,G.WINDOW,m,r)
-# ---------- now playing: the CAD model's brass tube, and the display
-slab(L['nowp'],G.PLATE,0,steel,3.5,.012); part('crt',(cx,cy_,0),ck)
-x,y,w,h=L['screen']; ring(L['screen'],1.6,3.75,0,dark,3,1.8); slab((x-.5,y-.5,w+1,h+1),2.2,0,glass,2,0)
+# ---------- now playing: one display, with the logo and the show on it
+slab(L['nowp'],G.PLATE,0,steel,3.5,.012)
+x,y,w,h=L['display']; ring(L['display'],1.6,3.75,0,dark,3,1.8); slab((x-.5,y-.5,w+1,h+1),2.2,0,glass,2,0)
 # ---------- controls
 slab(L['ctlp'],G.PLATE,0,steel,3,.012); hh=(G.KEY_DOWN+1 if ON else G.KEY_UP)
 for r in [L['play']]+([L['rec']] if L['rec'] else []):

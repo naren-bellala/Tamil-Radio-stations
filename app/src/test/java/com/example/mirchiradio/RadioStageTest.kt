@@ -22,7 +22,7 @@ class RadioStageTest {
 
     @Test fun `every part is on the picture`() {
         for (f in forms) {
-            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeCap) +
+            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.display, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeCap) +
                 f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { listOf(it.box, it.button, it.logo, it.title, it.show, it.till) } + f.heads.map { it.box }
             for (b in all) assertTrue("${f.name} $b", b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.right <= f.w && b.bottom <= f.h)
         }
@@ -49,6 +49,13 @@ class RadioStageTest {
     @Test fun `the tuning knob and its mark are inside the area that rolls it`() {
         for (f in forms) for (b in listOf(f.wheel, f.tuneMark))
             assertTrue("${f.name} $b", b.x >= f.wheelHit.x && b.y >= f.wheelHit.y && b.right <= f.wheelHit.right + 0.1f && b.bottom <= f.wheelHit.bottom)
+    }
+
+    @Test fun `the logo and the show sit side by side on the display`() {
+        for (f in forms) {
+            assertTrue(f.logo.right < f.screen.x)
+            for (b in listOf(f.logo, f.screen)) assertTrue("${f.name} $b", b.x >= f.display.x && b.y >= f.display.y && b.right <= f.display.right + 0.1f && b.bottom <= f.display.bottom + 0.1f)
+        }
     }
 
     @Test fun `a meter's scale stays in its window`() {

@@ -35,7 +35,7 @@ class StageForm(val name: String, o: JSONObject) {
     val plateName = box(o, "name"); val clock = box(o, "clock"); val lamp = box(o, "lamp"); val onAir = box(o, "onAir")
     val cog = box(o, "cog"); val tag = box(o, "tag")
     val meters = boxes(o.getJSONArray("meters")); val dial = box(o, "dial")
-    val logo = box(o, "logo"); val screen = box(o, "screen")
+    val display = box(o, "display"); val logo = box(o, "logo"); val screen = box(o, "screen")
     val play = box(o, "play"); val playFace = boxes(o.getJSONArray("playFace")); val playCap = box(o, "playCap")
     val rec = box(o, "rec"); val recDot = box(o, "recDot"); val recCap = box(o, "recCap")
     val count = box(o, "count"); val countCap = box(o, "countCap")
