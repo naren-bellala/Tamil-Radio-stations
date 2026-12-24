@@ -17,11 +17,20 @@ object Themes {
     val RADIO = Theme("radio", "Radio")
     val all = listOf(MODERN, RADIO)
 
-    /** The theme with [id], or Modern when there's none (missing or from a newer version). */
-    fun byId(id: String?): Theme = all.firstOrNull { it.id == id } ?: MODERN
+    /** What a new install opens in. */
+    val DEFAULT = RADIO
 
-    fun saved(ctx: Context): Theme =
-        byId(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+    /**
+     * The theme to open with: the one saved as [id], or else the default. Phones that had the app before it
+     * saved a theme ([updated]) keep the Modern look they know.
+     */
+    fun toOpen(id: String?, updated: Boolean): Theme =
+        all.firstOrNull { it.id == id } ?: if (id == null && updated) MODERN else DEFAULT
+
+    fun saved(ctx: Context): Theme {
+        val app = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        return toOpen(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null), app.lastUpdateTime > app.firstInstallTime)
+    }
 
     fun save(ctx: Context, theme: Theme) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, theme.id).apply()

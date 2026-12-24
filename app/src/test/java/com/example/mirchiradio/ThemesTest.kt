@@ -9,16 +9,18 @@ class ThemesTest {
         assertEquals(listOf("Modern", "Radio"), Themes.all.map { it.label })
     }
 
-    @Test fun byIdFindsEach() {
-        assertEquals(Themes.RADIO, Themes.byId("radio"))
-        assertEquals(Themes.MODERN, Themes.byId("modern"))
+    @Test fun aSavedThemeIsKept() {
+        for (updated in listOf(true, false)) {
+            assertEquals(Themes.RADIO, Themes.toOpen("radio", updated))
+            assertEquals(Themes.MODERN, Themes.toOpen("modern", updated))
+        }
     }
 
-    @Test fun unknownOrMissingFallsBackToModern() {
-        assertEquals(Themes.MODERN, Themes.byId(null))
-        assertEquals(Themes.MODERN, Themes.byId(""))
-        assertEquals(Themes.MODERN, Themes.byId("neon"))
-    }
+    @Test fun aNewInstallOpensInRadio() = assertEquals(Themes.RADIO, Themes.toOpen(null, updated = false))
+
+    @Test fun anUpdateFromBeforeThemesStaysModern() = assertEquals(Themes.MODERN, Themes.toOpen(null, updated = true))
+
+    @Test fun anUnknownThemeFallsBackToTheDefault() = assertEquals(Themes.DEFAULT, Themes.toOpen("neon", updated = true))
 
     @Test fun idsAreUnique() {
         assertEquals(Themes.all.size, Themes.all.map { it.id }.toSet().size)

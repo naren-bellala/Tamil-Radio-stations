@@ -26,6 +26,8 @@ A personal Android app for listening to Chennai FM stations on the phone and in
 
 ## Screenshots
 
+These show the Modern look; the [Radio look](#radio-look-android-app) is further down.
+
 <table>
   <tr>
     <th>Android app</th>
@@ -68,8 +70,9 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 
 ### Radio look (Android app)
 
-Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
-look**, சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and aerial, always
+New installs open in the **Radio look** (from v3.3), and Settings switches to the Modern look in the screenshots
+above. Phones that already had the app keep the look they had; to switch, tap the radio button at the top
+(next to Cast). The radio is சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and aerial, always
 shown whole. It has a tuning dial whose needle glides to the station, a TUNE knob on its right side (roll it
 up or down, or tap its top or bottom half), a big VOLUME knob
 (turn it round with a finger; taps don't count), push buttons for Record and Stop/Play, and bat switches
@@ -81,7 +84,7 @@ The SCHEDULE switch opens a drawer with what's on now at every station (tap one 
 day's shows. Your recordings are cassettes in the TAPES drawer. Tablets and phones held sideways get a
 wide set, with the stations on the left and the controls on the right.
 
-Everything works the same as in the usual look; the cog knob beside the name plate opens Settings, where
+Everything works the same as in the Modern look; the cog knob beside the name plate opens Settings, where
 you can switch back. The app remembers your choice; switching doesn't stop playback, a recording or a
 speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the radio at its
 volume; never recorded or sent to a speaker). On phones that can vibrate you feel the knobs too: a click for
