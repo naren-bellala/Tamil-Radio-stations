@@ -23,8 +23,9 @@ data class Box(val x: Float, val y: Float, val w: Float, val h: Float) {
 /** One set (phone or wide): its size, and where tools/radio3d put each part on it. */
 class StageForm(val name: String, o: JSONObject) {
     class Switch(val name: String, val box: Box, val art: Box, val label: Box)
-    /** A station key: the whole row, its coloured [button], and where its logo and lettering go. */
-    class Key(val box: Box, val button: Box, val logo: Box, val title: Box, val show: Box, val till: Box)
+    /** A station key: its coloured [button], and on the wide set where its [row]'s logo and lettering go. */
+    class Key(val box: Box, val button: Box, val row: Row?)
+    class Row(val logo: Box, val title: Box, val show: Box, val till: Box)
     class Heading(val text: String, val box: Box)
 
     val w = o.getDouble("w").toFloat()
@@ -48,7 +49,7 @@ class StageForm(val name: String, o: JSONObject) {
     }
     val keys = o.getJSONArray("keys").let { a ->
         List(a.length()) { i ->
-            a.getJSONObject(i).let { Key(box(it, "box"), box(it, "button"), box(it, "logo"), box(it, "title"), box(it, "show"), box(it, "till")) }
+            a.getJSONObject(i).let { Key(box(it, "box"), box(it, "button"), if (it.has("logo")) Row(box(it, "logo"), box(it, "title"), box(it, "show"), box(it, "till")) else null) }
         }
     }
     /** The panels' titles (the wide set only). */

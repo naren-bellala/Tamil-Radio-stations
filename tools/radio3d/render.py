@@ -188,8 +188,9 @@ for i in range(int(gr[3]/2.26)+1): slab((gr[0]-.4,gr[1]-.2+i*2.26,gr[2]+.8,.85),
 # ---------- stations: a coloured button each, dim and up when off; lit, and staying down, when picked
 for i,(q,k) in enumerate(zip(G.KEY_COLOURS,L['keys'])):
     b,r=k['button'],k['row']; m=brass if ON else steel; c=lin(q); rd=b[2]/2 if b[2]==b[3] else 1.5
-    ring((r[0]+1.8,r[1]+1.8,r[2]-3.6,r[3]-3.6),1.8,3.3,0,m,2.8,1.4,.01); slab((r[0]+1,r[1]+1,r[2]-2,r[3]-2),G.LABEL,0,mat('lit%d'%i,(.10,.055,.015),0,.25,.5,(.30,.15,.03),.35) if ON else glass,1.6,0)
-    slab((b[0]+b[2],b[1]+b[3]/2-1,r[0]-b[0]-b[2]+.5,2),1.5,0,m,.2,0); ring(b,2,2.5,0,m,rd+2,rd+.1,.01)
+    if r: ring((r[0]+1.8,r[1]+1.8,r[2]-3.6,r[3]-3.6),1.8,3.3,0,m,2.8,1.4,.01); slab((r[0]+1,r[1]+1,r[2]-2,r[3]-2),G.LABEL,0,mat('lit%d'%i,(.10,.055,.015),0,.25,.5,(.30,.15,.03),.35) if ON else glass,1.6,0)
+    if r: slab((b[0]+b[2],b[1]+b[3]/2-1,r[0]-b[0]-b[2]+.5,2),1.5,0,m,.2,0)
+    ring(b,2,2.5,0,m,rd+2,rd+.1,.01)
     slab((b[0]+.3,b[1]+.3,b[2]-.6,b[3]-.6),G.KEY_DOWN if ON else G.KEY_UP,0,mat('key%d'%i,c,0,.16,.9,c,1.7) if ON else mat('key%d'%i,tuple(v*.48 for v in c),0,.2,.7),rd,.022)
 # ---------- handle, aerial and side knob
 hx,k=L['handle']; o=part('handle',(hx,-1.2,0),k,chromes); o.location.y=DEPTH*.5

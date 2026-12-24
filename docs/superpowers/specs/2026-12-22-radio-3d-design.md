@@ -24,6 +24,8 @@ Both knobs were too small for a finger, so they grew and the case got a little t
 brushes: it turns once a finger has moved 6 dp round it.
 It looks like the CAD model's: a silver base, a dark ribbed ring, a cap with three turned lines and a dark pointer, and
 41 marks round it.
+The bigger knob had stretched STOP / PLAY and RECORD, so they went back to their old height. The tall set's station
+rows gave way to one row of the coloured buttons, without names, to keep it short; the wide set keeps its rows.
 
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.

@@ -169,7 +169,7 @@ class BatSwitch(context: Context, stage: RadioStage, private val index: Int, pri
     }
 }
 
-/** A station's key: a coloured button that's dim until it's picked, then stays pressed in and lit; beside it, what's on. */
+/** A station's key: a coloured button that's dim until it's picked, then stays pressed in and lit. The wide set has what's on beside it. */
 class StationKey(context: Context, stage: RadioStage, private val index: Int, private val title: String, private val logo: Bitmap) : StagePart(context, stage) {
     var latched = false; set(v) { if (field != v) { field = v; invalidate() } }
     var show = ""; set(v) { if (field != v) { field = v; invalidate() } }
@@ -193,17 +193,17 @@ class StationKey(context: Context, stage: RadioStage, private val index: Int, pr
     override fun drawPart(c: Canvas) {
         val k = form.keys.getOrNull(index) ?: return
         if (latched || isPressed) stage.drawOn(c, k.box)
-        val b = k.logo; val round = if (form.wide) 8f else 5f
+        val row = k.row ?: return
+        val b = row.logo
         val fill = maxOf(b.w / logo.width, b.h / logo.height)
         matrix.setScale(fill, fill)
         matrix.postTranslate(b.cx - logo.width * fill / 2, b.cy - logo.height * fill / 2)
         art.shader.setLocalMatrix(matrix)
-        c.drawRoundRect(b.x, b.y, b.right, b.bottom, round, round, art)
-        if (!latched) c.drawRoundRect(b.x, b.y, b.right, b.bottom, round, round, shade)
-        val wide = form.wide
-        write(c, title, k.title, if (wide) 22f else 13f, RadioPaint.SCREEN_TEXT, bold = true)
-        write(c, show, k.show, if (wide) 17f else 11f, if (latched) 0xffffdc9c.toInt() else RadioPaint.SCREEN_DIM)
-        write(c, till, k.till, if (wide) 15f else 10f, if (latched) 0xffffd27a.toInt() else RadioPaint.SCREEN_HEAD, bold = true, right = true)
+        c.drawRoundRect(b.x, b.y, b.right, b.bottom, 8f, 8f, art)
+        if (!latched) c.drawRoundRect(b.x, b.y, b.right, b.bottom, 8f, 8f, shade)
+        write(c, title, row.title, 22f, RadioPaint.SCREEN_TEXT, bold = true)
+        write(c, show, row.show, 17f, if (latched) 0xffffdc9c.toInt() else RadioPaint.SCREEN_DIM)
+        write(c, till, row.till, 15f, if (latched) 0xffffd27a.toInt() else RadioPaint.SCREEN_HEAD, bold = true, right = true)
     }
 
     /** One line in [b], shrunk a little to fit and then cut short with "…". */
