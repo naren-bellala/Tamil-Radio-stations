@@ -201,7 +201,7 @@ bm=bmesh.new(); n=G.SIDE_RIBS*8; so=L['sideout']; prof=[(0,.62),(1.2,.62),(1.2,.
 for sx,q in prof:
     lp=[]
     for i in range(n):
-        a=2*math.pi*(i/n+WHEEL/G.WHEEL_FRAMES/G.SIDE_RIBS); dip=(0,0,0,0,.7,1,1,.7)[i%8]*1.7 if q>.9 else 0; r=(G.SIDE_R*q-dip)*U
+        a=2*math.pi*(i/n+WHEEL/G.WHEEL_FRAMES/G.SIDE_RIBS); dip=(0,0,0,0,.7,1,1,.7)[i%8]*2 if q>.9 else 0; r=(L['sider']*q-dip)*U
         lp.append(bm.verts.new((X(W)+sx*U,G.SIDE_BACK*U-r*math.cos(a),Z(L['side'])+r*math.sin(a))))
     loops.append(lp)
 for A,B in zip(loops,loops[1:]):

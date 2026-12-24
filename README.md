@@ -71,7 +71,8 @@ Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, ta
 Prefer an old-school set? Tap the radio button at the top (next to Cast) to switch to the **Radio
 look**, சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and aerial, always
 shown whole. It has a tuning dial whose needle glides to the station, a TUNE knob on its right side (roll it
-up or down, or tap its top or bottom half), a VOLUME knob, push buttons for Record and Stop/Play, and bat switches
+up or down, or tap its top or bottom half), a big VOLUME knob
+(turn it round with a finger; taps don't count), push buttons for Record and Stop/Play, and bat switches
 for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". Each station has its own coloured button beside
 its logo, name and current show: dim until you pick it, then it stays pressed in and lit.
 

@@ -220,42 +220,50 @@ class StationKey(context: Context, stage: RadioStage, private val index: Int, pr
 }
 
 /**
- * A knurled knob. Drag round it to turn ([onTurn] gets the change in degrees); a tap
- * on the left or right half gives [onTap] -1 or +1, as do TalkBack's scroll actions.
+ * A knurled knob. Drag round it to turn ([onTurn] gets the change in degrees); taps and brushes do
+ * nothing. TalkBack's scroll actions give [onStep] -1 or +1.
  */
 class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
     var angle = 0f; set(v) { field = v; invalidate() }
     var onTurn: ((Float) -> Unit)? = null
-    var onTap: ((Int) -> Unit)? = null
+    /** One step up or down, for screen readers. */
+    var onStep: ((Int) -> Unit)? = null
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val slop = 6 * resources.displayMetrics.density
     private var last = 0f
-    private var travelled = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var turning = false
 
     init { isClickable = true; isFocusable = true }
 
+    private fun fromCentre(e: MotionEvent) = kotlin.math.hypot(e.x - width / 2f, e.y - height / 2f)
     private fun at(e: MotionEvent) = Math.toDegrees(atan2((e.y - height / 2f).toDouble(), (e.x - width / 2f).toDouble())).toFloat()
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (fromCentre(e) > width / 2f) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
-                last = at(e); travelled = 0f; isPressed = true
+                downX = e.x; downY = e.y; turning = false; isPressed = true
             }
             MotionEvent.ACTION_MOVE -> {
                 val now = at(e)
+                // A brush or a tap doesn't change the volume; only a finger that sets off round the knob does.
+                if (!turning) {
+                    if (kotlin.math.hypot(e.x - downX, e.y - downY) <= slop) return true
+                    turning = true; last = now
+                }
                 var d = now - last
                 if (d > 180) d -= 360
                 if (d < -180) d += 360
                 last = now
-                travelled += kotlin.math.abs(d)
-                onTurn?.invoke(d)
+                // Near the middle a small slip is a big angle, so it doesn't count.
+                if (fromCentre(e) > width * 0.15f) onTurn?.invoke(d)
             }
-            MotionEvent.ACTION_UP -> {
-                isPressed = false
-                if (travelled < 8f) { performClick(); onTap?.invoke(if (e.x < width / 2f) -1 else 1) }
-            }
+            MotionEvent.ACTION_UP -> isPressed = false
             MotionEvent.ACTION_CANCEL -> isPressed = false
         }
         return true
@@ -269,8 +277,8 @@ class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean = when (action) {
-        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> { onTap?.invoke(1); true }
-        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> { onTap?.invoke(-1); true }
+        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> { onStep?.invoke(1); true }
+        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> { onStep?.invoke(-1); true }
         else -> super.performAccessibilityAction(action, arguments)
     }
 

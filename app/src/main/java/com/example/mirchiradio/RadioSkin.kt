@@ -234,7 +234,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         put(play) { it.play }
         put(tuning) { it.wheelHit }
         volume.onTurn = { d -> turnVolume(d) }
-        volume.onTap = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
+        volume.onStep = { side -> setLevel(volumeLevel + side * maxOf(1, volumeMax / 15)) }
         put(volume) { it.knob }
 
         form.switches.forEachIndexed { i, part ->
