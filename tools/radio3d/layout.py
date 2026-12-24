@@ -20,43 +20,45 @@ def grid(xs, ys):
 
 # The tall set, for upright phones: the model's parts, stacked.
 PHONE = dict(
-    px=2, stage=(198, 376), front=(184, 330), origin=(4, 34), depth=95, radius=(14, 9),
+    px=2, stage=(202, 390), front=(184, 344), origin=(2, 34), depth=95, radius=(14, 9),
     cam=(-35, 700, 115), light=1,
-    creams=[(6.6, 6.6, 170.8, 62), (6.6, 71, 170.8, 144.5)], sages=[(6.6, 218, 170.8, 105.4)],
-    walnuts=[(6, 68.9, 172, 1.8), (6, 215.8, 172, 1.9)], heads=[],
+    creams=[(6.6, 6.6, 170.8, 62), (6.6, 71, 170.8, 158.5)], sages=[(6.6, 232, 170.8, 105.4)],
+    walnuts=[(6, 68.9, 172, 1.8), (6, 229.8, 172, 1.9)], heads=[],
     lamp=(16, 14), onair=(6.5, 18.6, 19, 4), name=(30, 9.5, 76, 13), clock=(112, 10, 44, 12), cog=(167, 16),
     bezel=(9, 25.5, 166, 42), meters=[(12, 28.5, 78.6, 15.6), (93.4, 28.5, 78.6, 15.6)], dial=(12, 47.4, 160, 17.4),
     nowp=(9, 73.5, 166, 62), display=(13.5, 79, 157, 51), logo=(18, 83.5, 42, 42), screen=(61, 79, 109.5, 51),
-    ctlp=(9, 138, 166, 30), capy=139.6, play=(13, 147.5, 36, 16), rec=(53, 147.5, 27, 16), count=(87.5, 149.5, 30, 12),
-    knob=(157, 153.2), kscale=.75, volcap=(119, 147, 23, 13), grille=(87, 172, 85.5, 38.5),
-    names=FULL, toggles=grid((21.5, 46.5, 71.5), (177.5, 199)), cell=24.5, bat=1,
-    keys=[dict(button=(13, y + 2.4, 20, 12.6), row=(41, y, 133, 17.4)) for y in (221.2 + i * 20.3 for i in range(STATIONS))],
-    handle=(104, .70), aerial=(18, .35), side=104, sideout=12.3, tag=(69, -12, 70, 9))
+    ctlp=(9, 138, 166, 44), capy=139.6, play=(13, 148, 36, 28), rec=(53, 148, 27, 28), count=(88.5, 148, 30, 13),
+    knob=(150.6, 161.3), kscale=1.2, volcap=(88.5, 165, 30, 12), grille=(87, 186, 85.5, 38.5),
+    names=FULL, toggles=grid((21.5, 46.5, 71.5), (191.5, 213)), cell=24.5, bat=1,
+    keys=[dict(button=(13, y + 2.4, 20, 12.6), row=(41, y, 133, 17.4)) for y in (235.2 + i * 20.3 for i in range(STATIONS))],
+    handle=(104, .70), aerial=(18, .35), side=104, sider=22, sideout=17.3, tag=(69, -12, 70, 9))
 
 # The wide set, for tablets, laptops and phones on their side: the model as it was designed.
 WIDE = dict(
-    px=3, stage=(382, 298), front=(360, 243), origin=(8, 48), depth=107, radius=(14, 9),
+    px=3, stage=(391, 307), front=(360, 252), origin=(8, 48), depth=107, radius=(14, 9),
     cam=(-60, 950, 130), light=1.35,
-    creams=[(6, 5.8, 348, 53.4), (181.7, 62.3, 172.3, 175.3)], sages=[(6, 62.3, 172.3, 175.3)],
-    walnuts=[(6, 59.3, 348, 2.9), (178.4, 62, 3.2, 176)],
+    creams=[(6, 5.8, 348, 53.4), (181.7, 62.3, 172.3, 184.3)], sages=[(6, 62.3, 172.3, 184.3)],
+    walnuts=[(6, 59.3, 348, 2.9), (178.4, 62, 3.2, 185)],
     heads=[("STATION PRESET SELECTOR", (30, 65.5, 124, 8)), ("ON AIR NOW", (62, 73.5, 60, 6)), ("NOW PLAYING", (218, 65, 100, 8))],
     lamp=(336, 14), onair=(324, 18.8, 24, 4), name=(122, 9, 116, 14.5), clock=(248, 10, 66, 12.6), cog=(22, 16),
     bezel=(12.7, 26.1, 334.6, 29.1), meters=[(17, 30.1, 38.6, 21.3), (60.2, 30.1, 38.6, 21.3)], dial=(104.4, 30.1, 238.4, 21.3),
     nowp=(186.9, 74.4, 161.8, 73.1), display=(192.4, 80.5, 150.8, 61), logo=(198.4, 86.5, 49, 49), screen=(249, 80.5, 94.2, 61),
-    ctlp=(186.9, 151.2, 161.8, 33), capy=153.6, play=(192, 162, 36, 16), rec=(234, 162, 26, 16), count=(267, 164, 30, 12),
-    knob=(330, 166.5), kscale=.8, volcap=(299, 162, 17, 14), grille=(259, 188.5, 87, 43.5),
-    names=FULL, toggles=grid((199, 222, 245), (195, 217)), cell=22, bat=1,
-    keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5), row=(46.1, y - 13.1, 122.9, 26.2)) for y in (96.4, 126.1, 155.9, 185.6, 215.3)],
-    handle=(180, 1), aerial=(39, 1), side=65.6, sideout=17, tag=(145, -13, 70, 8.5))
+    ctlp=(186.9, 151.2, 161.8, 42), capy=153.6, play=(192, 162, 36, 25), rec=(234, 162, 26, 25), count=(267, 162, 30, 12.5),
+    knob=(326, 173.6), kscale=1.12, volcap=(267, 177.5, 30, 12), grille=(259, 197.5, 87, 43.5),
+    names=FULL, toggles=grid((199, 222, 245), (204, 226)), cell=22, bat=1,
+    keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5), row=(46.1, y - 13.1, 122.9, 26.2)) for y in (97.5, 129.2, 160.9, 192.6, 224.3)],
+    handle=(180, 1), aerial=(39, 1), side=65.6, sider=20, sideout=24, tag=(145, -13, 70, 8.5))
 
 LAYOUTS = {"phone": PHONE, "wide": WIDE}
 
 # How far each surface stands out from the front, in mm.
 PLATE, WINDOW, LABEL = 2, 1.3, 1.1
 KEY_UP, KEY_DOWN = 7, 2.6          # a station's button, and STOP / PLAY and RECORD
-KNOB_CAP, KNOB_R, KNOB_CAP_R = 19.7, 15.5, 11.4      # the volume knob, before kscale
-# The tuning knob on the right-hand side: how far back it sits, its radius, its ribs.
-SIDE_BACK, SIDE_R, SIDE_RIBS = 30, 14.5, 20
+# The volume knob in the CAD model, before kscale: how high its cap stands, the radius of its base, cap and scale.
+# It's drawn flatter than the model (KNOB_FLAT), so its base and ribbed ring show all round the cap.
+KNOB_CAP, KNOB_R, KNOB_CAP_R, KNOB_SCALE_R, KNOB_FLAT = 18.6, 15.5, 12.3, 19.4, .38
+# The tuning knob on the right-hand side: how far back it sits, and its ribs.
+SIDE_BACK, SIDE_RIBS = 34, 26
 WHEEL_FRAMES = 6                   # pictures of it turning through one rib
 ROOM = (2.4, 1.9)                  # the room picture, in stage widths and heights
 
@@ -74,9 +76,9 @@ def projector(L):
 
 def side_box(L):
     """The part of the picture the side knob covers, out to the stage's edge."""
-    at = projector(L); W = L["front"][0]; y = L["side"]; r = SIDE_R + 2
+    at = projector(L); W = L["front"][0]; y = L["side"]; r = L["sider"] + 2
     x0, y0 = at(W, y - r, -SIDE_BACK + r); x1, y1 = at(W, y + r, -SIDE_BACK - r)
-    y0 = min(y0, at(W, y - r, -SIDE_BACK - r)[1]); y1 = max(y1, at(W, y + r, -SIDE_BACK + r)[1]); x0 = min(x0, x1) - 8
+    y0 = min(y0, at(W, y - r, -SIDE_BACK - r)[1]); y1 = max(y1, at(W, y + r, -SIDE_BACK + r)[1]); x0 = at(W - 11, y)[0]   # a little of the case, to blend into
     return [round(v, 2) for v in (x0, y0, L["stage"][0] * L["px"] - x0, y1 - y0)]
 
 
@@ -101,8 +103,8 @@ def export(L):
                     title=line(.15, .40, right - tx - end), show=line(.545, .36, right - tx - end), till=rect((right - end + 1, r[1] + r[3] * .2, end - 1, r[3] * .6), LABEL))
 
     lx, ly = L["lamp"]; cell = L["cell"]; cap = lambda r, g=6: rect((r[0] - g, L["capy"], r[2] + 2 * g, 4.5), PLATE)
-    ks = L["kscale"]; knob = around(L["knob"], KNOB_R * ks + 3.5); W = L["front"][0]; k = 1 / (1 + SIDE_BACK / L["cam"][1])
-    wx, wy, ww, wh = side_box(L); mid = wy + wh / 2; reach = 52 * L["px"]; mx, _, mw, _ = rect((W - 6.2, 0, 4.8, 1), 3)
+    ks = L["kscale"]; knob = around(L["knob"], KNOB_SCALE_R * ks + .3); W = L["front"][0]; k = 1 / (1 + SIDE_BACK / L["cam"][1])
+    wx, wy, ww, wh = side_box(L); mid = wy + wh / 2; reach = (2 * L["sider"] + 21) * L["px"]; mark = (2 * L["sider"] + 7) * L["px"]; mx, _, mw, _ = rect((W - 6.2, 0, 4.8, 1), 3)
     out = dict(
         w=L["stage"][0] * L["px"], h=L["stage"][1] * L["px"], room=list(ROOM),
         name=rect(L["name"], 1.5), clock=rect(L["clock"], .6), lamp=rect(around(L["lamp"], 5)), onAir=rect(L["onair"]),
@@ -111,9 +113,9 @@ def export(L):
         display=rect(L["display"], 2.2), logo=rect(L["logo"], 2.2), screen=rect(L["screen"], 2.2),
         play=rect(L["play"], PLATE, 2.6), playFace=[rect(L["play"], KEY_UP), rect(L["play"], KEY_DOWN + 1)], playCap=cap(L["play"]),
         # The side knob: its pictures, where a finger can roll it, and the strip of case that says so.
-        wheel=side_box(L), wheelHit=[wx, round(mid - reach / 2, 2), ww, reach], tuneMark=[mx, round(mid - 18 * L["px"], 2), mw, 36 * L["px"]],
-        wheelFrames=WHEEL_FRAMES, wheelPitch=round(2 * math.pi * SIDE_R / SIDE_RIBS * k * L["px"], 3),
-        knob=rect(knob), knobCap=rect(around(L["knob"], KNOB_CAP_R * ks), KNOB_CAP * ks), knobRadius=round(KNOB_R * ks * L["px"], 2),
+        wheel=side_box(L), wheelHit=[wx, round(mid - reach / 2, 2), ww, reach], tuneMark=[mx, round(mid - mark / 2, 2), mw, mark],
+        wheelFrames=WHEEL_FRAMES, wheelPitch=round(2 * math.pi * L["sider"] / SIDE_RIBS * k * L["px"], 3),
+        knob=rect(knob, PLATE), knobCap=rect(around(L["knob"], KNOB_CAP_R * ks), PLATE + KNOB_CAP * ks * KNOB_FLAT), knobRadius=round(KNOB_R * ks * L["px"], 2),
         volumeCap=rect(L["volcap"], PLATE),
         switches=[dict(name=n, box=rect((x - cell / 2, y - 7, cell, 22)), art=rect((x - 9.5, y - 7, 19, 17.6)),
                        label=rect((x - cell / 2, y + 11, cell, 4.4))) for n, (x, y) in zip(L["names"], L["toggles"])],

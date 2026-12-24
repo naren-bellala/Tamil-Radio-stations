@@ -171,10 +171,14 @@ for r in [L['play']]+([L['rec']] if L['rec'] else []):
 if L['rec']:
     x,y,w,h=L['rec']; q=(x+w/2,y+h/2); cyl(C(*q,hh-.5),C(*q,hh+.5),.066,.06,mat('rec',(1,.03,.01),0,.15,.8,(1,.05,.02),1.5) if ON else mat('rec',(.50,.014,.007),0,.18,.8),48,.006)
     x,y,w,h=L['count']; ring(L['count'],1.5,3.3,1.5,satin,1.6,.6); slab((x-.5,y-.5,w+1,h+1),2.4,0,glass,.6,0)
-# The caps are plain spun metal: the apps draw the marks, so they can turn.
+# ---------- volume: the CAD model's knob, with a spun cap and its three turned lines; the app draws the pointer and the scale
 spun=mat('spun',(.74,.70,.62),1,.27,aniso=.85); tg=N(spun,'ShaderNodeTangent',direction_type='RADIAL',axis='Y'); lk(spun,tg.outputs[0],P(spun).inputs['Tangent'])
-def cap(x,y,f,r): o=cyl((0,0,0),(0,-.4*U,0),r*U,r*U*.99,spun,128,.004); o.location=C(x,y,f-.4)
-k=L['kscale']; part('volume',(*L['knob'],0),k); cap(*L['knob'],G.KNOB_CAP*k,G.KNOB_CAP_R*k)
+k=L['kscale']; knurl=mat('knurlring',(.045,.038,.032),.5,.42); groove=mat('turned',(.07,.06,.05),.6,.4)
+o=part('volume',(*L['knob'],0),k,{0xa9a8a4:mat('silver',(.80,.77,.70),1,.24),0x5d5953:knurl}); o.scale.y=G.KNOB_FLAT; o.location.y=-G.PLATE*U
+top=G.PLATE+G.KNOB_CAP*k*G.KNOB_FLAT; kx,ky=L['knob']; o=cyl((0,0,0),(0,-.5*U,0),11.5*k*U,11.4*k*U,spun,128,.003); o.location=C(kx,ky,top-.25)   # round its own centre, for the shine
+cyl(C(kx,ky,G.PLATE-.2),C(kx,ky,G.PLATE+.25),16*k*U,15.9*k*U,groove,128)   # the shadow line under the base
+for r in (2.99,5.45,7.9):
+    bpy.ops.mesh.primitive_torus_add(major_radius=r*k*U,minor_radius=.24*k*U,major_segments=128,minor_segments=12,location=C(kx,ky,top+.2),rotation=(math.radians(90),0,0)); o=bpy.context.object; o.data.materials.append(groove); o.data.polygons.foreach_set('use_smooth',np.ones(len(o.data.polygons),bool))
 for x,y in L['toggles']: part('toggle',(x,y,0),L['bat'],chromes,flip=not ON)   # up is on
 # ---------- speaker: brass wire over the dark
 gr=L['grille']; ring(gr,2.6,4,0,brass,4,2,.016); slab((gr[0]-.5,gr[1]-.5,gr[2]+1,gr[3]+1),.2,0,dark,1,0)
@@ -201,7 +205,7 @@ bm=bmesh.new(); n=G.SIDE_RIBS*8; so=L['sideout']; prof=[(0,.62),(1.2,.62),(1.2,.
 for sx,q in prof:
     lp=[]
     for i in range(n):
-        a=2*math.pi*(i/n+WHEEL/G.WHEEL_FRAMES/G.SIDE_RIBS); dip=(0,0,0,0,.7,1,1,.7)[i%8]*1.7 if q>.9 else 0; r=(G.SIDE_R*q-dip)*U
+        a=2*math.pi*(i/n+WHEEL/G.WHEEL_FRAMES/G.SIDE_RIBS); dip=(0,0,0,0,.7,1,1,.7)[i%8]*2 if q>.9 else 0; r=(L['sider']*q-dip)*U
         lp.append(bm.verts.new((X(W)+sx*U,G.SIDE_BACK*U-r*math.cos(a),Z(L['side'])+r*math.sin(a))))
     loops.append(lp)
 for A,B in zip(loops,loops[1:]):

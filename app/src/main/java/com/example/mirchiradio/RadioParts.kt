@@ -220,42 +220,51 @@ class StationKey(context: Context, stage: RadioStage, private val index: Int, pr
 }
 
 /**
- * A knurled knob. Drag round it to turn ([onTurn] gets the change in degrees); a tap
- * on the left or right half gives [onTap] -1 or +1, as do TalkBack's scroll actions.
+ * A knurled knob. Drag round it to turn ([onTurn] gets the change in degrees); taps and brushes do
+ * nothing. TalkBack's scroll actions give [onStep] -1 or +1.
  */
 class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
     var angle = 0f; set(v) { field = v; invalidate() }
     var onTurn: ((Float) -> Unit)? = null
-    var onTap: ((Int) -> Unit)? = null
+    /** One step up or down, for screen readers. */
+    var onStep: ((Int) -> Unit)? = null
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val slop = 6 * resources.displayMetrics.density
     private var last = 0f
-    private var travelled = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var turning = false
 
     init { isClickable = true; isFocusable = true }
 
+    private fun fromCentre(e: MotionEvent) = kotlin.math.hypot(e.x - width / 2f, e.y - height / 2f)
     private fun at(e: MotionEvent) = Math.toDegrees(atan2((e.y - height / 2f).toDouble(), (e.x - width / 2f).toDouble())).toFloat()
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (fromCentre(e) > width / 2f) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
-                last = at(e); travelled = 0f; isPressed = true
+                downX = e.x; downY = e.y; turning = false; isPressed = true
             }
             MotionEvent.ACTION_MOVE -> {
                 val now = at(e)
+                // A brush or a tap doesn't change the volume; only a finger that sets off round the knob does.
+                if (!turning) {
+                    if (kotlin.math.hypot(e.x - downX, e.y - downY) <= slop) return true
+                    turning = true; last = now
+                }
                 var d = now - last
                 if (d > 180) d -= 360
                 if (d < -180) d += 360
                 last = now
-                travelled += kotlin.math.abs(d)
-                onTurn?.invoke(d)
+                // Near the middle a small slip is a big angle, so it doesn't count.
+                if (fromCentre(e) > width * 0.15f) onTurn?.invoke(d)
             }
-            MotionEvent.ACTION_UP -> {
-                isPressed = false
-                if (travelled < 8f) { performClick(); onTap?.invoke(if (e.x < width / 2f) -1 else 1) }
-            }
+            MotionEvent.ACTION_UP -> isPressed = false
             MotionEvent.ACTION_CANCEL -> isPressed = false
         }
         return true
@@ -269,39 +278,33 @@ class Knob(context: Context, stage: RadioStage) : StagePart(context, stage) {
     }
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean = when (action) {
-        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> { onTap?.invoke(1); true }
-        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> { onTap?.invoke(-1); true }
+        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> { onStep?.invoke(1); true }
+        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> { onStep?.invoke(-1); true }
         else -> super.performAccessibilityAction(action, arguments)
     }
 
     override fun drawPart(c: Canvas) {
-        // The scale is round the knob's base; its mark is on the cap, which stands nearer.
-        val base = form.knob; val r = form.knobRadius
-        paint.color = 0xff3a2f22.toInt()
-        paint.strokeWidth = 1f
+        // The CAD model's volume scale: 41 marks round the knob's base, every fifth one longer.
+        val base = form.knob; val u = form.knobRadius / 15.5f
+        paint.color = 0xff33291d.toInt()
+        paint.strokeWidth = 0.5f * u
         c.save()
-        c.rotate(-135f, base.cx, base.cy)
-        for (i in 0..30) {
-            c.drawLine(base.cx, base.cy - r - 2.5f, base.cx, base.cy - r - (if (i % 3 == 0) 5.5f else 4.2f), paint)
-            c.rotate(9f, base.cx, base.cy)
+        c.rotate(-RadioMath.SWEEP / 2, base.cx, base.cy)
+        for (i in 0..40) {
+            c.drawLine(base.cx, base.cy - 16.9f * u, base.cx, base.cy - (if (i % 5 == 0) 19.4f else 18.3f) * u, paint)
+            c.rotate(RadioMath.SWEEP / 40, base.cx, base.cy)
         }
         c.restore()
-        drawKnobMark(c, form.knobCap, angle)
+        // The pointer is on the cap, which stands nearer.
+        val cap = form.knobCap; val reach = cap.w / 2
+        c.save()
+        c.rotate(angle, cap.cx, cap.cy)
+        for ((shift, color) in listOf(0.5f to 0x90fff6e0.toInt(), 0f to 0xff2a1e12.toInt())) {
+            mark.strokeWidth = reach * 0.1f; mark.color = color
+            c.drawLine(cap.cx + shift, cap.cy - reach * 0.9f, cap.cx + shift, cap.cy - reach * 0.68f, mark)
+        }
+        c.restore()
     }
-}
-
-private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
-
-/** The red mark on a knob's [cap], turned by [angle] degrees. */
-internal fun drawKnobMark(c: Canvas, cap: Box, angle: Float) {
-    val reach = cap.w / 2
-    c.save()
-    c.rotate(angle, cap.cx, cap.cy)
-    for ((w, color) in listOf(4f to 0xb0280f05.toInt(), 2.8f to 0xffc5301d.toInt())) {
-        markPaint.strokeWidth = w; markPaint.color = color
-        c.drawLine(cap.cx, cap.cy - reach * 0.84f, cap.cx, cap.cy - reach * 0.4f, markPaint)
-    }
-    c.restore()
 }
 
 /** The small knob with a cog on its cap: opens Settings when tapped. */
