@@ -23,7 +23,7 @@ class RadioStageTest {
 
     @Test fun `every part is on the picture`() {
         for (f in forms) {
-            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.display, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeCap) +
+            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.display, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeText) +
                 f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { k -> listOf(k.box, k.button) + (k.row?.let { listOf(it.logo, it.title, it.show, it.till) } ?: emptyList()) } + f.heads.map { it.box }
             for (b in all) assertTrue("${f.name} $b", b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.right <= f.w && b.bottom <= f.h)
         }

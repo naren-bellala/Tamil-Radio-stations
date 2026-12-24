@@ -112,7 +112,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
     private val play = PushButton(act, stage, record = false)
     private val tuning = TuningWheel(act, stage, ::stepTuning)
     private val volume = Knob(act, stage)
-    private val volumeLabel = StageLabel(act, stage, "VOLUME", 8.5f, 10.5f) { it.volumeCap }
+    private val volumeLabel = StageLabel(act, stage, "VOL", 12.5f, 18f, 0xffffb84a.toInt()) { it.volumeText }
     private val switches = mutableMapOf<String, BatSwitch>()
     private val keys = Stations.all.indices.map { StationKey(act, stage, it, Stations.all[it].title, Ui.logo(it)) }
     private val airRows = mutableListOf<AirRow>()
@@ -132,6 +132,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
 
     init {
         RadioSounds.init(act)
+        KnobFeel.init(act)
         setBackgroundColor(RadioPaint.BACKDROP)
         setWillNotDraw(false)
         addView(stage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -221,7 +222,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         put(StageLabel(act, this, "RECORD", 8.5f, 10.5f) { it.recCap }.quiet()) { it.recCap }
         put(StageLabel(act, this, "REC TIME", 8.5f, 10.5f) { it.countCap }.quiet()) { it.countCap }
         put(recTime.quiet()) { it.count }
-        put(volumeLabel.quiet()) { it.volumeCap }
+        put(volumeLabel.quiet()) { it.volumeText }
         for (i in 0 until forms.maxOf { it.heads.size }) {
             val head = { f: StageForm -> f.heads.getOrNull(i) }
             val text = forms.firstNotNullOf(head)
@@ -395,7 +396,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
         }
         val pct = volumeLevel * 100 / volumeMax
         levelMeter.indicate(volumeLevel.toFloat() / volumeMax, "$pct percent")
-        volumeLabel.text = "VOLUME\n$pct%"
+        volumeLabel.text = "VOL $pct%"
         volume.contentDescription = "Volume $pct percent"
     }
 
@@ -452,7 +453,7 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
     private fun stepTuning(steps: Int) {
         val from = if (tuneTarget >= 0) tuneTarget else state?.selected ?: return
         val to = RadioMath.step(order, from, steps)
-        tuning.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        KnobFeel.play(if (to == from) KnobFeel.Kind.STOP else KnobFeel.Kind.CLICK)
         RadioSounds.play(RadioSounds.Kind.TICK)
         if (to == from) return
         tuneTarget = to
@@ -465,11 +466,14 @@ class RadioSkin(private val act: Activity, private val actions: Actions) : Frame
     }
 
     private fun turnVolume(d: Float) {
-        volumeAngle = (volumeAngle + d).coerceIn(-RadioMath.SWEEP / 2, RadioMath.SWEEP / 2)
+        val was = volumeAngle
+        volumeAngle = (was + d).coerceIn(-RadioMath.SWEEP / 2, RadioMath.SWEEP / 2)
         volume.angle = volumeAngle
         val v = RadioMath.volumeFromAngle(volumeAngle, volumeMax)
+        val stepped = RadioSounds.volumeTick(volumeLevel, v, volumeMax)
+        KnobFeel.volume(was, volumeAngle, stepped)?.let(KnobFeel::play)
         if (v != volumeLevel) {
-            if (RadioSounds.volumeTick(volumeLevel, v, volumeMax)) RadioSounds.play(RadioSounds.Kind.TICK_FINE)
+            if (stepped) RadioSounds.play(RadioSounds.Kind.TICK_FINE)
             volumeLevel = v
             actions.setVolume(v)
             setVolume(v, volumeMax)

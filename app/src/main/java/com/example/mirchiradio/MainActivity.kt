@@ -455,6 +455,7 @@ class MainActivity : Activity() {
         updateSleep()
         checkForUpdate(version)
         RadioSounds.init(this)
+        KnobFeel.init(this)
         applyTheme(Themes.saved(this))
         if (savedInstanceState == null) Crash.pending(this)?.let { showCrashDialog(it) }
     }
@@ -615,7 +616,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Settings: the theme and the Radio sounds switch. */
+    /** Settings: the theme, the radio's clock, and its sounds and knob vibration. */
     private fun showSettings() {
         val pad = (20 * dp).toInt()
         lateinit var dialog: android.app.AlertDialog
@@ -664,6 +665,16 @@ class MainActivity : Activity() {
                 if (on) RadioSounds.play(RadioSounds.Kind.KEY)
             }
         }
+        val feel = android.widget.Switch(this).apply {
+            text = "Knob vibration"
+            textSize = 16f
+            isChecked = KnobFeel.enabled
+            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+            setOnCheckedChangeListener { _, on ->
+                KnobFeel.setEnabled(this@MainActivity, on)
+                if (on) KnobFeel.play(KnobFeel.Kind.CLICK)
+            }
+        }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, (4 * dp).toInt(), pad, 0)
@@ -671,11 +682,17 @@ class MainActivity : Activity() {
             addView(themes)
             addView(heading("Radio clock"))
             addView(clocks)
-            addView(heading("Sounds"))
+            addView(heading(if (KnobFeel.available) "Sounds and vibration" else "Sounds"))
             addView(sounds)
             addView(Ui.text(this@MainActivity, 13f, Ui.FAINT, lines = 2).apply {
                 text = "Clicks for the Radio look's switches, knobs and buttons."
             })
+            if (KnobFeel.available) {
+                addView(feel)
+                addView(Ui.text(this@MainActivity, 13f, Ui.FAINT, lines = 2).apply {
+                    text = "Feel each station and volume step as you turn the Radio look's knobs."
+                })
+            }
             addView(Ui.text(this@MainActivity, 12f, Ui.FAINT).apply {
                 text = "Version ${installedVersion()}"
                 setPadding(0, (16 * dp).toInt(), 0, 0)

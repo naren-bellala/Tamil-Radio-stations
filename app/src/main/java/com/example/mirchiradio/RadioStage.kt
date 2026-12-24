@@ -43,7 +43,7 @@ class StageForm(val name: String, o: JSONObject) {
     /** The tuning knob on the right side: its pictures, the area a finger can roll it from, and its mark on the case. */
     val wheel = box(o, "wheel"); val wheelHit = box(o, "wheelHit"); val tuneMark = box(o, "tuneMark")
     val wheelFrames = o.getInt("wheelFrames"); val wheelPitch = o.getDouble("wheelPitch").toFloat()
-    val knob = box(o, "knob"); val knobCap = box(o, "knobCap"); val volumeCap = box(o, "volumeCap")
+    val knob = box(o, "knob"); val knobCap = box(o, "knobCap"); val volumeText = box(o, "volumeText")
     val switches = o.getJSONArray("switches").let { a ->
         List(a.length()) { i -> a.getJSONObject(i).let { Switch(it.getString("name"), box(it, "box"), box(it, "art"), box(it, "label")) } }
     }

@@ -26,6 +26,9 @@ It looks like the CAD model's: a silver base, a dark ribbed ring, a cap with thr
 41 marks round it.
 The bigger knob had stretched STOP / PLAY and RECORD, so they went back to their old height. The tall set's station
 rows gave way to one row of the coloured buttons, without names, to keep it short; the wide set keeps its rows.
+The volume's percentage was small dark print on the plate; it's now lit in a window of its own under REC TIME.
+The knobs vibrate (`KnobFeel.kt`): a click per station, a light tick per volume step, a bump at either end. Settings
+has a switch for it, on by default and hidden on devices that can't vibrate.
 
 ## Goals
 - The whole radio in view on every screen: walnut cabinet with its top visible, chrome aerial, table. No scrolling.

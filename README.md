@@ -84,11 +84,12 @@ wide set, with the stations on the left and the controls on the right.
 Everything works the same as in the usual look; the cog knob beside the name plate opens Settings, where
 you can switch back. The app remembers your choice; switching doesn't stop playback, a recording or a
 speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the radio at its
-volume; never recorded or sent to a speaker).
+volume; never recorded or sent to a speaker). On phones that can vibrate you feel the knobs too: a click for
+each station, a light tick for each volume step and a firm bump at either end.
 
 **Settings** (the gear at the top, or the cog knob on the radio) picks the theme
 (Modern or Radio), sets the radio's clock to India time or your local time, and turns the Radio
-sounds on or off.
+sounds and the knob vibration on or off.
 
 The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output volume. While
 recording, REC TIME counts up and the display's bottom line shows the size too; afterwards, tap it to play the recording.
@@ -97,7 +98,7 @@ recording, REC TIME counts up and the display's bottom line shows the size too; 
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Record buttons, recording time, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and five station rows with coloured buttons" src="screenshots/android-radio.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Record buttons, recording time and volume readouts, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and a row of five coloured station buttons" src="screenshots/android-radio.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
   </tr>
 </table>

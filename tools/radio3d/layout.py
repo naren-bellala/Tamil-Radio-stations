@@ -28,7 +28,7 @@ PHONE = dict(
     bezel=(9, 25.5, 166, 42), meters=[(12, 28.5, 78.6, 15.6), (93.4, 28.5, 78.6, 15.6)], dial=(12, 47.4, 160, 17.4),
     nowp=(9, 73.5, 166, 62), display=(13.5, 79, 157, 51), logo=(18, 83.5, 42, 42), screen=(61, 79, 109.5, 51),
     ctlp=(9, 138, 166, 44), capy=145.4, play=(13, 153.8, 36, 16), rec=(53, 153.8, 27, 16), count=(88.5, 153.8, 30, 12),
-    knob=(150.6, 161.3), kscale=1.2, volcap=(88.5, 168, 30, 12), grille=(87, 186, 85.5, 38.5),
+    knob=(150.6, 161.3), kscale=1.2, volume=(88.5, 169.6, 30, 10), grille=(87, 186, 85.5, 38.5),
     names=FULL, toggles=grid((21.5, 46.5, 71.5), (191.5, 213)), cell=24.5, bat=1,
     keys=[dict(button=(12.1 + i * 33.2, 237.2, 27, 13.6), row=None) for i in range(STATIONS)],   # just the buttons, side by side
     handle=(104, .70), aerial=(18, .35), side=104, sider=22, sideout=17.3, tag=(69, -12, 70, 9))
@@ -44,7 +44,7 @@ WIDE = dict(
     bezel=(12.7, 26.1, 334.6, 29.1), meters=[(17, 30.1, 38.6, 21.3), (60.2, 30.1, 38.6, 21.3)], dial=(104.4, 30.1, 238.4, 21.3),
     nowp=(186.9, 74.4, 161.8, 73.1), display=(192.4, 80.5, 150.8, 61), logo=(198.4, 86.5, 49, 49), screen=(249, 80.5, 94.2, 61),
     ctlp=(186.9, 151.2, 161.8, 42), capy=157.4, play=(192, 165.8, 36, 16), rec=(234, 165.8, 26, 16), count=(267, 165.8, 30, 12),
-    knob=(326, 173.6), kscale=1.12, volcap=(267, 179.6, 30, 12), grille=(259, 197.5, 87, 43.5),
+    knob=(326, 173.6), kscale=1.12, volume=(267, 181.2, 30, 9.3), grille=(259, 197.5, 87, 43.5),
     names=FULL, toggles=grid((199, 222, 245), (204, 226)), cell=22, bat=1,
     keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5), row=(46.1, y - 13.1, 122.9, 26.2)) for y in (97.5, 129.2, 160.9, 192.6, 224.3)],
     handle=(180, 1), aerial=(39, 1), side=65.6, sider=20, sideout=24, tag=(145, -13, 70, 8.5))
@@ -118,7 +118,7 @@ def export(L):
         wheel=side_box(L), wheelHit=[wx, round(mid - reach / 2, 2), ww, reach], tuneMark=[mx, round(mid - mark / 2, 2), mw, mark],
         wheelFrames=WHEEL_FRAMES, wheelPitch=round(2 * math.pi * L["sider"] / SIDE_RIBS * k * L["px"], 3),
         knob=rect(knob, PLATE), knobCap=rect(around(L["knob"], KNOB_CAP_R * ks), PLATE + KNOB_CAP * ks * KNOB_FLAT), knobRadius=round(KNOB_R * ks * L["px"], 2),
-        volumeCap=rect(L["volcap"], PLATE),
+        volumeText=rect(L["volume"], 2.4),
         switches=[dict(name=n, box=rect((x - cell / 2, y - 7, cell, 22)), art=rect((x - 9.5, y - 7, 19, 17.6)),
                        label=rect((x - cell / 2, y + 11, cell, 4.4))) for n, (x, y) in zip(L["names"], L["toggles"])],
         keys=[key(k) for k in L["keys"]], tag=rect(L["tag"]))
