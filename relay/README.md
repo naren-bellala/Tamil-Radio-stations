@@ -90,7 +90,7 @@ Set up once (it uses the `REPORTS` namespace from above):
 AudioTag's free plan is 3 hours of audio a month, for non-commercial use. To stay inside it, an answer is shared by
 everyone asking about that station for a minute, each address can ask 20 times an hour, and lookups stop for the month
 at about 2 hours 45 minutes (`MONTH_SECONDS`). Each lookup uses 3 KV writes. No IP addresses go to AudioTag; one is kept
-in KV for an hour to count the limit. If lookups fail, the reason is in the Worker's **Logs**.
+in KV for an hour to count the limit. If lookups fail, AudioTag's reason is in the answer (`reason`) and in the Worker's **Logs**.
 
 ## Crash reports
 

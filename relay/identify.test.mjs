@@ -83,6 +83,8 @@ for (const rs of [[{ success: false, error: "api key unrecognized" }], [token, {
   e = env(); start(...rs);
   r = await ask(e); assert.equal(r.status, 502); assert.ok(!(await r.text()).includes("k3y")); assert.equal(e.REPORTS.m.has("song:1"), false);
 }
+e = { ...env(), AUDIOTAG_KEY: " k3y\n" }; start({ success: false, error: "api key unrecognized: k3y" });
+assert.deepEqual(await (await ask(e)).json(), { error: "Song lookup's key isn't working.", reason: "identify: api key unrecognized: (key)" });
 e = env(); start({ success: false, error: "credit balance exhausted" });
 r = await ask(e); assert.equal(r.status, 503); assert.match((await r.json()).error, /used up/);
 

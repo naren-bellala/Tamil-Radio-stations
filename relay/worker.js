@@ -345,12 +345,13 @@ export function songFrom(data) {
 
 async function audiotag(env, fields, file) {
   const form = new FormData();
-  form.set("apikey", env.AUDIOTAG_KEY);
+  form.set("apikey", env.AUDIOTAG_KEY.trim());      // a pasted key can bring a line break
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   if (file) form.set("file", file.blob, file.name);
   const r = await fetch(AUDIOTAG, { method: "POST", body: form });
-  if (!r.ok) throw new Error(`AudioTag HTTP ${r.status}`);
-  return r.json();
+  if (!r.ok) throw new Error(`${fields.action}: HTTP ${r.status}`);
+  const text = await r.text();
+  try { return JSON.parse(text); } catch (e) { throw new Error(`${fields.action}: not JSON: ${text.slice(0, 80)}`); }
 }
 
 async function identify(request, env, channel) {
@@ -391,7 +392,7 @@ async function identify(request, env, channel) {
     let r = await audiotag(env, { action: "identify" }, { name, blob: new Blob([clip.audio], { type: "application/octet-stream" }) });
     if (!r.success || !r.token) {
       if (/credit balance/i.test(r.error || "")) return gone;
-      throw new Error(r.error || "no token");
+      throw new Error(`identify: ${r.error || "no token"}`);
     }
     const token = r.token;
     for (let i = 0; i < RESULT_TRIES; i++) {
@@ -401,13 +402,15 @@ async function identify(request, env, channel) {
     }
     // "no recognition result found for the token" is also how it says it doesn't know.
     const unknown = r.result === "not found" || /no recognition result/i.test(r.error || "");
-    if (!unknown && r.result !== "found") throw new Error(r.error || "no answer in time");
+    if (!unknown && r.result !== "found") throw new Error(`get_result: ${r.error || "no answer in time"}`);
     const answer = { song: unknown ? null : songFrom(r.data) };
     await kv.put(`song:${channel}`, JSON.stringify(answer), { expirationTtl: SHARE_SECONDS });
     return json(answer);
   } catch (e) {
-    console.log("identify:", String(e.message || e).slice(0, 200));   // the Worker's log; never the key
-    return json({ error: "Song lookup isn't answering. Please try again." }, 502);
+    // AudioTag's own words, for whoever looks after the relay; never the key.
+    const reason = String(e.message || e).replaceAll(env.AUDIOTAG_KEY.trim(), "(key)").slice(0, 200);
+    console.log(reason);
+    return json({ error: /api key/i.test(reason) ? "Song lookup's key isn't working." : "Song lookup isn't answering. Please try again.", reason }, 502);
   }
 }
 
