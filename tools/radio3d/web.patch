@@ -1,0 +1,80 @@
+--- a/tools/radio3d/layout.py
++++ b/tools/radio3d/layout.py
+@@ -50,11 +50,32 @@
+     keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5) if i != 3 else (18.9, y - 8.5, 17, 17), row=(46.1, y - 13.1, 122.9, 26.2)) for i, y in enumerate((96.4, 126.1, 155.9, 185.6, 215.3))],
+     handle=(180, 1), aerial=(39, 1), side=65.6, tag=(145, -13, 70, 8.5))
+ 
++def web_phone():
++    """The web player's tall set: no TAPES or CAST, and under the name plate a ticker with a song
++    button. Everything below moves down for it; the station rows close up a little to make room."""
++    D, PITCH = 13.5, 19.5
++    P = dict(PHONE, rec=(80, 146, 31, 14.5), count=None, play=(13, 146, 62, 14.5), names=WEB, toggles=grid((74, 106), (175.5, 197.5)), cell=32)
++    down = lambda v: (v[0], v[1] + D, *v[2:])
++    for k in ("bezel", "dial", "nowp", "screen", "ctlp", "play", "rec", "tune", "tunecap", "knob", "volcap", "grille", "crt"):
++        P[k] = down(P[k])
++    for k in ("meters", "toggles"):
++        P[k] = [down(v) for v in P[k]]
++    grow = D - (20.3 - PITCH) * (STATIONS - 1)
++    c, s = P["creams"], P["sages"][0]
++    P.update(
++        front=(184, 330 + grow), stage=(194, 376 + grow), capy=P["capy"] + D,
++        creams=[(*c[0][:3], c[0][3] + D), down(c[1])], sages=[(s[0], s[1] + D, s[2], s[3] + grow - D)], walnuts=[down(v) for v in P["walnuts"]],
++        name=(38, 9.5, 108, 13), clock=(11, 26, 128, 10.6), song=(146.5, 25.4, 26.5, 11.8),
++        keys=[dict(button=(13, y + 2.2, 20, 12.4), row=(41, y, 133, 17)) for y in (221.2 + D + i * PITCH for i in range(STATIONS))])
++    return P
++
++
+ LAYOUTS = {
+     "phone": PHONE, "wide": WIDE,
+-    # The web player can't record or cast: no RECORD, counter, TAPES or CAST.
+-    "web_phone": dict(PHONE, rec=None, count=None, play=(13, 146, 98, 14.5), names=WEB, toggles=grid((74, 106), (175.5, 197.5)), cell=32),
+-    "web_wide": dict(WIDE, rec=None, count=None, play=(192, 161.5, 96, 15), names=WEB, toggles=grid((248, 280), (193, 215.5)), cell=32),
++    "web_phone": web_phone(),
++    # Wide: the name plate moves over, so the ticker (where the clock was) can be long.
++    "web_wide": dict(WIDE, name=(36, 9, 92, 14.5), clock=(137, 10, 148, 12.6), song=(292.5, 9.6, 27, 13.4),
++                     rec=(257, 161.5, 31, 15), count=None, play=(192, 161.5, 60, 15), names=WEB, toggles=grid((248, 280), (193, 215.5)), cell=32),
+ }
+ 
+ # How far each surface stands out from the front, in mm.
+@@ -113,7 +134,9 @@
+         switches=[dict(name=n, box=rect((x - cell / 2, y - 7, cell, 22)), art=rect((x - 9.5, y - 7, 19, 17.6)),
+                        label=rect((x - cell / 2, y + 11, cell, 4.4))) for n, (x, y) in zip(L["names"], L["toggles"])],
+         keys=[key(k) for k in L["keys"]], tag=rect(L["tag"]))
++    if L.get("song"): out.update(song=rect(L["song"], 0, 2.6), songFace=[rect(L["song"], KEY_UP), rect(L["song"], KEY_DOWN + 1)])
+     if L["rec"]:
+         r = L["rec"]; mid = (r[0] + r[2] / 2, r[1] + r[3] / 2)
+-        out.update(rec=rect(r, PLATE, 2.6), recDot=rect(around(mid, 3.3), KEY_DOWN + 1.5), recCap=cap(r, 4), count=rect(L["count"], 2.4), countCap=cap(L["count"], 1))
++        out.update(rec=rect(r, PLATE, 2.6), recDot=rect(around(mid, 3.3), KEY_DOWN + 1.5), recCap=cap(r, 4))
++        if L["count"]: out.update(count=rect(L["count"], 2.4), countCap=cap(L["count"], 1))
+     return out
+--- a/tools/radio3d/pack.py
++++ b/tools/radio3d/pack.py
+@@ -18,7 +18,7 @@
+     # Only the pieces that change are used from the "on" picture, so the rest is left empty.
+     lit = Image.new("RGBA", on.size, (0, 0, 0, 0))
+     # Each fades out at its edges, so a neighbour's shadow or glow isn't cut off in a line.
+-    for r in [E["lamp"], E["play"], *([E["rec"]] if "rec" in E else []), *(q["art"] for q in E["switches"]), *(q["box"] for q in E["keys"])]:
++    for r in [E["lamp"], E["play"], *([E["rec"]] if "rec" in E else []), *([E["song"]] if "song" in E else []), *(q["art"] for q in E["switches"]), *(q["box"] for q in E["keys"])]:
+         x0, y0, x1, y1 = px(r); piece = on.crop((x0, y0, x1, y1)); soft = round(1.5 * s)
+         fade = Image.new("L", piece.size, 0)
+         ImageDraw.Draw(fade).rectangle([soft, soft, piece.width - soft, piece.height - soft], fill=255)
+--- a/tools/radio3d/render.py
++++ b/tools/radio3d/render.py
+@@ -157,6 +157,8 @@
+ lx,ly=L['lamp']; cyl(C(lx,ly,0),C(lx,ly,1.6),.085,.08,chrome,48,.01)
+ ball(C(lx,ly,1.4),.056,mat('jewel',(1,.45,.08),0,.12,.6,(1,.42,.06),1.5) if ON else mat('jewel',(.16,.06,.015),0,.12,.6))
+ slab(L['name'],1.5,0,plate,2.4,.008); x,y,w,h=L['clock']; ring(L['clock'],1.8,2.2,0,steel,3,1.6); slab((x-.5,y-.5,w+1,h+1),.6,0,glass,1.5,0)
++if L.get('song'):   # what's playing: a button beside the ticker
++    r=L['song']; ring(r,1.8,2.4,0,dark,2.6,1.6); slab((r[0]+.6,r[1]+.6,r[2]-1.2,r[3]-1.2),G.KEY_DOWN+1 if ON else G.KEY_UP,0,steel,1.4,.02)
+ gx,gy=L['cog']; cyl(C(gx,gy,0),C(gx,gy,5),.135,.128,dark,72,.008,.06); cyl(C(gx,gy,4.5),C(gx,gy,7),.112,.104,steel,72,.012)
+ bm=bmesh.new(); pts=[]
+ for i in range(32):
+@@ -174,7 +176,7 @@
+     ring(r,1.8,3.3,1.5,dark,2.6,1.6); slab((r[0]+.6,r[1]+.6,r[2]-1.2,r[3]-1.2),hh,0,steel,1.4,.02)
+ if L['rec']:
+     x,y,w,h=L['rec']; q=(x+w/2,y+h/2); cyl(C(*q,hh-.5),C(*q,hh+.5),.066,.06,mat('rec',(1,.03,.01),0,.15,.8,(1,.05,.02),1.5) if ON else mat('rec',(.50,.014,.007),0,.18,.8),48,.006)
+-    x,y,w,h=L['count']; ring(L['count'],1.5,3.3,1.5,satin,1.6,.6); slab((x-.5,y-.5,w+1,h+1),2.4,0,glass,.6,0)
++    if L['count']: x,y,w,h=L['count']; ring(L['count'],1.5,3.3,1.5,satin,1.6,.6); slab((x-.5,y-.5,w+1,h+1),2.4,0,glass,.6,0)
+ # The caps are plain spun metal: the apps draw the marks, so they can turn.
+ spun=mat('spun',(.74,.70,.62),1,.27,aniso=.85); tg=N(spun,'ShaderNodeTangent',direction_type='RADIAL',axis='Y'); lk(spun,tg.outputs[0],P(spun).inputs['Tangent'])
+ def cap(x,y,f,r): o=cyl((0,0,0),(0,-.4*U,0),r*U,r*U*.99,spun,128,.004); o.location=C(x,y,f-.4)

@@ -44,7 +44,9 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-onair { font-size: 7px; font-weight: 800; letter-spacing: .02em; text-align: center; line-height: 11px; color: #4a3512; white-space: nowrap; }
 .wide .rd-onair { font-size: 10px; }
 .rd-name { display: flex; align-items: center; justify-content: center; font-weight: 800; color: #3a2609; white-space: nowrap; overflow: hidden; text-shadow: 0 .8px 0 rgba(255, 244, 214, .7); }
-.rd-clock { display: flex; align-items: center; justify-content: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight: 600; color: #ffc766; text-shadow: 0 0 5px rgba(255, 160, 40, .55); white-space: nowrap; overflow: hidden; }
+.rd-clock { font: 600 12px/21px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #ffc766; text-shadow: 0 0 5px rgba(255, 160, 40, .55); }
+.wide .rd-clock { font-size: 21px; line-height: 37px; }
+.rd-clock:disabled { cursor: default; }
 .rd-cog { border-radius: 50%; }
 .rd-cog:active { background: radial-gradient(circle, rgba(0, 0, 0, .3) 55%, transparent 58%); }
 
@@ -92,8 +94,13 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-cap { font-size: 8.5px; line-height: 14px; font-weight: 800; letter-spacing: .07em; color: #33291d; text-align: center; white-space: nowrap; text-shadow: 0 .6px 0 rgba(255, 255, 255, .35); }
 .wide .rd-cap { font-size: 10.5px; }
 .rd-key b { left: 50%; top: var(--up); width: 15px; height: 17px; margin: -8.5px 0 0 -7px; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
 .rd-key.on b, .rd-key:active b { top: var(--down); }
 .rd-key.on b { clip-path: inset(1px 0); border-radius: 2px; }
+/* The song key's label is printed on it. */
+.rd-key.rd-song b { width: auto; height: auto; left: var(--up-x); margin: 0; transform: translate(-50%, -50%); background: none; clip-path: none; color: var(--ink); font-size: 12px; line-height: 1; font-weight: 800; text-align: center; }
+.rd-key.rd-song.on b, .rd-key.rd-song:active b { left: var(--down-x); }
+.wide .rd-key.rd-song b { font-size: 17px; }
 /* RECORD's lamp is in the picture; this darkens it, blinking, while it's down. */
 .rd-key em { border-radius: 50%; background: #5a0f08; opacity: 0; }
 .rd-key.on em { animation: rd-blink 1s steps(2, jump-none) infinite; }

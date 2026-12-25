@@ -48,7 +48,7 @@
   const rows = STATIONS.map((_, i) => makeRow(i, $("paneLive")));
 
   function renderRows(now) {
-    $("listSub").textContent = `Chennai · ${STATIONS.length} stations live · ${L.formatTime(L.istNow(now).minute)} IST`;
+    $("listSub").textContent = `Chennai · ${STATIONS.length} stations live`;
     $("liveCount").textContent = `Live (${STATIONS.length})`;
     const update = (r, i) => {
       const s = STATIONS[i];
@@ -158,6 +158,7 @@
     setColours(s);
     updateMediaSession(s, show);
     renderRecording();
+    renderSong();
     renderHooks.forEach((f) => f());
   }
   const renderHooks = [];   // other views (the Radio look) redraw after each render
@@ -177,6 +178,7 @@
       return;
     }
     wantPlaying = true;
+    if (song.state.station !== selected) song.clear();
     // A recording is of one station: changing station ends it.
     if (recorder.state.phase !== "idle" && recorder.state.station !== selected) recorder.stop();
     const s = STATIONS[selected];
@@ -212,12 +214,14 @@
   function tune(i) {
     if (i === selected) return;
     selected = i;
+    song.clear();
     localStorage.setItem("tr.last", STATIONS[selected].id);
     if (wantPlaying) start(); else render();
   }
 
   function go(direction) {
     selected = (selected + direction + STATIONS.length) % STATIONS.length;
+    song.clear();
     localStorage.setItem("tr.last", STATIONS[selected].id);
     if (wantPlaying) start(); else render();
   }
@@ -296,6 +300,53 @@
   $("recSave").addEventListener("click", () => saveRecording(true));
   // It's only in this page until it's saved: ask before closing.
   window.addEventListener("beforeunload", (e) => { if (recorder.state.phase !== "idle") { e.preventDefault(); e.returnValue = ""; } });
+
+  // ---- What's playing? ------------------------------------------------------------
+  // The relay listens to the station for a few seconds and asks AudioTag what the song is.
+
+  const songHooks = [];      // the Radio look has its own ticker
+  const song = window.TRSong.create({ onChange: () => { renderSong(); songHooks.forEach((f) => f()); } });
+  const bar = window.TRSong.ticker($("ticker"));
+  function identify() {
+    if (!relayReady) { song.say("Relay not set up yet."); return; }
+    if (!wantPlaying) { song.say("Press Play first, then ask what's playing."); return; }
+    song.ask(selected, `${RELAY}/identify/${STATIONS[selected].channel}`);
+  }
+  /** Puts the song, a message or `idle` (the time) on a ticker. */
+  function showOn(line, idle) {
+    const { phase, song: found, note } = song.state;
+    if (phase === "listening") line.still("LISTENING…");
+    else if (phase === "song") line.run(window.TRSong.songParts(found));
+    else if (phase === "note") line.run([note]);
+    else line.still(idle, idle.split(" · ")[1]);   // just the time, where the date doesn't fit
+  }
+  function renderSong() {
+    const { phase, song: found, note } = song.state, busy = phase === "listening";
+    $("songBtn").classList.toggle("small", !!(found || note));   // phones: more room for the ticker
+    showOn(bar, L.timeLine(new Date(), L.CLOCKS[0]));
+    $("ticker").disabled = !found;
+    $("ticker").setAttribute("aria-label", found ? "Song details" : "Time");
+    $("songBtn").classList.toggle("on", busy);
+    $("songBtn").setAttribute("aria-busy", String(busy));
+    // Read out once, instead of the scrolling copies.
+    const said = busy ? "Listening" : found ? window.TRSong.songParts(found).join(", ") : note;
+    if ($("songSaid").textContent !== said) $("songSaid").textContent = said;
+  }
+  function openSong() {
+    const found = song.state.song;
+    if (!found) return;
+    const links = window.TRSong.songLinks(found);
+    $("songTitle").textContent = found.title;
+    $("songArtist").textContent = found.artist;
+    $("songAlbum").textContent = [found.album, found.year].filter(Boolean).join(" · ");
+    $("songYt").href = links.youtube;
+    $("songSp").href = links.spotify;
+    $("songDlg").showModal();
+  }
+  $("songBtn").addEventListener("click", identify);
+  $("ticker").addEventListener("click", openSong);
+  $("songClose").addEventListener("click", () => $("songDlg").close());
+  window.addEventListener("resize", renderSong);
 
   // ---- Sleep timer ----------------------------------------------------------------
 
@@ -643,10 +694,13 @@
 
   showTab(TABS[localStorage.getItem("tr.tab")] ? localStorage.getItem("tr.tab") : "tabLive");
   render();
+  setInterval(renderSong, 5000);
   setInterval(render, 30000); // follow the schedule as shows change
   window.TRApp = {
     audio, go, start, stop, carousel, showTab, pick, tune, toast, renderSchedule, toggleRecording, saveRecording,
     state: () => ({ selected, wantPlaying, isLive, sleepAt, relay: RELAY }),
+    identify, openSong, showOn, song: song.state,
+    onSong: (f) => { songHooks.push(f); f(); },
     recording: recorder.state,
     onRecording: (f) => { recHooks.push(f); f(); },
     onRender: (f) => { renderHooks.push(f); f(); },

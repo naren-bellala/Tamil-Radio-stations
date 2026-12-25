@@ -10,6 +10,9 @@
 // It also takes listeners' reports of the show actually on air (POST /report), and
 // serves a password-protected page for reviewing them (/admin). That part needs a KV
 // namespace bound as REPORTS and a secret ADMIN_KEY (see README).
+//
+// POST /identify/<channel> names the song that's playing, using AudioTag. That part needs
+// the same KV namespace and a secret AUDIOTAG_KEY.
 
 const UPSTREAM = "http://radios.crabdance.com:8002/";
 const CHANNELS = new Set(["1", "2", "3", "4", "5"]);
@@ -227,6 +230,7 @@ export default {
     if (path === "/report" || path === "/crash" || path === "/schedule" || path === "/admin" || path.startsWith("/admin/")) {
       return reports(request, env, path);
     }
+    if (path.startsWith("/identify/")) return identify(request, env, path.slice(10));
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
@@ -267,6 +271,145 @@ export default {
     return new Response(request.method === "HEAD" ? null : alignToFrames(upstream.body), { status: 200, headers });
   },
 };
+
+// ---- What's playing? ---------------------------------------------------------------
+// Listens to a station for CLIP_SECONDS and asks AudioTag (audiotag.info) what it is. Only
+// the stations can be looked up, never audio a visitor sends. AudioTag's free plan is 3 hours
+// of audio a month: an answer is shared for a minute, and there's a limit per address and per
+// month. In KV:
+//   song:<channel>         -> the last answer, for SHARE_SECONDS
+//   song:used:<YYYY-MM>    -> seconds of audio sent this month
+//   rl:song:<address>:<hour>
+
+const AUDIOTAG = "https://audiotag.info/api";
+const CLIP_SECONDS = 15;               // what AudioTag suggests: 15-30 s
+const SHARE_SECONDS = 60;
+const SONGS_PER_HOUR = 20;
+const MONTH_SECONDS = 10000;           // of the 10,800 free ones
+const RESULT_TRIES = 25;
+
+/** Seconds of audio in the frame starting at d[k]. */
+function frameSeconds(d, k) {
+  const b1 = d[k + 1], b2 = d[k + 2];
+  if ((b1 & 0xf6) === 0xf0) return 1024 / SAMPLE_RATES[(b2 >> 2) & 15];
+  const version = (b1 >> 3) & 3;
+  return (version === 3 ? 1152 : 576) / MP3_RATE[version][(b2 >> 2) & 3];
+}
+
+/** The first `seconds` of a stream, as whole frames: { audio, seconds, mp3 }. */
+export async function clipOf(body, seconds) {
+  const reader = body.getReader();
+  let buf = new Uint8Array(512 * 1024), have = 0, from = -1, at = 0, got = 0;
+  try {
+    while (got < seconds) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (have + value.length > buf.length) {
+        if (buf.length >= 4 * 1024 * 1024) break;
+        const bigger = new Uint8Array(2 * (have + value.length)); bigger.set(buf.subarray(0, have)); buf = bigger;
+      }
+      buf.set(value, have); have += value.length;
+      const d = buf.subarray(0, have);
+      if (from < 0) { from = have > 4096 ? firstFrame(d) : -1; if (from < 0) continue; at = from; }
+      while (got < seconds) {
+        let len = frameLength(d, at);
+        if (len === 0) {                                             // lost step: find the next frames
+          const skip = firstFrame(d.subarray(at + 1));
+          if (skip < 0) break;
+          at += 1 + skip; continue;
+        }
+        if (len < 0 || at + len > have) break;
+        got += frameSeconds(d, at); at += len;
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  const start = Math.max(from, 0);
+  return { audio: buf.slice(start, at), seconds: got, mp3: (buf[start + 1] & 0xf6) !== 0xf0 };
+}
+
+/** AudioTag's "found" answer as { title, artist, album, year }, from its surest match; or null. */
+export function songFrom(data) {
+  const sure = (Array.isArray(data) ? data : []).filter((m) => m && Array.isArray(m.tracks) && m.tracks.length)
+    .sort((a, b) => (Number(b.confidence) || 0) - (Number(a.confidence) || 0));
+  const str = (v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  for (const m of sure) {
+    for (const t of m.tracks) {
+      if (!Array.isArray(t) || !str(t[0])) continue;
+      return { title: str(t[0]), artist: str(t[1]), album: str(t[2]), year: /^\d{4}$/.test(str(t[3])) ? str(t[3]) : "" };
+    }
+  }
+  return null;
+}
+
+async function audiotag(env, fields, file) {
+  const form = new FormData();
+  form.set("apikey", env.AUDIOTAG_KEY);
+  for (const [k, v] of Object.entries(fields)) form.set(k, v);
+  if (file) form.set("file", file.blob, file.name);
+  const r = await fetch(AUDIOTAG, { method: "POST", body: form });
+  if (!r.ok) throw new Error(`AudioTag HTTP ${r.status}`);
+  return r.json();
+}
+
+async function identify(request, env, channel) {
+  const headers = { ...corsHeaders(), "Access-Control-Allow-Methods": "POST, OPTIONS" };
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!CHANNELS.has(channel)) return json({ error: "Not found" }, 404);
+  const kv = env.REPORTS;
+  if (!kv || !env.AUDIOTAG_KEY) return json({ error: "Song lookup isn't set up yet." }, 503);
+
+  const shared = await kv.get(`song:${channel}`);
+  if (shared) return json(JSON.parse(shared));
+
+  const now = new Date();
+  const rlKey = `rl:song:${request.headers.get("CF-Connecting-IP") || "unknown"}:${Math.floor(now.getTime() / 3600000)}`;
+  const asked = parseInt((await kv.get(rlKey)) || "0", 10);
+  if (asked >= SONGS_PER_HOUR) return json({ error: "That's plenty of songs for this hour. Please try again later." }, 429);
+  const usedKey = `song:used:${now.toISOString().slice(0, 7)}`;
+  const gone = json({ error: "This month's free song lookups are used up." }, 503);
+  if (parseInt((await kv.get(usedKey)) || "0", 10) + CLIP_SECONDS > MONTH_SECONDS) return gone;
+  await kv.put(rlKey, String(asked + 1), { expirationTtl: 3600 });
+
+  let clip;
+  try {
+    const upstream = await fetch(UPSTREAM + channel, { headers: { "User-Agent": "TamilRadioRelay/1.0", "Icy-MetaData": "0" } });
+    if (!upstream.ok || !upstream.body) throw new Error("no stream");
+    clip = await clipOf(upstream.body, CLIP_SECONDS);
+    if (clip.seconds < 5) throw new Error("too short");              // AudioTag's minimum
+  } catch (e) {
+    return json({ error: "The station isn't answering." }, 502);
+  }
+
+  try {
+    // Counted before it's sent, and read again: others may have asked meanwhile.
+    const used = parseInt((await kv.get(usedKey)) || "0", 10);
+    await kv.put(usedKey, String(used + Math.ceil(clip.seconds)), { expirationTtl: 40 * 86400 });
+    const name = `radio.${clip.mp3 ? "mp3" : "aac"}`;
+    let r = await audiotag(env, { action: "identify" }, { name, blob: new Blob([clip.audio], { type: "application/octet-stream" }) });
+    if (!r.success || !r.token) {
+      if (/credit balance/i.test(r.error || "")) return gone;
+      throw new Error(r.error || "no token");
+    }
+    const token = r.token;
+    for (let i = 0; i < RESULT_TRIES; i++) {
+      await new Promise((ok) => setTimeout(ok, env.POLL_MS ?? 1000));
+      r = await audiotag(env, { action: "get_result", token });
+      if (!r.success || r.result !== "wait") break;
+    }
+    // "no recognition result found for the token" is also how it says it doesn't know.
+    const unknown = r.result === "not found" || /no recognition result/i.test(r.error || "");
+    if (!unknown && r.result !== "found") throw new Error(r.error || "no answer in time");
+    const answer = { song: unknown ? null : songFrom(r.data) };
+    await kv.put(`song:${channel}`, JSON.stringify(answer), { expirationTtl: SHARE_SECONDS });
+    return json(answer);
+  } catch (e) {
+    console.log("identify:", String(e.message || e).slice(0, 200));   // the Worker's log; never the key
+    return json({ error: "Song lookup isn't answering. Please try again." }, 502);
+  }
+}
 
 // ---- Schedule reports ------------------------------------------------------------
 // Listeners say what's really on air (kind "now"), correct a show in the Schedules

@@ -306,6 +306,12 @@
     const s = Math.floor(ms / 1000), two = (v) => String(v).padStart(2, "0");
     return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
   }
+  /** The ticker between songs: "FRI 25 DEC · 6:27 PM IST". `clock` is one of CLOCKS. */
+  function timeLine(date, clock) {
+    const f = (o) => new Intl.DateTimeFormat("en-US", { ...o, timeZone: clock.zone }).formatToParts(date).reduce((a, p) => ({ ...a, [p.type]: p.value }), {});
+    const d = f({ weekday: "short", day: "numeric", month: "short" }), t = f({ hour: "numeric", minute: "2-digit", hour12: true });
+    return `${d.weekday} ${d.day} ${d.month} · ${t.hour}:${t.minute} ${t.dayPeriod} ${clock.suffix}`.toUpperCase();
+  }
   /** "850 KB", "11.2 MB". */
   function fileSize(bytes) {
     return bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
@@ -317,7 +323,7 @@
       .replace(/[\\/:*?"<>|]/g, "").trim();
   }
 
-  const api = { duration, fileSize, recordingName, frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
+  const api = { timeLine, duration, fileSize, recordingName, frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
     THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, TUNE_TURN, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;

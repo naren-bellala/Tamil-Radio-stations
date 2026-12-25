@@ -19,6 +19,7 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   name, RJ or times with the ✎ in the Schedules tab, or add a missing show. You check each report on the
   relay's review page and press Apply; the app (v2.8 and later) and the web page pick up the change within
   the hour, with no new release. See [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name).
+- The web player can [name the song that's playing](#whats-playing-web-player), on a ticker at the top.
 - The web player can [record a station](#record-a-station-web-player) (up to an hour). The Android app can't, from v3.4.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
@@ -35,7 +36,7 @@ These show the Modern look; the [Radio look](#radio-look-android-app) is further
   <tr>
     <td align="center" valign="top"><img width="260" alt="Android app: station logo carousel, LIVE badge, next show, previous, Play/Stop, next and sleep timer buttons, volume" src="screenshots/android-player.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Lock screen media controls with the station logo" src="https://github.com/user-attachments/assets/14c03a6e-dad7-4706-a357-76777165ff97" /></td>
-    <td align="center" valign="top"><img width="260" alt="Web player on a phone: logo carousel, LIVE badge, next show, Record, Play/Stop, sleep timer and volume" src="screenshots/web-player.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Web player on a phone: ticker with the song that's playing, logo carousel, LIVE badge, next show, Record, Play/Stop, sleep timer and volume" src="screenshots/web-player.jpg" /></td>
   </tr>
   <tr>
     <td valign="top">Swipe the logos or use previous/next; Play/Stop and sleep timer; cast and share at the top.</td>
@@ -129,7 +130,7 @@ the radio's clock, and turn the radio's click sounds on or off. The Radio look w
 Android one: slide the fine-tune knob or press a station's button to change station, and turn the knob for
 the volume (on iPhone, use the phone's volume buttons). The choice is saved in the browser.
 
-<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, dial, display, Stop/Play, Record, fine-tune and volume knobs, switches and station rows" src="screenshots/web-radio.jpg" />
+<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, a ticker showing the song that's playing, dial, display, Stop/Play, Record, fine-tune and volume knobs, switches and station rows" src="screenshots/web-radio.jpg" />
 
 The page lives in [`docs/`](docs) and is served by GitHub Pages
 (**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small
@@ -173,6 +174,19 @@ Tips:
   Bluetooth speakers (pair them in Android's Bluetooth settings instead).
 - Wi-Fi speakers are an Android app feature; browsers can't reach speakers on the home network.
 
+## What's playing? (web player)
+
+The line at the top works like a stock ticker. Normally it shows the date and time. Tap **What's playing?** (the
+**SONG?** button in the Radio look) while a station plays, and after about 20 seconds the song, artist, album and
+year scroll past. Tap the line for links to find the song on YouTube or Spotify. After 3 minutes, or when you
+change station, it goes back to the time.
+
+- The [relay](relay/README.md#whats-playing) listens to the station for 15 seconds and asks [AudioTag](https://audiotag.info/).
+  The page doesn't use your microphone or send any audio.
+- Ads and RJs talking can't be named, and AudioTag doesn't know every song.
+- AudioTag is free for non-commercial use, up to 3 hours of audio a month: about 660 lookups for everyone together.
+  People asking about the same station within a minute share one.
+
 ## Record a station (web player)
 
 Tap the red button to the left of Play/Stop, or **RECORD** in the Radio look. It starts playing the station
@@ -215,7 +229,7 @@ where any music app plays them.
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos; the Radio look's pictures |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
-| `docs/` | Web player (`index.html`, `app.js`; `recorder.js` for recording; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
+| `docs/` | Web player (`index.html`, `app.js`; `recorder.js` for recording; `song.js` for the ticker and What's playing?; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
 | `tools/radio3d/` | The radio as a 3D model; renders the pictures in `docs/radio/` and the app (see its README) |
 | `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
@@ -235,8 +249,8 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-Web player tests (Node 18+): `node tests/web-logic.test.js`, `node tests/web-recorder.test.js`, `node relay/worker.test.mjs` and
-`node relay/reports.test.mjs`.
+Web player tests (Node 18+): `node tests/web-logic.test.js`, `node tests/web-recorder.test.js`, `node tests/web-song.test.js`,
+`node relay/worker.test.mjs`, `node relay/reports.test.mjs` and `node relay/identify.test.mjs`.
 After changing `Stations.kt` or `Schedule.kt`, run `python3 tools/gen_web_data.py` so the web
 page gets the same data. Corrections applied on the relay's review page don't need either: they're
 served at `/schedule` and both apps lay them over the built-in schedule. If you fold them into

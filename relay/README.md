@@ -74,6 +74,24 @@ What's kept for a report: station, the show listed, what the listener typed, Ind
 from the app or the web. No names or IP addresses. Each address can send 10 reports an hour.
 On the free plan KV allows 1,000 writes a day (each report uses 2), which is plenty. Applying or undoing a change uses 2 more. Up to 500 changes can be live.
 
+## What's playing?
+
+The web page's **What's playing?** button sends `POST /identify/<channel>`. The Worker listens to that station for
+15 seconds, sends the clip to [AudioTag](https://audiotag.info/) and answers with the song, or `{"song": null}` if
+AudioTag doesn't know it. Until it's set up, the button says "Song lookup isn't set up yet."
+
+Set up once (it uses the `REPORTS` namespace from above):
+
+1. Sign up at **user.audiotag.info**, and create a key under **API → API keys**. It must be **active**; note when it expires.
+2. In Cloudflare: Worker → **Settings → Variables and Secrets → Add**: type **Secret**, name **`AUDIOTAG_KEY`**,
+   value the key. Save.
+3. **Edit code**: paste the latest [`worker.js`](worker.js) and **Deploy**.
+
+AudioTag's free plan is 3 hours of audio a month, for non-commercial use. To stay inside it, an answer is shared by
+everyone asking about that station for a minute, each address can ask 20 times an hour, and lookups stop for the month
+at about 2 hours 45 minutes (`MONTH_SECONDS`). Each lookup uses 3 KV writes. No IP addresses go to AudioTag; one is kept
+in KV for an hour to count the limit. If lookups fail, the reason is in the Worker's **Logs**.
+
 ## Crash reports
 
 If the app crashes (or freezes), it saves what went wrong, and the next time it opens it asks
@@ -87,3 +105,4 @@ for 90 days; each address can send 5 an hour. Uses the same KV namespace as sche
 
     node relay/worker.test.mjs
     node relay/reports.test.mjs
+    node relay/identify.test.mjs

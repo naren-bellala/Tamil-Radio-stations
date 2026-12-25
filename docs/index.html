@@ -15,7 +15,7 @@
   // The chosen look, before anything draws (no flash of the other one).
   try { document.documentElement.dataset.theme = localStorage.getItem("tr.theme") === "radio" ? "radio" : "modern"; } catch (e) {}
 </script>
-<link rel="stylesheet" href="radio.css?v=3.4">
+<link rel="stylesheet" href="radio.css?v=3.5">
 <style>
   :root {
     --base0: #0b0f1a; --base1: #121a2c; --line: rgba(255,255,255,.09); --panel: rgba(255,255,255,.045);
@@ -35,7 +35,7 @@
 
   /* ---- Top bar ---- */
   .appbar {
-    display: flex; align-items: center; gap: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
     padding: calc(12px + env(safe-area-inset-top)) var(--pad) 12px; border-bottom: 1px solid var(--line);
   }
   .appbar .logo { width: 34px; height: 34px; fill: rgba(255,255,255,.8); flex: none; }
@@ -43,6 +43,26 @@
   .appbar h1 { font-size: 20px; margin: 0; }
   .appbar .sub { margin: 2px 0 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .applink { color: var(--dim); font-size: 13px; text-decoration: none; white-space: nowrap; }
+  /* The ticker: the time, or the song that's playing scrolling past. */
+  .tick { overflow: hidden; white-space: pre; text-align: center; }
+  .tick-line { display: inline-block; }
+  .tick-line.run { animation: tick linear infinite; }
+  @keyframes tick { to { transform: translateX(-50%); } }
+  .tick:has(.run) { text-align: left; }
+  .ticker-bar { display: flex; gap: 8px; order: 9; flex: 1 0 100%; min-width: 0; }
+  #ticker {
+    flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #07090f;
+    color: #ffc766; font: 600 15px/36px ui-monospace, "SF Mono", Menlo, Consolas, monospace; cursor: pointer;
+  }
+  #ticker:disabled { cursor: default; }
+  #songBtn {
+    flex: none; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px; border: 0; border-radius: 19px;
+    background: rgba(255,255,255,.14); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  }
+  #songBtn svg { width: 18px; height: 18px; fill: #ffc766; }
+  #songBtn.on { opacity: .6; cursor: default; }
+  @media (max-width: 819px) { #songBtn.small { padding: 0 10px; } #songBtn.small span { display: none; } }
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .icon-btn {
     width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; flex: none;
     background: rgba(255,255,255,.1); display: grid; place-items: center;
@@ -128,7 +148,7 @@
   .panel svg { width: 24px; height: 24px; fill: var(--dim); flex: none; }
   .panel input[type=range] { flex: 1; accent-color: #fff; height: 24px; }
   footer { padding: 8px var(--pad) calc(14px + env(safe-area-inset-bottom)); font-size: 12px; color: var(--faint); text-align: center; }
-  @media (max-width: 520px) { .appbar .applink { display: none; } }
+  @media (max-width: 520px), (min-width: 820px) and (max-width: 1000px) { .appbar .applink { display: none; } }
   footer a { color: var(--dim); }
 
   /* ---- Station list: tabs ---- */
@@ -232,6 +252,9 @@
     .player > :last-child { margin-bottom: auto; padding-bottom: 16px; }
     footer { border-top: 1px solid var(--line); padding-top: 8px; }
     footer .applink { display: none; }
+    .appbar { flex-wrap: nowrap; }
+    .appbar .titles { flex: none; }
+    .ticker-bar { order: 0; flex: 1; margin: 0 8px; }
     .carousel { --art: min(26vw, 32vh, 340px); }
     .player:has(#recPanel:not([hidden])) .carousel { --art: min(26vw, 22vh, 340px); }
   }
@@ -254,7 +277,9 @@
   dialog .send { background: var(--base1); color: #fff; }
   dialog .cancel { background: #eee; color: #333; }
   .choices { display: grid; gap: 8px; margin-top: 12px; }
-  .choices button {
+  .choices a { text-decoration: none; }
+  dialog .src { margin: 12px 0 0; } dialog .src a { color: inherit; }
+  .choices button, .choices a {
     padding: 12px; border: 1px solid #ddd; border-radius: 12px; background: #f6f6f8; color: #222;
     font: 600 15px system-ui, sans-serif; cursor: pointer; text-align: left;
   }
@@ -276,6 +301,10 @@
   <div class="titles">
     <h1>Tamil Radio</h1>
     <p class="sub" id="listSub"></p>
+  </div>
+  <div class="ticker-bar">
+    <button id="ticker" disabled></button>
+    <button id="songBtn" aria-label="What's playing?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span>What's playing?</span></button>
   </div>
   <a class="applink" href="https://is.gd/TamilRadio" title="Android app">Android app ↗</a>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings">
@@ -342,6 +371,14 @@
   <a href="https://github.com/naren-bellala/Tamil-Radio-stations">About</a><span class="applink"> · <a href="https://is.gd/TamilRadio">Android app</a></span>
 </footer>
 <div class="toast" id="toast"></div>
+<div class="said" id="songSaid" role="status"></div>
+<dialog id="songDlg" aria-labelledby="songTitle">
+  <h2 id="songTitle"></h2>
+  <p class="ctx"><span id="songArtist"></span><br><span id="songAlbum"></span></p>
+  <div class="choices"><a id="songYt" target="_blank" rel="noopener">Find on YouTube</a><a id="songSp" target="_blank" rel="noopener">Find on Spotify</a></div>
+  <p class="ctx src">Identified by <a href="https://audiotag.info/" target="_blank" rel="noopener">AudioTag</a>. It can be wrong.</p>
+  <div class="actions"><button class="cancel" id="songClose">Close</button></div>
+</dialog>
 <dialog id="sleepDlg" aria-labelledby="sleepTitle">
   <h2 id="sleepTitle">Sleep timer</h2>
   <p class="ctx" id="sleepCtx">Stop playing after:</p>
@@ -378,10 +415,11 @@
 
 <script src="config.js"></script>
 <script src="data.js"></script>
-<script src="logic.js?v=3.4"></script>
-<script src="recorder.js?v=3.4"></script>
-<script src="app.js?v=3.4"></script>
-<script src="radio/stage.js?v=3.4"></script>
-<script src="radio.js?v=3.4"></script>
+<script src="logic.js?v=3.5"></script>
+<script src="recorder.js?v=3.5"></script>
+<script src="song.js?v=3.5"></script>
+<script src="app.js?v=3.5"></script>
+<script src="radio/stage.js?v=3.5"></script>
+<script src="radio.js?v=3.5"></script>
 </body>
 </html>
