@@ -19,6 +19,7 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   name, RJ or times with the ✎ in the Schedules tab, or add a missing show. You check each report on the
   relay's review page and press Apply; the app (v2.8 and later) and the web page pick up the change within
   the hour, with no new release. See [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name).
+- On a Mac, the radio can stand on the desktop with no window round it: see [`desktop/`](desktop/README.md).
 - The web player can [name the song that's playing](#whats-playing-web-player), on a ticker at the top.
 - The web player can [record a station](#record-a-station-web-player) (up to an hour). The Android app can't, from v3.4.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
@@ -230,6 +231,7 @@ where any music app plays them.
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos; the Radio look's pictures |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
+| `desktop/` | Mac app: the web player's radio on the desktop |
 | `docs/` | Web player (`index.html`, `app.js`; `recorder.js` for recording; `song.js` for the ticker and What's playing?; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
 | `tools/radio3d/` | The radio as a 3D model; renders the pictures in `docs/radio/` and the app (see its README) |
 | `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |

@@ -1,0 +1,10 @@
+{
+  "name": "vaanoli-desktop",
+  "productName": "Vaanoli",
+  "version": "1.0.0",
+  "description": "The Radio look on the Mac's desktop, with no window round it",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron .", "build": "./build.sh" },
+  "devDependencies": { "@electron/packager": "20.3.1", "electron": "45.8.2" }
+}

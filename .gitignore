@@ -9,3 +9,6 @@ captures/
 __pycache__/
 play.properties
 *.jks
+node_modules/
+desktop/dist/
+desktop/player/

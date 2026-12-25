@@ -10,7 +10,7 @@
   const RELAY = (params.get("relay") || window.TR_RELAY || "").replace(/\/+$/, "");
   // https in real use; http://localhost only for local testing.
   const relayReady = (/^https:\/\//.test(RELAY) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(RELAY)) && !RELAY.includes("YOUR-");
-  const SHARE_URL = location.origin + location.pathname;
+  const SHARE_URL = window.TR_SHARE_URL || location.origin + location.pathname;   // the Mac app sets it
 
   const audio = new Audio();
   audio.preload = "none";
