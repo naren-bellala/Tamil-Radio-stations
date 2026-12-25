@@ -1,19 +1,42 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+// The Play Store upload key is private: play.properties (not in git) says where it is.
+// storeFile, storePassword, keyAlias, keyPassword.
+val playKey = Properties().apply {
+    val f = rootProject.file("play.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.example.mirchiradio"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
-        applicationId = "com.example.mirchiradio"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 27
-        versionName = "3.4"
+        targetSdk = 36
+        versionCode = 28
+        versionName = "3.5"
     }
-    // The key every released APK has been signed with. Keep using it: an APK signed
+    buildFeatures { buildConfig = true }
+    // Two apps from the same code. Their IDs and keys can never change once people have them.
+    flavorDimensions += "store"
+    productFlavors {
+        // The APK on GitHub: "Tamil Radio".
+        create("github") {
+            dimension = "store"
+            applicationId = "com.example.mirchiradio"
+        }
+        // The Google Play app: "Vaanoli". Google delivers its updates.
+        create("play") {
+            dimension = "store"
+            applicationId = "com.chennaivanoli.radio"
+        }
+    }
+    // The key every released GitHub APK has been signed with. Keep using it: an APK signed
     // with a different key won't install over the app already on the phone.
     signingConfigs {
         create("app") {
@@ -22,11 +45,19 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (playKey.isNotEmpty()) create("play") {
+            storeFile = file(playKey.getProperty("storeFile"))
+            storePassword = playKey.getProperty("storePassword")
+            keyAlias = playKey.getProperty("keyAlias")
+            keyPassword = playKey.getProperty("keyPassword")
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("app")
+            // Set per flavor, so the Play app is never signed with the public GitHub key.
+            productFlavors.getByName("github").signingConfig = signingConfigs.getByName("app")
+            productFlavors.getByName("play").signingConfig = signingConfigs.findByName("play")
         }
         debug {
             signingConfig = signingConfigs.getByName("app")

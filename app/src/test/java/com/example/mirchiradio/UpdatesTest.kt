@@ -29,6 +29,7 @@ class UpdatesTest {
     }
 
     @Test fun shareTextHasTheLink() {
-        assertTrue(Updates.SHARE_TEXT.endsWith("https://is.gd/TamilRadio"))
+        assertTrue(Updates.shareText(play = false).endsWith("https://is.gd/TamilRadio"))
+        assertTrue(Updates.shareText(play = true).endsWith("?id=com.chennaivanoli.radio"))
     }
 }

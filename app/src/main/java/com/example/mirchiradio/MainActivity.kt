@@ -143,7 +143,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(Ui.text(this@MainActivity, 20f, Color.WHITE, bold = true).apply { text = "Tamil Radio" })
+                addView(Ui.text(this@MainActivity, 20f, Color.WHITE, bold = true).apply { text = getString(R.string.app_name) })
                 addView(headerSub)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(roundButton(R.drawable.ic_settings, "Settings") { showSettings() },
@@ -151,7 +151,7 @@ class MainActivity : Activity() {
             addView(roundButton(R.drawable.ic_radio, "Switch to Radio look") { applyTheme(Themes.RADIO) },
                 LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
             addView(castButton, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = (10 * dp).toInt() })
-            addView(roundButton(R.drawable.ic_share, "Share Tamil Radio") { shareApp() }, LinearLayout.LayoutParams(iconSize, iconSize))
+            addView(roundButton(R.drawable.ic_share, "Share ${getString(R.string.app_name)}") { shareApp() }, LinearLayout.LayoutParams(iconSize, iconSize))
         }
 
         // ---- Player ----
@@ -261,7 +261,7 @@ class MainActivity : Activity() {
             })
         }
 
-        // Shown only when GitHub has a newer release than this one.
+        // Shown only when GitHub has a newer release than this one (never in the Play app).
         val version = installedVersion()
         updateButton = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -636,6 +636,15 @@ class MainActivity : Activity() {
                 text = "Version ${installedVersion()}"
                 setPadding(0, (16 * dp).toInt(), 0, 0)
             })
+            addView(Ui.text(this@MainActivity, 14f, Ui.DIM).apply {
+                text = "Privacy policy"
+                paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = (48 * dp).toInt()
+                setOnClickListener {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PRIVACY_PAGE))) } catch (e: ActivityNotFoundException) { text = Updates.PRIVACY_PAGE }
+                }
+            })
         }
         dialog = android.app.AlertDialog.Builder(this)
             .setTitle("Settings")
@@ -650,14 +659,15 @@ class MainActivity : Activity() {
     private fun shareApp() {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Tamil Radio")
-            putExtra(Intent.EXTRA_TEXT, Updates.SHARE_TEXT)
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name))
+            putExtra(Intent.EXTRA_TEXT, Updates.shareText())
         }
-        startActivity(Intent.createChooser(send, "Share Tamil Radio"))
+        startActivity(Intent.createChooser(send, "Share ${getString(R.string.app_name)}"))
     }
 
     /** Asks GitHub (in the background) for the latest release; shows Update if newer. */
     private fun checkForUpdate(installed: String) {
+        if (Updates.FROM_PLAY) return     // Google Play updates that one
         Thread {
             val release = Updates.checkForUpdate(installed) ?: return@Thread
             runOnUiThread {
@@ -890,7 +900,7 @@ class MainActivity : Activity() {
             addView(note)
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle(if (report.optString("kind") == "crash") "Tamil Radio closed unexpectedly" else "Tamil Radio stopped responding")
+            .setTitle(if (report.optString("kind") == "crash") "${getString(R.string.app_name)} closed unexpectedly" else "${getString(R.string.app_name)} stopped responding")
             .setView(ScrollView(this).apply { addView(form) })
             .setPositiveButton("Send") { _, _ ->
                 val text = note.text.toString()

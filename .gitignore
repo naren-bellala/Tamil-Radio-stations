@@ -7,3 +7,5 @@ local.properties
 .kotlin/
 captures/
 __pycache__/
+play.properties
+*.jks

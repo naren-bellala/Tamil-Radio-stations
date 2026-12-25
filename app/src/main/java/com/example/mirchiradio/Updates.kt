@@ -17,9 +17,15 @@ object Updates {
     /** Short link to [LATEST_PAGE] (is.gd; permanent, always the newest release). */
     const val SHORT_LINK = "https://is.gd/TamilRadio"
 
-    const val SHARE_TEXT =
-        "Tamil Radio: Chennai FM stations (Mirchi, Suryan, Radio City, Big FM, Hello FM) " +
-        "on your phone and in Android Auto. Download the latest version: $SHORT_LINK"
+    /** The Google Play app; its updates and share link are Play's. */
+    const val FROM_PLAY = BuildConfig.FLAVOR == "play"
+    const val PLAY_PAGE = "https://play.google.com/store/apps/details?id=com.chennaivanoli.radio"
+    const val PRIVACY_PAGE = "https://naren-bellala.github.io/Tamil-Radio-stations/privacy.html"
+
+    fun shareText(play: Boolean = FROM_PLAY): String =
+        if (play) "Vaanoli: Chennai's Tamil FM stations on your phone and in Android Auto. Get it on Google Play: $PLAY_PAGE"
+        else "Tamil Radio: Chennai FM stations (Mirchi, Suryan, Radio City, Big FM, Hello FM) " +
+            "on your phone and in Android Auto. Download the latest version: $SHORT_LINK"
 
     data class Release(val version: String, val pageUrl: String)
 

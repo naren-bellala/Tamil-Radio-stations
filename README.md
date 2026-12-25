@@ -242,13 +242,26 @@ the channel to `CHANNELS` in `relay/worker.js` if it's a new one.
 
 ## Build
 
-Needs JDK 17+ and the Android SDK (platform 35). Either open the folder in Android Studio, or:
+Needs JDK 17+ and the Android SDK (platform 36). Either open the folder in Android Studio, or:
 
 ```sh
 echo "sdk.dir=/path/to/android-sdk" > local.properties
-./gradlew test assembleRelease
-# APK: app/build/outputs/apk/release/app-release.apk
+./gradlew test assembleGithubRelease
+# APK: app/build/outputs/apk/github/release/app-github-release.apk
 ```
+
+The same code makes two apps:
+
+| | GitHub | Google Play |
+|---|---|---|
+| Name | Tamil Radio | Vaanoli |
+| App ID | `com.example.mirchiradio` | `com.chennaivanoli.radio` |
+| Build | `assembleGithubRelease` | `bundlePlayRelease` (`app/build/outputs/bundle/playRelease/`) |
+| Key | `signing/app.keystore` | private upload key, named in `play.properties` (never commit either) |
+| Updates | asks GitHub | Google Play |
+
+`play.properties` has `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it the Play build is unsigned.
+The privacy policy is [`docs/privacy.html`](docs/privacy.html): keep it true when the app or relay changes what it sends or keeps.
 
 Web player tests (Node 18+): `node tests/web-logic.test.js`, `node tests/web-recorder.test.js`, `node tests/web-song.test.js`,
 `node relay/worker.test.mjs`, `node relay/reports.test.mjs` and `node relay/identify.test.mjs`.
