@@ -167,11 +167,9 @@ slab(L['nowp'],G.PLATE,0,steel,3.5,.012)
 x,y,w,h=L['display']; ring(L['display'],1.6,3.75,0,dark,3,1.8); slab((x-.5,y-.5,w+1,h+1),2.2,0,glass,2,0)
 # ---------- controls
 slab(L['ctlp'],G.PLATE,0,steel,3,.012); hh=(G.KEY_DOWN+1 if ON else G.KEY_UP)
-for r in [L['play']]+([L['rec']] if L['rec'] else []):
+for r in (L['play'],L['sleep']):
     ring(r,1.8,3.3,1.5,dark,2.6,1.6); slab((r[0]+.6,r[1]+.6,r[2]-1.2,r[3]-1.2),hh,0,steel,1.4,.02)
-if L['rec']:
-    x,y,w,h=L['rec']; q=(x+w/2,y+h/2); cyl(C(*q,hh-.5),C(*q,hh+.5),.066,.06,mat('rec',(1,.03,.01),0,.15,.8,(1,.05,.02),1.5) if ON else mat('rec',(.50,.014,.007),0,.18,.8),48,.006)
-    for r in (L['count'],L['volume']): x,y,w,h=r; ring(r,1.5,3.3,1.5,satin,1.6,.6); slab((x-.5,y-.5,w+1,h+1),2.4,0,glass,.6,0)   # REC TIME, and the volume
+for r in (L['timer'],L['volume']): x,y,w,h=r; ring(r,1.5,3.3,1.5,satin,1.6,.6); slab((x-.5,y-.5,w+1,h+1),2.4,0,glass,.6,0)   # the sleep timer, and the volume
 # ---------- volume: the CAD model's knob, with a spun cap and its three turned lines; the app draws the pointer and the scale
 spun=mat('spun',(.74,.70,.62),1,.27,aniso=.85); tg=N(spun,'ShaderNodeTangent',direction_type='RADIAL',axis='Y'); lk(spun,tg.outputs[0],P(spun).inputs['Tangent'])
 k=L['kscale']; knurl=mat('knurlring',(.045,.038,.032),.5,.42); groove=mat('turned',(.07,.06,.05),.6,.4)

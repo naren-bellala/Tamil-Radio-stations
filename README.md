@@ -9,9 +9,8 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   listeners' corrections) and the next show.
 - Phone screen: a carousel of station logos (swipe, or tap the blurred neighbour), a big Play/Stop button with
   previous/next, and a background that takes its colour from the station's logo.
-- Tabs: **Live** (every station's current show, RJ and how far through it is), **Schedules** (each station's
-  shows for any day of the week, with the one on air marked) and, in the Android app, **Recordings**
-  (your past recordings: play, share or delete them).
+- Tabs: **Live** (every station's current show, RJ and how far through it is) and **Schedules** (each station's
+  shows for any day of the week, with the one on air marked).
 - Sleep timer (15, 30 or 60 minutes, or the end of the current show) and a volume slider.
 - Plays on Wi-Fi speakers: Google Cast (Nest, "Chromecast built-in") and DLNA/UPnP (Sonos, Denon/HEOS,
   Yamaha, Bose, smart TVs). The speaker streams by itself, so the phone can leave. (Not Amazon Echo or
@@ -20,8 +19,7 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   name, RJ or times with the ✎ in the Schedules tab, or add a missing show. You check each report on the
   relay's review page and press Apply; the app (v2.8 and later) and the web page pick up the change within
   the hour, with no new release. See [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name).
-- Records a station to the phone's Music folder (up to an hour) with the red button next to Play, showing the
-  time and file size as it goes.
+- The web player can [record a station](#record-a-station-web-player) (up to an hour). The Android app can't, from v3.4.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
 ## Screenshots
@@ -35,29 +33,26 @@ These show the Modern look; the [Radio look](#radio-look-android-app) is further
     <th>Web player</th>
   </tr>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Android app: station logo carousel, LIVE badge, next show, record, previous, Play/Stop, next and sleep timer buttons, volume" src="screenshots/android-player.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Android app: station logo carousel, LIVE badge, next show, previous, Play/Stop, next and sleep timer buttons, volume" src="screenshots/android-player.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Lock screen media controls with the station logo" src="https://github.com/user-attachments/assets/14c03a6e-dad7-4706-a357-76777165ff97" /></td>
-    <td align="center" valign="top"><img width="260" alt="Web player on a phone: logo carousel, LIVE badge, next show, Play/Stop, sleep timer and volume" src="screenshots/web-player.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Web player on a phone: logo carousel, LIVE badge, next show, Record, Play/Stop, sleep timer and volume" src="screenshots/web-player.jpg" /></td>
   </tr>
   <tr>
-    <td valign="top">Swipe the logos or use previous/next; record, Play/Stop and sleep timer; cast and share at the top.</td>
+    <td valign="top">Swipe the logos or use previous/next; Play/Stop and sleep timer; cast and share at the top.</td>
     <td valign="top">Notification and lock-screen controls; next/previous switches station.</td>
     <td valign="top">Same stations in any browser, for iPhone and laptop users.</td>
   </tr>
   <tr>
     <th>Live</th>
     <th>Schedules</th>
-    <th>Recordings</th>
   </tr>
   <tr>
     <td align="center" valign="top"><img width="260" alt="Live tab: every station with its current show, RJ, end time and progress" src="screenshots/android-live.jpg" /></td>
     <td align="center" valign="top"><img width="260" alt="Schedules tab: pick a station and a day to see its shows, with a pencil on each show to correct it and an Add a missing show button" src="screenshots/android-schedules.jpg" /></td>
-    <td align="center" valign="top"><img width="260" alt="Recordings tab: past recordings with station, show, date, length and size, and share and delete buttons" src="screenshots/android-recordings.jpg" /></td>
   </tr>
   <tr>
     <td valign="top">What's on every station now, and how far through the show it is. Tap one to play it.</td>
     <td valign="top">Any station's shows for any day of the week, with the one on air marked. Tap ✎ to correct a show, or add a missing one.</td>
-    <td valign="top">Your recordings (Android app): tap to play, or share or delete.</td>
   </tr>
 </table>
 
@@ -66,7 +61,7 @@ These show the Modern look; the [Radio look](#radio-look-android-app) is further
 Tap a row to play it, or swipe the logos. The Android app (unfolded foldable, tablet in landscape) and the web player
 (820 px and wider) both do this.
 
-<img width="820" alt="Wide layout: Live, Schedules and Recordings tabs on the left, logo carousel, Record and Play/Stop on the right" src="screenshots/wide-layout.jpg" />
+<img width="820" alt="Wide layout: Live and Schedules tabs on the left, logo carousel and Play/Stop on the right" src="screenshots/wide-layout.jpg" />
 
 ### Radio look (Android app)
 
@@ -75,34 +70,32 @@ above. Phones that already had the app keep the look they had; to switch, tap th
 (next to Cast). The radio is சென்னை வானொலி (Chennai Vanoli): a sage green radio with a walnut top, leather handle and folded aerial, always
 shown whole. It has a tuning dial whose needle glides to the station, a TUNE knob on its right side (roll it
 up or down, or tap its top or bottom half), a big VOLUME knob
-(turn it round with a finger; taps don't count), push buttons for Record and Stop/Play, and bat switches
-for Schedule, Tapes, Sleep, Cast, Share and "Wrong show?". Each station has its own coloured
+(turn it round with a finger; taps don't count), push buttons for Stop/Play and Sleep, and bat switches
+for Schedule, Cast, Share and "Wrong show?". Each station has its own coloured
 button: dim until you pick it, then it stays pressed in and lit. Upright phones have the five in a row, in the order
 Mirchi, Suryan, Radio City, Big FM, Hello; the wide set also shows each one's logo, name and current show.
 
 The SCHEDULE switch opens a drawer with what's on now at every station (tap one to tune in) and each
-day's shows. Your recordings are cassettes in the TAPES drawer. Tablets and phones held sideways get a
+day's shows. SLEEP stays pressed in while the sleep timer runs, and the TIMER window counts its minutes. Tablets and phones held sideways get a
 wide set, with the stations on the left and the controls on the right.
 
 Everything works the same as in the Modern look; the cog knob beside the name plate opens Settings, where
-you can switch back. The app remembers your choice; switching doesn't stop playback, a recording or a
+you can switch back. The app remembers your choice; switching doesn't stop playback or a
 speaker. The switches clack, the knobs tick and the buttons clunk (quietly, over the radio at its
-volume; never recorded or sent to a speaker). On phones that can vibrate you feel the knobs too: a click for
+volume; never sent to a speaker). On phones that can vibrate you feel the knobs too: a click for
 each station, a light tick for each volume step and a firm bump at either end.
 
 **Settings** (the gear at the top, or the cog knob on the radio) picks the theme
 (Modern or Radio), sets the radio's clock to India time or your local time, and turns the Radio
 sounds and the knob vibration on or off.
 
-The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output volume. While
-recording, REC TIME counts up and the display's bottom line shows the size too; afterwards, tap it to play the recording.
+The STREAM meter shows stopped, buffering or live playback. VOLUME follows the output volume.
 
 **Android screenshots**
 
 <table>
   <tr>
-    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and folded chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Record buttons, recording time and volume readouts, volume knob, six switches, wide speaker, a ribbed tuning knob on the right side, and a row of five coloured station buttons" src="screenshots/android-radio.jpg" /></td>
-    <td align="center" valign="top"><img width="260" alt="Tape drawer: recordings as cassettes with a label in the station's colour, reels, and Play, Share and Erase buttons" src="screenshots/android-radio-tapes.jpg" /></td>
+    <td align="center" valign="top"><img width="260" alt="Radio look: a tall sage green radio with a walnut top, leather handle and folded chrome aerial; brass name plate reading Chennai Vanoli in Tamil with the On Air lamp, clock and Settings cog, two meters, tuning dial, a wide black display with the station's logo and show, Stop/Play and Sleep buttons, sleep timer and volume readouts, volume knob, four switches, wide speaker, a ribbed tuning knob on the right side, and a row of five coloured station buttons" src="screenshots/android-radio.jpg" /></td>
   </tr>
 </table>
 
@@ -136,7 +129,7 @@ the radio's clock, and turn the radio's click sounds on or off. The Radio look w
 Android one: slide the fine-tune knob or press a station's button to change station, and turn the knob for
 the volume (on iPhone, use the phone's volume buttons). The choice is saved in the browser.
 
-<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, dial, display, Stop/Play, fine-tune and volume knobs, switches and station rows" src="screenshots/web-radio.jpg" />
+<img width="260" alt="Web player in the Radio look: the sage green radio with its leather handle and aerial, dial, display, Stop/Play, Record, fine-tune and volume knobs, switches and station rows" src="screenshots/web-radio.jpg" />
 
 The page lives in [`docs/`](docs) and is served by GitHub Pages
 (**Settings → Pages → Deploy from a branch → `main`, `/docs`**). The audio comes through a small
@@ -180,27 +173,25 @@ Tips:
   Bluetooth speakers (pair them in Android's Bluetooth settings instead).
 - Wi-Fi speakers are an Android app feature; browsers can't reach speakers on the home network.
 
-## Record a station
+## Record a station (web player)
 
-Tap the red button to the left of Play/Stop (Android app). It starts playing the station if it isn't
-already, and shows the recording time and file size (`12:34 · 11.2 MB`) under the controls, with a bar
-towards the 1-hour limit. Tap the button again (now a square) to stop and save it.
+Tap the red button to the left of Play/Stop, or **RECORD** in the Radio look. It starts playing the station
+if it isn't already, and shows the time and file size (`12:34 · 11.2 MB`) as it goes. Tap it again to stop:
+the browser saves the file to your downloads. **Save again** saves another copy, until you record something
+else or close the page.
 
-The **Recordings** tab lists what you've recorded, newest first: the station, the show, when, how long
-and how big. Tap one to play it in your music app, or use the buttons to share or delete it.
+- Files are named like `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3` (India time). They hold the
+  station's own stream, not re-encoded: AAC (`.aac`) for most stations, MP3 for Suryan. An hour is about
+  56 MB for Mirchi, Radio City and Big FM, 28 MB for Hello FM and 11 MB for Suryan.
+- Recording stops on its own after **1 hour**, when you stop or change station, or if the stream drops
+  (what was recorded is kept).
+- Keep the page open: the recording is only in the page until it's saved. Phones may pause a page in the
+  background or with the screen off.
+- It reads the stream over a second connection, so it uses twice the data while recording.
+- Recordings are for your own listening. The programmes belong to the stations and music labels.
 
-- Recordings go to **Music/Tamil Radio** on the phone, named like
-  `Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43.mp3`, and show up in music apps. Tap **Open**
-  under the controls to play the one you just made.
-- The file is the station's own stream, not re-encoded: AAC (`.aac`) for most stations, MP3 for Suryan.
-  An hour is about 56 MB for Mirchi, Radio City and Big FM, 28 MB for Hello FM and 11 MB for Suryan.
-- Recording stops on its own after **1 hour**, when you stop playback or change station, or if the
-  stream drops (what was recorded is kept). It keeps going with the screen off.
-- Android 10 and later need no permission for this. Android 8 and 9 ask once for access to storage.
-- It reads the stream over a second connection while you listen, so it uses twice the data while recording.
-- It records only while playing on the phone, not on a Wi-Fi speaker.
-- The Recordings tab lists recordings made by the app as installed now. After uninstalling and reinstalling
-  it, older recordings are still in Music/Tamil Radio (your music app plays them) but aren't listed.
+The Android app could record until v3.3. Recordings made with it stay in **Music/Tamil Radio** on the phone,
+where any music app plays them.
 
 ## Where things are
 
@@ -216,17 +207,15 @@ and how big. Tap one to play it in your music app, or use the buttons to share o
 | `app/src/main/java/.../RadioSkin.kt`, `RadioStage.kt`, `RadioParts.kt`, `RadioMath.kt`, `RadioSounds.kt` | The Radio look: its parts and drawers; the picture of the set and where parts sit on it; dial, knobs, switches and keys; their maths; their sounds (made by the app, no audio files) |
 | `app/src/main/java/.../StationList.kt` | Live list (station rows with show progress); shared colours |
 | `app/src/main/java/.../ScheduleView.kt` | Schedules tab: pick a station and day, see its shows |
-| `app/src/main/java/.../RecordingsView.kt` | Recordings tab: past recordings from Music/Tamil Radio; play, share, delete |
 | `app/src/main/java/.../SleepTimer.kt` | Sleep timer |
 | `app/src/main/java/.../StationColors.kt` | Background colour from the artwork |
 | `app/src/main/java/.../Speakers.kt` | Playing on Wi-Fi speakers (Google Cast and DLNA) |
 | `app/src/main/java/.../Dlna.kt` | Finding and controlling DLNA/UPnP speakers |
-| `app/src/main/java/.../Recorder.kt`, `Recording.kt` | Recording a station to Music/Tamil Radio |
 | `app/src/main/java/.../Crash.kt`, `App.kt` | Crash reports: saved on a crash, sent (if the listener agrees) to the relay next time |
 | `app/src/main/java/.../NowPlaying.kt` | Song titles from the stream; cover art lookup |
 | `app/src/main/res/drawable-nodpi/` | Station logos; the Radio look's pictures |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
-| `docs/` | Web player (`index.html`, `app.js`; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
+| `docs/` | Web player (`index.html`, `app.js`; `recorder.js` for recording; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
 | `tools/radio3d/` | The radio as a 3D model; renders the pictures in `docs/radio/` and the app (see its README) |
 | `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |
@@ -246,7 +235,7 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-Web player tests (Node 18+): `node tests/web-logic.test.js`, `node relay/worker.test.mjs` and
+Web player tests (Node 18+): `node tests/web-logic.test.js`, `node tests/web-recorder.test.js`, `node relay/worker.test.mjs` and
 `node relay/reports.test.mjs`.
 After changing `Stations.kt` or `Schedule.kt`, run `python3 tools/gen_web_data.py` so the web
 page gets the same data. Corrections applied on the relay's review page don't need either: they're

@@ -300,7 +300,24 @@
     return { pivot, radius, swing: Math.min(46, Math.asin(Math.min(1, w * 0.4 / radius)) * 180 / Math.PI) };
   }
 
-  const api = { frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
+  // ---- Recordings (the same names and labels the Android app used) ----
+  /** 754000 ms -> "12:34"; an hour shows as "60:00". */
+  function duration(ms) {
+    const s = Math.floor(ms / 1000), two = (v) => String(v).padStart(2, "0");
+    return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
+  }
+  /** "850 KB", "11.2 MB". */
+  function fileSize(bytes) {
+    return bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+  }
+  /** "Suryan 93.5 FM - Iniya Iravu - 2026-12-18 21.43", India time, without characters file systems reject. */
+  function recordingName(station, show, date) {
+    const at = new Date(date.getTime() + 330 * 60000).toISOString();
+    return [station, show, `${at.slice(0, 10)} ${at.slice(11, 16).replace(":", ".")}`].filter(Boolean).join(" - ")
+      .replace(/[\\/:*?"<>|]/g, "").trim();
+  }
+
+  const api = { duration, fileSize, recordingName, frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
     THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, TUNE_TURN, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;

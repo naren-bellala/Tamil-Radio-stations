@@ -15,7 +15,7 @@
   // The chosen look, before anything draws (no flash of the other one).
   try { document.documentElement.dataset.theme = localStorage.getItem("tr.theme") === "radio" ? "radio" : "modern"; } catch (e) {}
 </script>
-<link rel="stylesheet" href="radio.css?v=3.3">
+<link rel="stylesheet" href="radio.css?v=3.4">
 <style>
   :root {
     --base0: #0b0f1a; --base1: #121a2c; --line: rgba(255,255,255,.09); --panel: rgba(255,255,255,.045);
@@ -94,7 +94,19 @@
     display: grid; place-items: center;
   }
   .ctl:hover { background: rgba(255,255,255,.08); }
-  .ctl.spacer { visibility: hidden; }
+  .ctl.rec { background: rgba(255,77,77,.25); }
+  .ctl.rec i, .rec-panel i { width: 20px; height: 20px; border-radius: 50%; background: var(--live); transition: border-radius .2s; }
+  .ctl.rec.on i { width: 16px; height: 16px; border-radius: 3px; }
+  .rec-panel[hidden] { display: none; }
+  .rec-panel { text-align: left; }
+  .rec-panel i { width: 12px; height: 12px; flex: none; }
+  .rec-panel.on i { animation: blink 1s steps(2, jump-none) infinite; }
+  .rec-panel > div { flex: 1; min-width: 0; }
+  .rec-panel b { display: block; font-size: 15px; }
+  .rec-panel span { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .rec-panel button { border: 0; border-radius: 18px; padding: 9px 14px; background: rgba(255,255,255,.14); font-size: 13px; cursor: pointer; white-space: nowrap; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .rec-panel.on i { animation: none; } }
   .ctl svg { width: 28px; height: 28px; fill: rgba(255,255,255,.85); }
   .ctl.skip svg { width: 34px; height: 34px; fill: #fff; }
   .ctl[aria-pressed="true"] svg, .ctl.active svg { fill: var(--live); }
@@ -221,6 +233,7 @@
     footer { border-top: 1px solid var(--line); padding-top: 8px; }
     footer .applink { display: none; }
     .carousel { --art: min(26vw, 32vh, 340px); }
+    .player:has(#recPanel:not([hidden])) .carousel { --art: min(26vw, 22vh, 340px); }
   }
 
   dialog {
@@ -285,13 +298,18 @@
   <button class="report-link" id="reportBtn">Wrong show? Tell us what's on</button>
 
   <div class="controls">
-    <span class="ctl spacer" aria-hidden="true"></span>
+    <button class="ctl rec" id="rec" aria-label="Record"><i aria-hidden="true"></i></button>
     <button class="ctl skip" id="prev" aria-label="Previous station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
     <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playPath" d="M8 5v14l11-7z"/></svg></button>
     <button class="ctl skip" id="nextBtn" aria-label="Next station"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
     <button class="ctl" id="sleep" aria-label="Sleep timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg><span class="badge" id="sleepBadge"></span></button>
   </div>
 
+  <div class="panel rec-panel" id="recPanel" hidden>
+    <i aria-hidden="true"></i>
+    <div><b id="recTitle"></b><span id="recInfo"></span></div>
+    <button id="recSave" hidden>Save again</button>
+  </div>
   <div class="panel" id="volPanel">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
     <input type="range" id="vol" min="0" max="100" value="100" aria-label="Volume">
@@ -360,9 +378,10 @@
 
 <script src="config.js"></script>
 <script src="data.js"></script>
-<script src="logic.js?v=3.3"></script>
-<script src="app.js"></script>
-<script src="radio/stage.js?v=3.3"></script>
-<script src="radio.js?v=3.3"></script>
+<script src="logic.js?v=3.4"></script>
+<script src="recorder.js?v=3.4"></script>
+<script src="app.js?v=3.4"></script>
+<script src="radio/stage.js?v=3.4"></script>
+<script src="radio.js?v=3.4"></script>
 </body>
 </html>

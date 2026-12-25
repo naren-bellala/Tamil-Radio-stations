@@ -38,8 +38,8 @@ class StageForm(val name: String, o: JSONObject) {
     val meters = boxes(o.getJSONArray("meters")); val dial = box(o, "dial")
     val display = box(o, "display"); val logo = box(o, "logo"); val screen = box(o, "screen")
     val play = box(o, "play"); val playFace = boxes(o.getJSONArray("playFace")); val playCap = box(o, "playCap")
-    val rec = box(o, "rec"); val recDot = box(o, "recDot"); val recCap = box(o, "recCap")
-    val count = box(o, "count"); val countCap = box(o, "countCap")
+    val sleep = box(o, "sleep"); val sleepFace = boxes(o.getJSONArray("sleepFace")); val sleepCap = box(o, "sleepCap")
+    val timer = box(o, "timer"); val timerCap = box(o, "timerCap")
     /** The tuning knob on the right side: its pictures, the area a finger can roll it from, and its mark on the case. */
     val wheel = box(o, "wheel"); val wheelHit = box(o, "wheelHit"); val tuneMark = box(o, "tuneMark")
     val wheelFrames = o.getInt("wheelFrames"); val wheelPitch = o.getDouble("wheelPitch").toFloat()

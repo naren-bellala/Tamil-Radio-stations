@@ -65,15 +65,14 @@ class StageLabel(context: Context, stage: RadioStage, text: String, private val 
     }
 }
 
-/** A push button that goes down when pressed, and stays down while [latched]: STOP / PLAY, or RECORD. */
-class PushButton(context: Context, stage: RadioStage, private val record: Boolean) : StagePart(context, stage) {
+/** A push button that goes down when pressed, and stays down while [latched]: STOP / PLAY, or SLEEP. */
+class PushButton(context: Context, stage: RadioStage, private val sleep: Boolean) : StagePart(context, stage) {
     var latched = false; set(v) { if (field != v) { field = v; invalidate() } }
-    /** RECORD's lamp, which blinks while it's down. */
-    var lit = true; set(v) { if (field != v) { field = v; invalidate() } }
     /** Whether the key shows a square (stop) rather than a triangle (play). */
     var stop = false; set(v) { if (field != v) { field = v; invalidate() } }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
+    private val bite = Path()
 
     init { isClickable = true; isFocusable = true }
 
@@ -87,14 +86,19 @@ class PushButton(context: Context, stage: RadioStage, private val record: Boolea
 
     override fun drawPart(c: Canvas) {
         val down = latched || isPressed
-        if (down) stage.drawOn(c, if (record) form.rec else form.play)
-        if (record) {
-            if (down && !lit) { paint.color = 0xff5a0f08.toInt(); c.drawCircle(form.recDot.cx, form.recDot.cy, form.recDot.w / 2, paint) }
-            return
-        }
-        val f = form.playFace[if (down) 1 else 0]
+        if (down) stage.drawOn(c, if (sleep) form.sleep else form.play)
+        val f = (if (sleep) form.sleepFace else form.playFace)[if (down) 1 else 0]
         val a = f.h * 0.2f
         paint.color = if (isEnabled) RadioPaint.INK else 0x772B2118
+        if (sleep) {
+            // A crescent moon.
+            val r = a * 1.25f
+            path.rewind(); path.addCircle(f.cx, f.cy, r, Path.Direction.CW)
+            bite.rewind(); bite.addCircle(f.cx + r * 0.55f, f.cy - r * 0.3f, r * 0.85f, Path.Direction.CW)
+            path.op(bite, Path.Op.DIFFERENCE)
+            c.drawPath(path, paint)
+            return
+        }
         if (stop) c.drawRoundRect(f.cx - a, f.cy - a, f.cx + a, f.cy + a, 1.5f, 1.5f, paint)
         else {
             path.rewind(); path.moveTo(f.cx - a * 0.85f, f.cy - a * 1.1f); path.lineTo(f.cx + a * 1.1f, f.cy); path.lineTo(f.cx - a * 0.85f, f.cy + a * 1.1f); path.close()
@@ -479,49 +483,5 @@ class StaticNoise(context: Context) : View(context) {
         dst.set(0f, 0f, width.toFloat(), height.toFloat())
         c.drawBitmap(bmp, null, dst, paint)
         postInvalidateOnAnimation()
-    }
-}
-
-/** A cassette's window: two reels and the tape between; they turn while [spinning]. */
-class Reels(context: Context) : View(context) {
-    private val dp = resources.displayMetrics.density
-    var spinning = false
-        set(v) { if (field != v) { field = v; invalidate() } }
-    private var turn = 0f
-    private var lastFrame = 0L
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(resolveSize((150 * dp).toInt(), widthMeasureSpec), resolveSize((34 * dp).toInt(), heightMeasureSpec))
-    }
-
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat()
-        paint.color = Color.rgb(0x1A, 0x15, 0x12)
-        c.drawRoundRect(0f, 0f, w, h, h / 2, h / 2, paint)
-        val r = h * 0.36f
-        val lx = h / 2 + 2 * dp; val rx = w - h / 2 - 2 * dp
-        paint.color = Color.rgb(0x5A, 0x44, 0x34)
-        c.drawRoundRect(lx, h / 2 - 5 * dp, rx, h / 2 + 5 * dp, 5 * dp, 5 * dp, paint)
-        val now = android.os.SystemClock.uptimeMillis()
-        if (spinning && RadioPaint.animationsOn()) {
-            if (lastFrame != 0L) turn = (turn + (now - lastFrame) * 0.225f) % 360f
-            lastFrame = now
-            postInvalidateOnAnimation()
-        } else lastFrame = 0L
-        for (x in listOf(lx, rx)) {
-            paint.color = Color.rgb(0x4B, 0x3A, 0x2B); c.drawCircle(x, h / 2, r + 3 * dp, paint)
-            paint.color = Color.rgb(0xE9, 0xE2, 0xD4); c.drawCircle(x, h / 2, r, paint)
-            paint.color = Color.rgb(0x8D, 0x85, 0x7A)
-            c.save(); c.rotate(turn, x, h / 2)
-            for (k in 0 until 3) {
-                c.rotate(120f, x, h / 2)
-                c.drawRect(x - 2 * dp, h / 2 - r, x + 2 * dp, h / 2 - r * 0.3f, paint)
-            }
-            c.restore()
-            paint.color = Color.rgb(0x4B, 0x3A, 0x2B); c.drawCircle(x, h / 2, r * 0.28f, paint)
-        }
     }
 }

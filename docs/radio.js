@@ -129,10 +129,12 @@
     <div class="rd-title"><span id="rdTitle"></span><b id="rdLive"> · LIVE</b></div>
     <div class="rd-head">NOW ON AIR</div><div id="rdShow"></div>
     <div class="rd-head" id="rdNextHead">NEXT</div><div id="rdNext"></div>
-    <div class="rd-status" id="rdStatus"></div>
+    <div class="rd-status"><span id="rdStatus"></span><button id="rdTape" hidden></button></div>
   </div>
   <span class="rd-cap" id="rdPlayCap">STOP / PLAY</span>
   <button class="rd-key" id="rdPlay"><i class="rd-on"></i><b></b></button>
+  <span class="rd-cap" id="rdRecCap">RECORD</span>
+  <button class="rd-key" id="rdRec"><i class="rd-on"></i><em></em></button>
   <span class="rd-cap" id="rdTuneCap">FINE TUNE</span>
   <div class="rd-wheel" id="rdWheel" tabindex="0" role="slider" aria-label="Fine tuning. Slide left or right, or tap either side, to change station"><i></i></div>
   <div class="rd-knob" id="rdKnob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><svg aria-hidden="true"></svg><i></i></div>
@@ -230,6 +232,17 @@
 
   // Stop / Play.
   q("rdPlay").addEventListener("click", () => { sound("clunk"); buzz(); $("play").click(); });
+  q("rdRec").addEventListener("click", () => { sound("clunk"); buzz(); APP.toggleRecording(); });
+  q("rdTape").addEventListener("click", () => { sound("key"); APP.saveRecording(true); });
+  /** RECORD stays down while recording; the display's bottom line counts, then offers the file. */
+  function renderRecording() {
+    const { phase, ms, saved, note } = APP.recording, on = phase !== "idle", tape = q("rdTape");
+    q("rdRec").classList.toggle("on", on);
+    q("rdRec").setAttribute("aria-label", on ? "Stop recording" : "Record");
+    tape.textContent = on ? `● REC ${L.duration(ms)}` : saved ? "SAVE AGAIN" : note ? "COULDN'T RECORD" : "";
+    tape.hidden = !tape.textContent;
+    tape.disabled = !saved;
+  }
   q("rdCog").addEventListener("click", () => { sound("key"); buzz(); openSettings(); });
 
   // FINE TUNE: slide across the knob (one station per 40px), or tap either side of it.
@@ -418,7 +431,7 @@
   /** Shows the "on" picture's piece for `r`, inside a box placed at `box`. */
   const litPiece = (e, r, box) => {
     place(e, [r[0] - box[0], r[1] - box[1], r[2], r[3]]);
-    e.style.background = `url(radio/${fit.form}-on.webp?v=3) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
+    e.style.background = `url(radio/${fit.form}-on.webp?v=4) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
   };
   /** Shrinks text until it fits its box, never cut off. */
   function shrink(e, max, min) {
@@ -429,8 +442,8 @@
   function build() {
     const P = part, wide = fit.form === "wide";
     root.classList.toggle("wide", wide);
-    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=3`;
-    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=3`;
+    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=4`;
+    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=4`;
     const stage = root.querySelector(".rd-stage");
     stage.style.width = `${P.w}px`; stage.style.height = `${P.h}px`;
     litPiece(q("rdLamp"), P.lamp, [0, 0]);
@@ -448,6 +461,10 @@
     const play = q("rdPlay");
     place(play, P.play);
     litPiece(play.querySelector(".rd-on"), P.play, P.play);
+    place(q("rdRecCap"), P.recCap);
+    place(q("rdRec"), P.rec);
+    litPiece(q("rdRec").querySelector(".rd-on"), P.rec, P.rec);
+    place(q("rdRec").querySelector("em"), [P.recDot[0] - P.rec[0], P.recDot[1] - P.rec[1], P.recDot[2], P.recDot[3]]);
     P.playFace.forEach((r, i) => play.style.setProperty(i ? "--down" : "--up", `${r[1] + r[3] / 2 - P.play[1]}px`));
     place(wheel, P.wheel);
     place(wheel.querySelector("i"), [P.wheelKnob[0] - P.wheel[0], P.wheelKnob[1] - P.wheel[1], P.wheelKnob[2], P.wheelKnob[3]]);
@@ -495,12 +512,18 @@
   function fitText() {
     shrink(root.querySelector(".rd-name"), fit.form === "wide" ? 26 : 16, 9);
     shrink(clockText, fit.form === "wide" ? 21 : 12, 7);
+    shrink(root.querySelector(".rd-title"), fit.form === "wide" ? 22 : 14, 9);   // LIVE stays in sight
     if (fit.form !== "wide") shrink(q("rdNext"), 12, 10); else q("rdNext").style.fontSize = "";
+    // Long names: NEXT gives up its second line rather than run into the status.
+    const screen = root.querySelector(".rd-screen"), next = q("rdNext");
+    screen.classList.remove("tight");
+    screen.classList.toggle("tight", next.offsetTop + next.offsetHeight > screen.querySelector(".rd-status").offsetTop);
   }
   window.addEventListener("resize", layout);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 
   layout();
   APP.onRender(render);
+  APP.onRecording(renderRecording);
   window.TRRadio = { applyTheme, openSettings, render };
 })();

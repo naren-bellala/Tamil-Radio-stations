@@ -11,7 +11,7 @@ STATIONS = 5
 # Each station's own button colour (Mirchi, Suryan, Radio City, Big FM, Hello): dim when off, lit when picked.
 KEY_COLOURS = [0xc8281e, 0xeea018, 0x2468c0, 0xe08a1c, 0xb060b8]
 
-FULL = ["SCHEDULE", "TAPES", "SLEEP", "CAST", "SHARE", "WRONG"]
+FULL = ["SCHEDULE", "CAST", "SHARE", "WRONG"]
 
 
 def grid(xs, ys):
@@ -27,9 +27,9 @@ PHONE = dict(
     lamp=(16, 14), onair=(6.5, 18.6, 19, 4), name=(30, 9.5, 76, 13), clock=(112, 10, 44, 12), cog=(167, 16),
     bezel=(9, 25.5, 166, 42), meters=[(12, 28.5, 78.6, 15.6), (93.4, 28.5, 78.6, 15.6)], dial=(12, 47.4, 160, 17.4),
     nowp=(9, 73.5, 166, 62), display=(13.5, 79, 157, 51), logo=(18, 83.5, 42, 42), screen=(61, 79, 109.5, 51),
-    ctlp=(9, 138, 166, 44), capy=145.4, play=(13, 153.8, 36, 16), rec=(53, 153.8, 27, 16), count=(88.5, 153.8, 30, 12),
-    knob=(150.6, 161.3), kscale=1.2, volume=(88.5, 169.6, 30, 10), grille=(87, 186, 85.5, 38.5),
-    names=FULL, toggles=grid((21.5, 46.5, 71.5), (191.5, 213)), cell=24.5, bat=1,
+    ctlp=(9, 138, 166, 44), capy=145.4, play=(13, 153.8, 36, 16), sleep=(53, 153.8, 27, 16), timer=(88.5, 153.8, 30, 12),
+    knob=(150.6, 161.3), kscale=1.2, volume=(88.5, 169.6, 30, 10), grille=(62.5, 186, 110, 38.5),
+    names=FULL, toggles=grid((21.5, 46.5), (191.5, 213)), cell=24.5, bat=1,
     keys=[dict(button=(12.1 + i * 33.2, 237.2, 27, 13.6), row=None) for i in range(STATIONS)],   # just the buttons, side by side
     handle=(104, .70), aerial=(21, 167, .72), side=104, sider=22, sideout=17.3, tag=(69, -12, 70, 9))
 
@@ -43,9 +43,9 @@ WIDE = dict(
     lamp=(336, 14), onair=(324, 18.8, 24, 4), name=(122, 9, 116, 14.5), clock=(248, 10, 66, 12.6), cog=(22, 16),
     bezel=(12.7, 26.1, 334.6, 29.1), meters=[(17, 30.1, 38.6, 21.3), (60.2, 30.1, 38.6, 21.3)], dial=(104.4, 30.1, 238.4, 21.3),
     nowp=(186.9, 74.4, 161.8, 73.1), display=(192.4, 80.5, 150.8, 61), logo=(198.4, 86.5, 49, 49), screen=(249, 80.5, 94.2, 61),
-    ctlp=(186.9, 151.2, 161.8, 42), capy=157.4, play=(192, 165.8, 36, 16), rec=(234, 165.8, 26, 16), count=(267, 165.8, 30, 12),
-    knob=(326, 173.6), kscale=1.12, volume=(267, 181.2, 30, 9.3), grille=(259, 197.5, 87, 43.5),
-    names=FULL, toggles=grid((199, 222, 245), (204, 226)), cell=22, bat=1,
+    ctlp=(186.9, 151.2, 161.8, 42), capy=157.4, play=(192, 165.8, 36, 16), sleep=(234, 165.8, 26, 16), timer=(267, 165.8, 30, 12),
+    knob=(326, 173.6), kscale=1.12, volume=(267, 181.2, 30, 9.3), grille=(236, 197.5, 110, 43.5),
+    names=FULL, toggles=grid((199, 222), (204, 226)), cell=22, bat=1,
     keys=[dict(button=(17.2, y - 7.2, 20.5, 14.5), row=(46.1, y - 13.1, 122.9, 26.2)) for y in (97.5, 129.2, 160.9, 192.6, 224.3)],
     handle=(180, 1), aerial=(40, 320, 1), side=65.6, sider=20, sideout=24, tag=(145, -13, 70, 8.5))
 
@@ -53,7 +53,7 @@ LAYOUTS = {"phone": PHONE, "wide": WIDE}
 
 # How far each surface stands out from the front, in mm.
 PLATE, WINDOW, LABEL = 2, 1.3, 1.1
-KEY_UP, KEY_DOWN = 7, 2.6          # a station's button, and STOP / PLAY and RECORD
+KEY_UP, KEY_DOWN = 7, 2.6          # a station's button, and STOP / PLAY and SLEEP
 # The volume knob in the CAD model, before kscale: how high its cap stands, the radius of its base, cap and scale.
 # It's drawn flatter than the model (KNOB_FLAT), so its base and ribbed ring show all round the cap.
 KNOB_CAP, KNOB_R, KNOB_CAP_R, KNOB_SCALE_R, KNOB_FLAT = 18.6, 15.5, 12.3, 19.4, .38
@@ -122,7 +122,6 @@ def export(L):
         switches=[dict(name=n, box=rect((x - cell / 2, y - 7, cell, 22)), art=rect((x - 9.5, y - 7, 19, 17.6)),
                        label=rect((x - cell / 2, y + 11, cell, 4.4))) for n, (x, y) in zip(L["names"], L["toggles"])],
         keys=[key(k) for k in L["keys"]], tag=rect(L["tag"]))
-    if L["rec"]:
-        r = L["rec"]; mid = (r[0] + r[2] / 2, r[1] + r[3] / 2)
-        out.update(rec=rect(r, PLATE, 2.6), recDot=rect(around(mid, 3.3), KEY_DOWN + 1.5), recCap=cap(r, 4), count=rect(L["count"], 2.4), countCap=cap(L["count"], 1))
+    r = L["sleep"]
+    out.update(sleep=rect(r, PLATE, 2.6), sleepFace=[rect(r, KEY_UP), rect(r, KEY_DOWN + 1)], sleepCap=cap(r, 4), timer=rect(L["timer"], 2.4), timerCap=cap(L["timer"], 1))
     return out

@@ -18,7 +18,7 @@ def pack(key, save):
     # Only the pieces that change are used from the "on" picture, so the rest is left empty.
     lit = Image.new("RGBA", on.size, (0, 0, 0, 0))
     # Each fades out at its edges, so a neighbour's shadow or glow isn't cut off in a line.
-    for r in [E["lamp"], E["play"], *([E["rec"]] if "rec" in E else []), *(q["art"] for q in E["switches"]), *(q["box"] for q in E["keys"])]:
+    for r in [E["lamp"], E["play"], E["sleep"], *(q["art"] for q in E["switches"]), *(q["box"] for q in E["keys"])]:
         x0, y0, x1, y1 = px(r); piece = on.crop((x0, y0, x1, y1)); soft = round(1.5 * s)
         fade = Image.new("L", piece.size, 0)
         ImageDraw.Draw(fade).rectangle([soft, soft, piece.width - soft, piece.height - soft], fill=255)

@@ -157,6 +157,7 @@
     $("play").setAttribute("aria-label", wantPlaying ? "Stop" : "Play");
     setColours(s);
     updateMediaSession(s, show);
+    renderRecording();
     renderHooks.forEach((f) => f());
   }
   const renderHooks = [];   // other views (the Radio look) redraw after each render
@@ -176,6 +177,8 @@
       return;
     }
     wantPlaying = true;
+    // A recording is of one station: changing station ends it.
+    if (recorder.state.phase !== "idle" && recorder.state.station !== selected) recorder.stop();
     const s = STATIONS[selected];
     localStorage.setItem("tr.last", s.id);
     audio.src = streamUrl(s);
@@ -191,6 +194,7 @@
     wantPlaying = false;
     isLive = false;
     sleepAt = null;
+    recorder.stop();     // recording goes with playing
     audio.pause();
     audio.removeAttribute("src");
     audio.load(); // closes the stream connection
@@ -223,6 +227,7 @@
   audio.addEventListener("error", () => {
     if (!wantPlaying || !audio.getAttribute("src")) return;
     wantPlaying = false;
+    recorder.stop();
     setStatus("Stream unavailable right now. Tap Play to retry.");
     render();
   });
@@ -232,6 +237,65 @@
   $("play").addEventListener("click", () => (wantPlaying ? stop() : start()));
   $("prev").addEventListener("click", () => carousel.slideTo(-1));
   $("nextBtn").addEventListener("click", () => carousel.slideTo(1));
+
+  // ---- Recording ------------------------------------------------------------------
+
+  const recHooks = [];       // other views (the Radio look) follow the recorder
+  const recorder = window.TRRecorder.create({
+    onChange: () => renderRecording(),
+    onDone: (saved, note) => {
+      saveRecording();
+      toast(`${note ? note + " " : ""}Saved: ${L.duration(saved.ms)}, ${L.fileSize(saved.bytes)}`);
+    },
+  });
+  /** Record, or stop recording. Recording goes with playing, so it starts playing too. */
+  function toggleRecording() {
+    if (recorder.state.phase !== "idle") { recorder.stop(); return; }
+    if (!wantPlaying) start();
+    if (!wantPlaying) return;        // no relay: start() has said so
+    const s = STATIONS[selected], now = new Date();
+    recorder.start(selected, streamUrl(s), L.recordingName(s.title, L.currentShow(s, now)?.name, now));
+  }
+  /** Saves the last recording as a file (again, if the browser didn't the first time). */
+  async function saveRecording(tapped) {
+    const saved = recorder.state.saved;
+    if (!saved) return;
+    // An iPhone's Home Screen app can't download files, but its share sheet can save them.
+    if (tapped && navigator.standalone && navigator.canShare) {
+      const files = [new File([saved.blob], saved.name, { type: saved.blob.type })];
+      if (navigator.canShare({ files })) {
+        try { await navigator.share({ files }); } catch (e) { /* cancelled */ }
+        return;
+      }
+    }
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(saved.blob);
+    a.href = url;
+    a.download = saved.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  function renderRecording() {
+    const { phase, ms, bytes, saved, note, station } = recorder.state;
+    const on = phase !== "idle";
+    $("rec").classList.toggle("on", on);
+    $("rec").setAttribute("aria-label", on ? "Stop recording" : "Record");
+    const hide = !on && !saved && !note;
+    if ($("recPanel").hidden !== hide) { $("recPanel").hidden = hide; carousel.layout(0, false); }   // laptops: the logo makes room
+    $("recPanel").classList.toggle("on", on);
+    $("recTitle").textContent = on ? `Recording ${STATIONS[station].title}` : saved ? "Recording saved" : "Not recorded";
+    $("recInfo").textContent = phase === "connecting" ? "Connecting…"
+      : on ? `${L.duration(ms)} · ${L.fileSize(bytes)} · stops by itself at 60:00`
+      : [saved && `${L.duration(saved.ms)} · ${L.fileSize(saved.bytes)} · in your downloads`, note].filter(Boolean).join(" · ");
+    $("recSave").hidden = !saved;
+    recHooks.forEach((f) => f());
+  }
+  $("rec").addEventListener("click", toggleRecording);
+  $("recSave").addEventListener("click", () => saveRecording(true));
+  // It's only in this page until it's saved: ask before closing.
+  window.addEventListener("beforeunload", (e) => { if (recorder.state.phase !== "idle") { e.preventDefault(); e.returnValue = ""; } });
 
   // ---- Sleep timer ----------------------------------------------------------------
 
@@ -581,8 +645,10 @@
   render();
   setInterval(render, 30000); // follow the schedule as shows change
   window.TRApp = {
-    audio, go, start, stop, carousel, showTab, pick, tune, toast, renderSchedule,
+    audio, go, start, stop, carousel, showTab, pick, tune, toast, renderSchedule, toggleRecording, saveRecording,
     state: () => ({ selected, wantPlaying, isLive, sleepAt, relay: RELAY }),
+    recording: recorder.state,
+    onRecording: (f) => { recHooks.push(f); f(); },
     onRender: (f) => { renderHooks.push(f); f(); },
   };
 })();

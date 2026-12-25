@@ -23,8 +23,8 @@ class RadioStageTest {
 
     @Test fun `every part is on the picture`() {
         for (f in forms) {
-            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.display, f.logo, f.screen, f.play, f.rec, f.recDot, f.count, f.countCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeText) +
-                f.meters + f.playFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { k -> listOf(k.box, k.button) + (k.row?.let { listOf(it.logo, it.title, it.show, it.till) } ?: emptyList()) } + f.heads.map { it.box }
+            val all = listOf(f.plateName, f.clock, f.lamp, f.cog, f.tag, f.dial, f.display, f.logo, f.screen, f.play, f.sleep, f.sleepCap, f.timer, f.timerCap, f.wheel, f.wheelHit, f.tuneMark, f.knob, f.knobCap, f.volumeText) +
+                f.meters + f.playFace + f.sleepFace + f.switches.flatMap { listOf(it.box, it.art, it.label) } + f.keys.flatMap { k -> listOf(k.box, k.button) + (k.row?.let { listOf(it.logo, it.title, it.show, it.till) } ?: emptyList()) } + f.heads.map { it.box }
             for (b in all) assertTrue("${f.name} $b", b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.right <= f.w && b.bottom <= f.h)
         }
     }
@@ -32,13 +32,13 @@ class RadioStageTest {
     @Test fun `there is a key for every station and a switch for every action`() {
         for (f in forms) {
             assertEquals(Stations.all.size, f.keys.size)
-            assertEquals(listOf("SCHEDULE", "TAPES", "SLEEP", "CAST", "SHARE", "WRONG"), f.switches.map { it.name })
+            assertEquals(listOf("SCHEDULE", "CAST", "SHARE", "WRONG"), f.switches.map { it.name })
         }
     }
 
     @Test fun `controls don't share space`() {
         for (f in forms) {
-            val hit = listOf(f.cog, f.dial, f.knob, f.wheelHit, f.rec, f.play) + f.switches.map { it.box } + f.keys.map { it.box }
+            val hit = listOf(f.cog, f.dial, f.knob, f.wheelHit, f.sleep, f.play) + f.switches.map { it.box } + f.keys.map { it.box }
             for (i in hit.indices) for (j in 0 until i) {
                 val a = hit[i]; val b = hit[j]
                 val across = minOf(a.right, b.right) - maxOf(a.x, b.x); val down = minOf(a.bottom, b.bottom) - maxOf(a.y, b.y)

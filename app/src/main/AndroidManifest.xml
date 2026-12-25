@@ -12,8 +12,6 @@
     <!-- Finding Wi-Fi speakers (DLNA/UPnP) on the home network. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Saving recordings to Music on Android 8-9 (later versions need no permission). -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <application
         android:name=".App"

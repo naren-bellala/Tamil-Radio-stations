@@ -11,8 +11,7 @@ import kotlin.math.sin
 
 /**
  * The Radio look's clicks and clacks. The sounds are made here (no audio files),
- * played quietly over the radio at the media volume, on the phone only (never recorded
- * or cast). They always play, whatever Android's "Touch sounds" setting.
+ * played quietly over the radio at the media volume, on the phone only (never cast). They always play, whatever Android's "Touch sounds" setting.
  */
 object RadioSounds {
     const val RATE = 44100
@@ -23,7 +22,7 @@ object RadioSounds {
         TICK(0.40f),         // the tuning knob's detent
         TICK_FINE(0.22f),    // the volume knob
         CLUNK(0.55f),        // a push button goes down
-        KEY(0.35f),          // a tape key or a small button
+        KEY(0.35f),          // a small button
         SLIDE(0.25f),        // the drawer slides up
     }
 

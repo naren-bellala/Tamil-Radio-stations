@@ -80,16 +80,11 @@ class PlaybackService : MediaLibraryService() {
                 item?.mediaId?.let { Stations.saveLast(this@PlaybackService, it) }
                 // Song info belongs to the station that was playing; clear it elsewhere.
                 shownSong.keys.filter { it != exo.currentMediaItemIndex }.forEach(::showStation)
-                // A recording is of one station: changing station ends it.
-                if (Recorder.state == Recorder.State.RECORDING &&
-                    Stations.all.getOrNull(Recorder.stationIndex)?.id != item?.mediaId) Recorder.stop()
             }
 
-            // Stop (or anything else that stops playback) ends a recording too.
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 Crash.note("player: ${if (playWhenReady) "play" else "stop"} ($reason)")
                 if (!playWhenReady) {
-                    Recorder.stop()
                     // Stopped by hand: the sleep timer has nothing left to do (unless a speaker plays).
                     if (Speakers.target == null) SleepTimer.cancel()
                 }
@@ -202,7 +197,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
-        Recorder.stop()
         SleepTimer.onExpire = null
         main.removeCallbacks(scheduleTick)
         io.shutdownNow()

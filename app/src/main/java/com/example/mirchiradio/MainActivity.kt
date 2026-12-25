@@ -36,10 +36,8 @@ import com.google.common.util.concurrent.MoreExecutors
 /**
  * The main screen. A top bar (title, time, cast, share) over two parts:
  *  - the player: station logos in a carousel (swipe, or the previous/next buttons),
- *    LIVE badge, current and next show, Record, Play/Stop, sleep timer, and a
- *    panel with the recording's progress and the volume;
- *  - in tabs: Live (every station and what's on), Schedules (a station's day) and
- *    Recordings (past recordings, to play, share or delete).
+ *    LIVE badge, current and next show, Play/Stop, sleep timer, and the volume;
+ *  - in tabs: Live (every station and what's on) and Schedules (a station's day).
  * Phones stack them (player first); wide screens (tablets, unfolded foldables) put
  * the list on the left and the player on the right, split at the fold.
  */
@@ -65,22 +63,13 @@ class MainActivity : Activity() {
     private lateinit var playIcon: ImageView
     private lateinit var sleepButton: FrameLayout
     private lateinit var sleepBadge: TextView
-    private lateinit var recordButton: FrameLayout
-    private lateinit var recordDot: View
-    private lateinit var recordStatus: LinearLayout
-    private lateinit var recordTitle: TextView
-    private lateinit var recordInfo: TextView
-    private lateinit var recordBar: android.widget.ProgressBar
     private lateinit var volume: android.widget.SeekBar
-    private var recordBlink = false
-    private val onRecorder: () -> Unit = { updateRecording() }
     private lateinit var updateButton: TextView
     private lateinit var castButton: ImageView
     private val onSpeakers: () -> Unit = { refresh() }
     private val onSleep: () -> Unit = { updateSleep() }
     private lateinit var tabs: List<LinearLayout>
     private lateinit var liveList: StationList
-    private lateinit var recordingsView: RecordingsView
     private lateinit var listLabel: TextView
     private lateinit var scheduleView: ScheduleView
     private var tab = 0
@@ -128,7 +117,7 @@ class MainActivity : Activity() {
         wide = cfg.screenWidthDp >= 600 && cfg.screenWidthDp >= cfg.screenHeightDp * 0.8f
         val screenW = resources.displayMetrics.widthPixels.let { if (wide) it / 2 else it }
         selected = Stations.lastIndex(this)
-        tab = getSharedPreferences("radio", MODE_PRIVATE).getInt("tab", 0)
+        tab = getSharedPreferences("radio", MODE_PRIVATE).getInt("tab", 0).coerceIn(0, 1)
 
         glow.gradientRadius = maxOf(resources.displayMetrics.widthPixels, screenH) * 0.55f
         glow.setGradientCenter(if (wide) 0.75f else 0.5f, if (wide) 0.4f else 0.22f)
@@ -200,7 +189,7 @@ class MainActivity : Activity() {
             setOnClickListener { showReportDialog() }
         }
 
-        // Controls: record, previous, Play/Stop, next, sleep timer.
+        // Controls: previous, Play/Stop, next, sleep timer.
         fun control(res: Int, label: String, size: Float, onClick: () -> Unit) = Ui.icon(this, res, Color.argb(0xDD, 255, 255, 255)).apply {
             val p = ((48 - size) / 2 * dp).toInt()
             setPadding(p, p, p, p)
@@ -211,16 +200,6 @@ class MainActivity : Activity() {
                 getDrawable(resourceId)
             }
             setOnClickListener { onClick() }
-        }
-        recordDot = View(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(REC_RED) }
-        }
-        recordButton = FrameLayout(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x40, 0xFF, 0x4D, 0x4D)) }
-            addView(recordDot, FrameLayout.LayoutParams((20 * dp).toInt(), (20 * dp).toInt(), Gravity.CENTER))
-            isClickable = true
-            contentDescription = "Record"
-            setOnClickListener { onRecordTapped() }
         }
         playIcon = Ui.icon(this, R.drawable.ic_play, Ui.BASE_LIGHT)
         playButton = FrameLayout(this).apply {
@@ -247,21 +226,13 @@ class MainActivity : Activity() {
             clipChildren = false
             val gap = (10 * dp).toInt()
             fun lp(size: Int) = LinearLayout.LayoutParams(size, size).apply { marginStart = gap; marginEnd = gap }
-            addView(recordButton, lp((48 * dp).toInt()))
+            addView(View(this@MainActivity), lp((48 * dp).toInt()))   // keeps Play in the middle, opposite the sleep timer
             addView(control(R.drawable.ic_skip_prev, "Previous station", 34f) { carousel.slideTo(-1) }, lp((48 * dp).toInt()))
             addView(playButton, lp((76 * dp).toInt()))
             addView(control(R.drawable.ic_skip_next, "Next station", 34f) { carousel.slideTo(1) }, lp((48 * dp).toInt()))
             addView(sleepButton, lp((48 * dp).toInt()))
         }
 
-        // Panel: the recording (time and size while recording, then what was saved) and volume.
-        recordTitle = Ui.text(this, 16f, Color.WHITE, bold = true)
-        recordInfo = Ui.text(this, 13f, Ui.DIM, lines = 3)
-        recordBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = (Recording.LIMIT_MS / 1000).toInt()
-            progressTintList = android.content.res.ColorStateList.valueOf(REC_RED)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(0x40, 255, 255, 255))
-        }
         volume = android.widget.SeekBar(this).apply {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
@@ -282,15 +253,6 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
             background = Ui.card(dp, radius = 18f, strokeDp = 1f)
-            recordStatus = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(recordTitle); addView(recordInfo)
-                addView(recordBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (4 * dp).toInt())
-                    .apply { topMargin = (10 * dp).toInt() })
-                addView(View(this@MainActivity).apply { setBackgroundColor(Ui.LINE) },
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt()).apply { topMargin = (12 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
-            }
-            addView(recordStatus)
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -344,17 +306,10 @@ class MainActivity : Activity() {
 
         // ---- Station list, in tabs ----
         liveList = StationList(this) { i -> pickStation(i) }
-        recordingsView = RecordingsView(this,
-            onOpen = { openRecording(it.uri, it.mime, it.name) },
-            onShare = ::shareRecording,
-            onDelete = ::confirmDelete,
-            onAllow = { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST) },
-        )
         scheduleView = ScheduleView(this) { i, day, show -> showScheduleDialog(i, day, show) }
         tabs = listOf(
             "Live (${Stations.all.size})" to R.drawable.ic_live,
             "Schedules" to R.drawable.ic_calendar,
-            "Recordings" to R.drawable.ic_recordings,
         ).mapIndexed { i, (name, icon) ->
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -380,7 +335,7 @@ class MainActivity : Activity() {
             listLabel = label("On air now")
             addView(listLabel)
             addView(tabBar, wideLp().apply { bottomMargin = (14 * dp).toInt() })
-            addView(liveList); addView(scheduleView); addView(recordingsView)
+            addView(liveList); addView(scheduleView)
         }
 
         // ---- Put it together ----
@@ -451,7 +406,6 @@ class MainActivity : Activity() {
         status.text = "Connecting…"
         playButton.isEnabled = false
         updateButtons(playing = false)
-        updateRecording()
         updateSleep()
         checkForUpdate(version)
         RadioSounds.init(this)
@@ -461,7 +415,7 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Shows [theme] (one of [Themes.all]) and remembers it. Playback, recording and speakers
+     * Shows [theme] (one of [Themes.all]) and remembers it. Playback and speakers
      * carry on. A new theme needs a branch here.
      */
     private fun applyTheme(theme: Theme) {
@@ -483,10 +437,8 @@ class MainActivity : Activity() {
         setContentView(skin)
         skin.requestApplyInsets()
         renderRadio()
-        skin.renderRecording()
         skin.renderSleep()
         skin.setVolume(volume.progress, volume.max)
-        skin.refreshTapes()
         update?.let { skin.showUpdate(it.version) }
     }
 
@@ -506,17 +458,10 @@ class MainActivity : Activity() {
         ))
     }
 
-    private fun updateRecordings() {
-        if (tab == 2) recordingsView.update(Recordings.list(this))
-        radio?.refreshTapes()
-    }
-
     private val radioActions = object : RadioSkin.Actions {
         override fun pick(index: Int) = pickStation(index)
         override fun tune(index: Int) = tuneTo(index)
         override fun togglePlay() = this@MainActivity.togglePlay()
-        override fun record() = onRecordTapped()
-        override fun openSaved() { Recorder.lastSaved?.let { s -> s.uri?.let { openRecording(it, s.mime, s.name) } } }
         override fun sleep() = showSleepDialog()
         override fun cast() = showSpeakerDialog()
         override fun share() = shareApp()
@@ -527,10 +472,6 @@ class MainActivity : Activity() {
             if (volumeOnSpeaker) Speakers.setVolume(level)
             else audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, level, 0)
         }
-        override fun openRecording(item: Recordings.Item) = openRecording(item.uri, item.mime, item.name)
-        override fun shareRecording(item: Recordings.Item) = this@MainActivity.shareRecording(item)
-        override fun deleteRecording(item: Recordings.Item) = confirmDelete(item)
-        override fun allowStorage() = requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_LIST)
         override fun openSettings() = showSettings()
         override fun openUpdate() { update?.let { openUpdatePage(it) } }
     }
@@ -557,10 +498,8 @@ class MainActivity : Activity() {
         }
         liveList.visibility = if (i == 0) View.VISIBLE else View.GONE
         scheduleView.visibility = if (i == 1) View.VISIBLE else View.GONE
-        recordingsView.visibility = if (i == 2) View.VISIBLE else View.GONE
-        listLabel.text = listOf("On air now", "Programme guide", "Your recordings")[i].uppercase()
+        listLabel.text = listOf("On air now", "Programme guide")[i].uppercase()
         if (i == 1) scheduleView.update(selected)
-        if (i == 2) recordingsView.update(Recordings.list(this))
     }
 
     private fun toast(msg: String) = android.widget.Toast.makeText(this, msg,
@@ -1067,7 +1006,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Speakers.addListener(onSpeakers)
-        Recorder.addListener(onRecorder)
         SleepTimer.addListener(onSleep)
         // Keeps the slider in step with the phone's volume buttons.
         if (Build.VERSION.SDK_INT >= 33) {
@@ -1077,7 +1015,6 @@ class MainActivity : Activity() {
         }
         readVolume()
         refresh()
-        updateRecording()
         // Schedule corrections approved on the relay; redraw if any arrived.
         ScheduleChanges.refresh(this) {
             ui.post {
@@ -1089,12 +1026,10 @@ class MainActivity : Activity() {
             }
         }
         updateSleep()
-        updateRecordings()
     }
 
     override fun onPause() {
         Speakers.removeListener(onSpeakers)
-        Recorder.removeListener(onRecorder)
         SleepTimer.removeListener(onSleep)
         unregisterReceiver(volumeChanged)
         super.onPause()
@@ -1138,141 +1073,6 @@ class MainActivity : Activity() {
             c.stop()
         } else {
             play(c, selected)
-        }
-    }
-
-    /** Record / Stop recording. Recording goes with playback on this phone, so it starts playing too. */
-    private fun onRecordTapped() {
-        when (Recorder.state) {
-            Recorder.State.RECORDING -> { Recorder.stop(); return }
-            Recorder.State.SAVING -> return
-            Recorder.State.IDLE -> {}
-        }
-        if (Speakers.target != null) {
-            toast("Recording works when playing on this phone. Pick \"This phone\" in the speaker list first.")
-            return
-        }
-        if (Build.VERSION.SDK_INT < 29 &&
-            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_STORAGE)
-            return
-        }
-        val c = controller ?: return
-        if (!isActive(c) || currentIndex(c) != selected) play(c, selected)
-        Recorder.start(this, selected)
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
-        when (requestCode) {
-            REQUEST_STORAGE -> if (granted) onRecordTapped() else toast("To record, allow Tamil Radio to save files to your Music folder.")
-            REQUEST_LIST -> if (granted) updateRecordings()
-        }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_DELETE) {
-            if (resultCode == RESULT_OK) toast("Recording deleted")
-            updateRecordings()
-        }
-    }
-
-    private fun shareRecording(item: Recordings.Item) {
-        val send = Intent(Intent.ACTION_SEND).setType(item.mime)
-            .putExtra(Intent.EXTRA_STREAM, item.uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(send, "Share recording"))
-    }
-
-    private fun confirmDelete(item: Recordings.Item) {
-        val label = item.parts.show ?: Stations.all.getOrNull(item.parts.station)?.title ?: item.name
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Delete this recording?")
-            .setMessage("$label\n${item.name}\n\nIt's removed from Music/${Recorder.FOLDER} on this phone.")
-            .setPositiveButton("Delete") { _, _ ->
-                try {
-                    if (Recordings.delete(this, item, REQUEST_DELETE)) {
-                        toast("Recording deleted")
-                        updateRecordings()
-                    }
-                } catch (e: Exception) {
-                    toast("Couldn't delete it: ${e.message ?: e.javaClass.simpleName}")
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-
-    /** The record button, and the panel's recording part: live time and size, then what was saved. */
-    private fun updateRecording() {
-        val time = Recording.duration(Recorder.elapsedMs)
-        val size = Recording.size(Recorder.bytes)
-        fun dot(square: Boolean) {
-            recordDot.background = GradientDrawable().apply {
-                if (square) cornerRadius = 3 * dp else shape = GradientDrawable.OVAL
-                setColor(REC_RED)
-            }
-            recordDot.layoutParams = (recordDot.layoutParams as FrameLayout.LayoutParams).apply {
-                width = ((if (square) 16 else 20) * dp).toInt(); height = width
-            }
-        }
-        when (Recorder.state) {
-            Recorder.State.RECORDING -> {
-                dot(square = true)
-                recordBlink = !recordBlink
-                recordButton.alpha = 1f
-                recordButton.contentDescription = "Stop recording"
-                recordButton.isEnabled = true
-                recordTitle.text = android.text.SpannableString("Recording  ●").apply {
-                    setSpan(android.text.style.ForegroundColorSpan(if (recordBlink) REC_RED else Color.TRANSPARENT), length - 1, length, 0)
-                }
-                recordInfo.text = "$time · $size · ${Stations.all[Recorder.stationIndex].title}\nStops by itself at ${Recording.duration(Recording.LIMIT_MS)}"
-                recordInfo.contentDescription = "Recording, $time, $size"
-                recordInfo.isClickable = false
-                recordBar.progress = (Recorder.elapsedMs / 1000).toInt()
-                recordBar.visibility = View.VISIBLE
-                recordStatus.visibility = View.VISIBLE
-            }
-            Recorder.State.SAVING -> {
-                recordButton.isEnabled = false
-                recordButton.alpha = 0.5f
-                recordTitle.text = "Saving…"
-                recordInfo.text = "$time · $size"
-                recordStatus.visibility = View.VISIBLE
-            }
-            Recorder.State.IDLE -> {
-                dot(square = false)
-                recordButton.alpha = 1f
-                recordButton.contentDescription = "Record"
-                recordButton.isEnabled = true
-                recordBar.visibility = View.GONE
-                val saved = Recorder.lastSaved
-                recordTitle.text = if (saved != null) "Saved to Recordings" else "Recording"
-                val lines = listOfNotNull(
-                    saved?.let { "$time · $size" + if (it.uri != null) " · Open" else "" },
-                    Recorder.message,
-                )
-                recordInfo.text = lines.joinToString("\n")
-                recordInfo.contentDescription = null
-                recordInfo.isClickable = saved?.uri != null
-                recordInfo.setOnClickListener { saved?.let { s -> s.uri?.let { u -> openRecording(u, s.mime, s.name) } } }
-                // Shown after a recording, until the next one; hidden before the first.
-                recordStatus.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-                updateRecordings()
-            }
-        }
-        radio?.renderRecording()
-    }
-
-    private fun openRecording(uri: Uri, mime: String, name: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        } catch (e: ActivityNotFoundException) {
-            toast("No app found to play $name. It's in Music/${Recorder.FOLDER}.")
         }
     }
 
@@ -1425,12 +1225,5 @@ class MainActivity : Activity() {
             c.isPlaying -> "Playing live"
             else -> "Starting…"
         }
-    }
-
-    private companion object {
-        const val REQUEST_STORAGE = 7
-        const val REQUEST_LIST = 8
-        const val REQUEST_DELETE = 9
-        val REC_RED = Color.rgb(0xFF, 0x4D, 0x4D)
     }
 }

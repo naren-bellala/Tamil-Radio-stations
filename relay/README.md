@@ -79,7 +79,7 @@ On the free plan KV allows 1,000 writes a day (each report uses 2), which is ple
 If the app crashes (or freezes), it saves what went wrong, and the next time it opens it asks
 whether to send a crash report, with an optional note. They're listed under **Crash reports**
 on the same `/admin` page: tap **Details** to see one, **Copy** to pass it on, **Delete** when
-it's dealt with. A report has the error, the app's last few actions (playing, casting, recording),
+it's dealt with. A report has the error, the app's last few actions (playing, casting),
 the app version and the phone model and Android version. No names or IP addresses. Each is kept
 for 90 days; each address can send 5 an hour. Uses the same KV namespace as schedule reports.
 

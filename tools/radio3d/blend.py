@@ -31,7 +31,7 @@ def save(bpy, L, U, H, out):
         return min(xs), min(ys), max(xs), max(ys)
     around = lambda p, r: (p[0] - r, p[1] - r, 2 * r, 2 * r)
     places = [("Volume knob", around(L["knob"], 17.5 * L["kscale"])), ("Settings knob", around(L["cog"], 9)), ("On Air lamp", around(L["lamp"], 5)),
-              ("Name plate", L["name"]), ("Clock", L["clock"]), ("Stop-Play button", L["play"]), ("Record button", L["rec"]), ("Rec Time window", L["count"]), ("Volume window", L["volume"]),
+              ("Name plate", L["name"]), ("Clock", L["clock"]), ("Stop-Play button", L["play"]), ("Sleep button", L["sleep"]), ("Sleep timer window", L["timer"]), ("Volume window", L["volume"]),
               ("Speaker", L["grille"]), ("Display", L["display"]), ("Stream meter", L["meters"][0]), ("Volume meter", L["meters"][1]), ("Tuning dial", L["dial"])]
     places += [("Switch " + n.title(), (x - 9.5, y - 7, 19, 17)) for n, (x, y) in zip(L["names"], L["toggles"])]
     places += [("Station " + n, (k["button"][0], k["row"][1], k["row"][0] + k["row"][2] - k["button"][0], k["row"][3]) if k["row"] else k["button"]) for n, k in zip(STATIONS, L["keys"])]
