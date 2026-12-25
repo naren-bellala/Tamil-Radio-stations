@@ -44,7 +44,7 @@
         const r = await fetcher(url, { method: "POST", signal: me.signal, cache: "no-store" });
         const data = await r.json().catch(() => ({}));
         const song = r.ok ? songOf(data.song) : null;
-        if (song) { next = { phase: "song", station, song }; ms = SHOW_SONG_MS; }
+        if (song) { next = { phase: "song", station, song: { ...song, by: data.by === "audd" ? "audd" : "audiotag" } }; ms = SHOW_SONG_MS; }
         else next = { phase: "note", note: r.ok ? "Couldn't tell. It may be an ad, or the RJ talking." : clean(data.error, 160) || "Couldn't look it up right now." };
       } catch (e) {
         next = { phase: "note", note: "Couldn't look it up. Check your connection." };

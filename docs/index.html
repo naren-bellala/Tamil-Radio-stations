@@ -15,7 +15,7 @@
   // The chosen look, before anything draws (no flash of the other one).
   try { document.documentElement.dataset.theme = localStorage.getItem("tr.theme") === "radio" ? "radio" : "modern"; } catch (e) {}
 </script>
-<link rel="stylesheet" href="radio.css?v=3.5">
+<link rel="stylesheet" href="radio.css?v=3.5.1">
 <style>
   :root {
     --base0: #0b0f1a; --base1: #121a2c; --line: rgba(255,255,255,.09); --panel: rgba(255,255,255,.045);
@@ -376,7 +376,7 @@
   <h2 id="songTitle"></h2>
   <p class="ctx"><span id="songArtist"></span><br><span id="songAlbum"></span></p>
   <div class="choices"><a id="songYt" target="_blank" rel="noopener">Find on YouTube</a><a id="songSp" target="_blank" rel="noopener">Find on Spotify</a></div>
-  <p class="ctx src">Identified by <a href="https://audiotag.info/" target="_blank" rel="noopener">AudioTag</a>. It can be wrong.</p>
+  <p class="ctx src">Identified by <a id="songBy" target="_blank" rel="noopener"></a>. It can be wrong.</p>
   <div class="actions"><button class="cancel" id="songClose">Close</button></div>
 </dialog>
 <dialog id="sleepDlg" aria-labelledby="sleepTitle">
@@ -415,11 +415,11 @@
 
 <script src="config.js"></script>
 <script src="data.js"></script>
-<script src="logic.js?v=3.5"></script>
-<script src="recorder.js?v=3.5"></script>
-<script src="song.js?v=3.5"></script>
-<script src="app.js?v=3.5"></script>
-<script src="radio/stage.js?v=3.5"></script>
-<script src="radio.js?v=3.5"></script>
+<script src="logic.js?v=3.5.1"></script>
+<script src="recorder.js?v=3.5.1"></script>
+<script src="song.js?v=3.5.1"></script>
+<script src="app.js?v=3.5.1"></script>
+<script src="radio/stage.js?v=3.5.1"></script>
+<script src="radio.js?v=3.5.1"></script>
 </body>
 </html>

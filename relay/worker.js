@@ -11,8 +11,8 @@
 // serves a password-protected page for reviewing them (/admin). That part needs a KV
 // namespace bound as REPORTS and a secret ADMIN_KEY (see README).
 //
-// POST /identify/<channel> names the song that's playing, using AudioTag. That part needs
-// the same KV namespace and a secret AUDIOTAG_KEY.
+// POST /identify/<channel> names the song that's playing, using AudD or AudioTag. That part
+// needs the same KV namespace and a secret AUDD_KEY or AUDIOTAG_KEY.
 
 const UPSTREAM = "http://radios.crabdance.com:8002/";
 const CHANNELS = new Set(["1", "2", "3", "4", "5"]);
@@ -273,19 +273,22 @@ export default {
 };
 
 // ---- What's playing? ---------------------------------------------------------------
-// Listens to a station for CLIP_SECONDS and asks AudioTag (audiotag.info) what it is. Only
-// the stations can be looked up, never audio a visitor sends. AudioTag's free plan is 3 hours
-// of audio a month: an answer is shared for a minute, and there's a limit per address and per
-// month. In KV:
+// Listens to a station for CLIP_SECONDS and asks a song service what it is: AudD (audd.io) if
+// there's an AUDD_KEY, else AudioTag (audiotag.info; free, but not for commercial use) with
+// AUDIOTAG_KEY. Every app and the web page ask here, so the service can change without them.
+// Only the stations can be looked up, never audio a visitor sends. Lookups cost money (AudD) or
+// a free allowance (AudioTag, 3 hours a month): an answer is shared for a minute, and there's a
+// limit per address and per month. In KV:
 //   song:<channel>         -> the last answer, for SHARE_SECONDS
 //   song:used:<YYYY-MM>    -> seconds of audio sent this month
 //   rl:song:<address>:<hour>
 
+const AUDD = "https://api.audd.io/";
 const AUDIOTAG = "https://audiotag.info/api";
 const CLIP_SECONDS = 15;               // what AudioTag suggests: 15-30 s
 const SHARE_SECONDS = 60;
 const SONGS_PER_HOUR = 20;
-const MONTH_SECONDS = 10000;           // of the 10,800 free ones
+const MONTH_SECONDS = 10000;           // about 660 lookups: $3.30 at AudD, or AudioTag's free 10,800 s
 const RESULT_TRIES = 25;
 
 /** Seconds of audio in the frame starting at d[k]. */
@@ -343,16 +346,44 @@ export function songFrom(data) {
   return null;
 }
 
-async function audiotag(env, fields, file) {
+/** Sends a form to a song service; its JSON answer, or an error saying what went wrong. */
+async function askService(url, step, fields, file) {
   const form = new FormData();
-  form.set("apikey", env.AUDIOTAG_KEY.trim());      // a pasted key can bring a line break
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   if (file) form.set("file", file.blob, file.name);
-  const r = await fetch(AUDIOTAG, { method: "POST", body: form });
-  if (!r.ok) throw new Error(`${fields.action}: HTTP ${r.status}`);
+  const r = await fetch(url, { method: "POST", body: form });
   const text = await r.text();
-  try { return JSON.parse(text); } catch (e) { throw new Error(`${fields.action}: not JSON: ${text.slice(0, 80)}`); }
+  if (/under maintenance/i.test(text)) throw new Error(`${step}: under maintenance`);
+  try { return JSON.parse(text); } catch (e) { throw new Error(`${step}: ${r.ok ? "not JSON: " + text.slice(0, 80) : "HTTP " + r.status}`); }
 }
+
+// Each takes a clip and gives the song, or null if it doesn't know it.
+const SERVICES = {
+  async audd(key, file) {
+    const r = await askService(AUDD, "audd", { api_token: key }, file);
+    if (r.status !== "success") {
+      const e = r.error || {};
+      throw Object.assign(new Error(`audd: ${e.error_code || ""} ${e.error_message || "no answer"}`), { gone: e.error_code === 902, key: [900, 901, 903].includes(e.error_code) });
+    }
+    const s = r.result;
+    return s ? songFrom([{ tracks: [[s.title, s.artist, s.album, String(s.release_date || "").slice(0, 4)]] }]) : null;
+  },
+  async audiotag(key, file, pollMs) {
+    const sent = await askService(AUDIOTAG, "identify", { apikey: key, action: "identify" }, file);
+    const fail = (step, r, why) => Object.assign(new Error(`${step}: ${r.error || why}`), { gone: /credit balance/i.test(r.error || ""), key: /api key/i.test(r.error || "") });
+    if (!sent.success || !sent.token) throw fail("identify", sent, "no token");
+    let r;
+    for (let i = 0; i < RESULT_TRIES; i++) {
+      await new Promise((ok) => setTimeout(ok, pollMs));
+      r = await askService(AUDIOTAG, "get_result", { apikey: key, action: "get_result", token: sent.token });
+      if (!r.success || r.result !== "wait") break;
+    }
+    // "no recognition result found for the token" is also how it says it doesn't know.
+    if (r.result === "not found" || /no recognition result/i.test(r.error || "")) return null;
+    if (r.result !== "found") throw fail("get_result", r, "no answer in time");
+    return songFrom(r.data);
+  },
+};
 
 async function identify(request, env, channel) {
   const headers = { ...corsHeaders(), "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -360,7 +391,9 @@ async function identify(request, env, channel) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!CHANNELS.has(channel)) return json({ error: "Not found" }, 404);
   const kv = env.REPORTS;
-  if (!kv || !env.AUDIOTAG_KEY) return json({ error: "Song lookup isn't set up yet." }, 503);
+  const service = (env.AUDD_KEY || "").trim() ? "audd" : "audiotag";
+  const key = (env.AUDD_KEY || "").trim() || (env.AUDIOTAG_KEY || "").trim();
+  if (!kv || !key) return json({ error: "Song lookup isn't set up yet." }, 503);
 
   const shared = await kv.get(`song:${channel}`);
   if (shared) return json(JSON.parse(shared));
@@ -370,8 +403,8 @@ async function identify(request, env, channel) {
   const asked = parseInt((await kv.get(rlKey)) || "0", 10);
   if (asked >= SONGS_PER_HOUR) return json({ error: "That's plenty of songs for this hour. Please try again later." }, 429);
   const usedKey = `song:used:${now.toISOString().slice(0, 7)}`;
-  const gone = json({ error: "This month's free song lookups are used up." }, 503);
-  if (parseInt((await kv.get(usedKey)) || "0", 10) + CLIP_SECONDS > MONTH_SECONDS) return gone;
+  const gone = json({ error: "This month's song lookups are used up." }, 503);
+  if (parseInt((await kv.get(usedKey)) || "0", 10) + CLIP_SECONDS > (Number(env.MONTH_SECONDS) || MONTH_SECONDS)) return gone;
   await kv.put(rlKey, String(asked + 1), { expirationTtl: 3600 });
 
   let clip;
@@ -389,28 +422,17 @@ async function identify(request, env, channel) {
     const used = parseInt((await kv.get(usedKey)) || "0", 10);
     await kv.put(usedKey, String(used + Math.ceil(clip.seconds)), { expirationTtl: 40 * 86400 });
     const name = `radio.${clip.mp3 ? "mp3" : "aac"}`;
-    let r = await audiotag(env, { action: "identify" }, { name, blob: new Blob([clip.audio], { type: "application/octet-stream" }) });
-    if (!r.success || !r.token) {
-      if (/credit balance/i.test(r.error || "")) return gone;
-      throw new Error(`identify: ${r.error || "no token"}`);
-    }
-    const token = r.token;
-    for (let i = 0; i < RESULT_TRIES; i++) {
-      await new Promise((ok) => setTimeout(ok, env.POLL_MS ?? 1000));
-      r = await audiotag(env, { action: "get_result", token });
-      if (!r.success || r.result !== "wait") break;
-    }
-    // "no recognition result found for the token" is also how it says it doesn't know.
-    const unknown = r.result === "not found" || /no recognition result/i.test(r.error || "");
-    if (!unknown && r.result !== "found") throw new Error(`get_result: ${r.error || "no answer in time"}`);
-    const answer = { song: unknown ? null : songFrom(r.data) };
+    const file = { name, blob: new Blob([clip.audio], { type: "application/octet-stream" }) };
+    const song = await SERVICES[service](key, file, env.POLL_MS ?? 1000);
+    const answer = { song, by: service };
     await kv.put(`song:${channel}`, JSON.stringify(answer), { expirationTtl: SHARE_SECONDS });
     return json(answer);
   } catch (e) {
-    // AudioTag's own words, for whoever looks after the relay; never the key.
-    const reason = String(e.message || e).replaceAll(env.AUDIOTAG_KEY.trim(), "(key)").slice(0, 200);
+    // The service's own words, for whoever looks after the relay; never the key.
+    const reason = String(e.message || e).replaceAll(key, "(key)").slice(0, 200);
     console.log(reason);
-    return json({ error: /api key/i.test(reason) ? "Song lookup's key isn't working." : "Song lookup isn't answering. Please try again.", reason }, 502);
+    if (e.gone) return json({ error: "This month's song lookups are used up.", reason }, 503);
+    return json({ error: e.key ? "Song lookup's key isn't working." : "Song lookup isn't answering. Please try again.", reason }, 502);
   }
 }
 

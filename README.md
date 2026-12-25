@@ -181,11 +181,12 @@ The line at the top works like a stock ticker. Normally it shows the date and ti
 year scroll past. Tap the line for links to find the song on YouTube or Spotify. After 3 minutes, or when you
 change station, it goes back to the time.
 
-- The [relay](relay/README.md#whats-playing) listens to the station for 15 seconds and asks [AudioTag](https://audiotag.info/).
+- The [relay](relay/README.md#whats-playing) listens to the station for 15 seconds and asks a song service
+  ([AudD](https://audd.io/) or [AudioTag](https://audiotag.info/)).
   The page doesn't use your microphone or send any audio.
-- Ads and RJs talking can't be named, and AudioTag doesn't know every song.
-- AudioTag is free for non-commercial use, up to 3 hours of audio a month: about 660 lookups for everyone together.
-  People asking about the same station within a minute share one.
+- Ads and RJs talking can't be named, and the services don't know every song.
+- The relay stops at about 660 lookups a month for everyone together (a limit you can change). People asking about
+  the same station within a minute share one.
 
 ## Record a station (web player)
 

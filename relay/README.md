@@ -77,20 +77,26 @@ On the free plan KV allows 1,000 writes a day (each report uses 2), which is ple
 ## What's playing?
 
 The web page's **What's playing?** button sends `POST /identify/<channel>`. The Worker listens to that station for
-15 seconds, sends the clip to [AudioTag](https://audiotag.info/) and answers with the song, or `{"song": null}` if
-AudioTag doesn't know it. Until it's set up, the button says "Song lookup isn't set up yet."
+15 seconds, sends the clip to a song service and answers with the song, or `{"song": null}` if it isn't known.
+Any app can use the same address, so the service can change here without updating the apps.
+
+| Service | Secret | Cost | Use |
+|---|---|---|---|
+| [AudD](https://audd.io/) | `AUDD_KEY` | 300 lookups free in the first 14 days, then about $5 per 1,000 | Used if its key is there |
+| [AudioTag](https://audiotag.info/) | `AUDIOTAG_KEY` | 3 hours of audio a month free | Non-commercial only; used if there's no AudD key |
 
 Set up once (it uses the `REPORTS` namespace from above):
 
-1. Sign up at **user.audiotag.info**, and create a key under **API → API keys**. It must be **active**; note when it expires.
-2. In Cloudflare: Worker → **Settings → Variables and Secrets → Add**: type **Secret**, name **`AUDIOTAG_KEY`**,
+1. Get a key: sign up at AudD and copy the **API token** from its dashboard (or AudioTag: **API → API keys**, and make it active).
+2. In Cloudflare: Worker → **Settings → Variables and Secrets → Add**: type **Secret**, the name from the table,
    value the key. Save.
 3. **Edit code**: paste the latest [`worker.js`](worker.js) and **Deploy**.
 
-AudioTag's free plan is 3 hours of audio a month, for non-commercial use. To stay inside it, an answer is shared by
-everyone asking about that station for a minute, each address can ask 20 times an hour, and lookups stop for the month
-at about 2 hours 45 minutes (`MONTH_SECONDS`). Each lookup uses 3 KV writes. No IP addresses go to AudioTag; one is kept
-in KV for an hour to count the limit. If lookups fail, AudioTag's reason is in the answer (`reason`) and in the Worker's **Logs**.
+To keep the cost down, an answer is shared by everyone asking about that station for a minute, each address can ask
+20 times an hour, and lookups stop for the month after 10,000 seconds of audio, about 660 lookups. To change that, add a **Text** variable `MONTH_SECONDS` (15 a lookup, so 150000 is 10,000
+lookups, about $50 at AudD).
+Each lookup uses 3 KV writes. No IP addresses go to the service; one is kept in KV for an hour to count the limit. If
+lookups fail, the service's reason is in the answer (`reason`) and in the Worker's **Logs**.
 
 ## Crash reports
 

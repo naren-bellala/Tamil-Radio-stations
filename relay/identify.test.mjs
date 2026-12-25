@@ -76,7 +76,7 @@ assert.equal(sent.length, 0);
 // It doesn't know: that's an answer too (both ways it says so).
 for (const no of [{ success: true, result: "not found" }, { success: false, error: "no recognition result found for the token" }]) {
   e = env(); start(token, no);
-  r = await ask(e); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { song: null });
+  r = await ask(e); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { song: null, by: "audiotag" });
 }
 // Trouble at AudioTag, or a wrong key: said plainly, not remembered, and the key isn't in it.
 for (const rs of [[{ success: false, error: "api key unrecognized" }], [token, { success: false, error: "internal error: server is not ready" }], [token, ...Array(25).fill(wait)]]) {
@@ -87,6 +87,28 @@ e = { ...env(), AUDIOTAG_KEY: " k3y\n" }; start({ success: false, error: "api ke
 assert.deepEqual(await (await ask(e)).json(), { error: "Song lookup's key isn't working.", reason: "identify: api key unrecognized: (key)" });
 e = env(); start({ success: false, error: "credit balance exhausted" });
 r = await ask(e); assert.equal(r.status, 503); assert.match((await r.json()).error, /used up/);
+
+// AudioTag's maintenance page, sent as if all were well.
+{ const was = globalThis.fetch; globalThis.fetch = async (u, i) => String(u).startsWith("http://radios.") ? was(u, i) : new Response("<html>AudioTag is under maintenance</html>");
+  r = await ask(env()); assert.equal(r.status, 502); assert.equal((await r.json()).reason, "identify: under maintenance"); globalThis.fetch = was; }
+
+// ---- AudD, when there's a key for it ----
+{ const was = globalThis.fetch; let reply, form;
+  globalThis.fetch = async (u, i) => { if (String(u).startsWith("http://radios.")) return was(u, i); assert.equal(String(u), "https://api.audd.io/"); form = i.body; return new Response(JSON.stringify(reply)); };
+  const audd = () => ({ ...env(), AUDD_KEY: "t0k\n" });
+  reply = { status: "success", result: { title: "Hukum", artist: "Anirudh", album: "Jailer", release_date: "2023-07-17", label: "Sun" } };
+  assert.deepEqual(await (await ask(audd())).json(), { song: { title: "Hukum", artist: "Anirudh", album: "Jailer", year: "2023" }, by: "audd" });
+  assert.equal(form.get("api_token"), "t0k"); assert.equal(form.get("apikey"), null); assert.equal(form.get("file").name, "radio.aac");
+  reply = { status: "success", result: null }; assert.deepEqual(await (await ask(audd())).json(), { song: null, by: "audd" });
+  for (const [code, status, re] of [[900, 502, /key/], [901, 502, /key/], [902, 503, /used up/], [300, 502, /answering/]]) {
+    reply = { status: "error", error: { error_code: code, error_message: "bad t0k" } };
+    r = await ask(audd()); assert.equal(r.status, status); const b = await r.json(); assert.match(b.error, re); assert.ok(!b.reason.includes("t0k"));
+  }
+  // The monthly limit can be raised with a setting.
+  const month = `song:used:${new Date().toISOString().slice(0, 7)}`; reply = { status: "success", result: null };
+  e = audd(); await e.REPORTS.put(month, "10000"); assert.equal((await ask(e)).status, 503);
+  e.MONTH_SECONDS = "50000"; assert.equal((await ask(e)).status, 200);
+  globalThis.fetch = was; }
 
 // The station is down, or ends at once: nothing is sent to AudioTag or counted.
 for (const s of [() => new Response("no", { status: 502 }), () => new Response(stream(aac(20))), () => { throw new Error("down"); }]) {

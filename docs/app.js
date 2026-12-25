@@ -302,7 +302,7 @@
   window.addEventListener("beforeunload", (e) => { if (recorder.state.phase !== "idle") { e.preventDefault(); e.returnValue = ""; } });
 
   // ---- What's playing? ------------------------------------------------------------
-  // The relay listens to the station for a few seconds and asks AudioTag what the song is.
+  // The relay listens to the station for a few seconds and asks a song service what it is.
 
   const songHooks = [];      // the Radio look has its own ticker
   const song = window.TRSong.create({ onChange: () => { renderSong(); songHooks.forEach((f) => f()); } });
@@ -341,6 +341,8 @@
     $("songAlbum").textContent = [found.album, found.year].filter(Boolean).join(" · ");
     $("songYt").href = links.youtube;
     $("songSp").href = links.spotify;
+    const [by, site] = found.by === "audd" ? ["AudD", "https://audd.io/"] : ["AudioTag", "https://audiotag.info/"];
+    $("songBy").textContent = by; $("songBy").href = site;
     $("songDlg").showModal();
   }
   $("songBtn").addEventListener("click", identify);
