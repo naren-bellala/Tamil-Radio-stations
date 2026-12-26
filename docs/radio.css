@@ -121,7 +121,7 @@ dialog.settings .hint { margin: 0; font-size: 13px; color: #777; }
 .rd-preset.on span { color: #ffdc9c; }
 .rd-preset.on em { color: #ffd27a; }
 .wide .rd-preset img { border-radius: 8px; }
-.wide .rd-preset b { font-size: 22px; } .wide .rd-preset span { font-size: 17px; } .wide .rd-preset em { font-size: 15px; }
+.wide .rd-preset b { font-size: 21px; } .wide .rd-preset span { font-size: 17px; } .wide .rd-preset em { font-size: 14px; }
 
 /* What's on at every station, in the schedule sheet */
 .rd-h { margin: 14px 0 6px; font-size: 12px; letter-spacing: .1em; color: var(--screen-head); }

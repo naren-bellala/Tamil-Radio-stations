@@ -362,13 +362,12 @@
   q("rdScrim").addEventListener("click", closeSheet);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && lent && !document.querySelector("dialog[open]")) closeSheet(); });
 
-  // The ticker: the time (India unless Settings says local).
-  const clockText = q("rdClock"), line = window.TRTicker.ticker(clockText);
+  // The ticker: the time (India unless Settings says local), the next show and the sleep timer.
+  const clockText = q("rdClock"), rota = window.TRTicker.rota(window.TRTicker.ticker(clockText));
   function tickClock() {
-    APP.showTime(line, clock);
-    clockText.title = clock.label;
+    APP.showTicker(rota, clock);
   }
-  setInterval(tickClock, 5000);
+  setInterval(tickClock, 1000);
 
   // STREAM meter: rests when stopped, wavers while buffering, sits up and lively when live.
   setInterval(() => {

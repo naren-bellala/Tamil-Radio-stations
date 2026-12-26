@@ -20,6 +20,8 @@ A personal Android app for listening to Chennai FM stations on the phone and in
   relay's review page and press Apply; the app (v2.8 and later) and the web page pick up the change within
   the hour, with no new release. See [`relay/README.md`](relay/README.md#schedule-reports-listeners-correct-the-show-name).
 - On a Mac, the radio can stand on the desktop with no window round it: see [`desktop/`](desktop/README.md).
+- The line at the top of the web player shows the date and time, the station's next show scrolling past, and how long
+  the sleep timer has left.
 - The web player can [record a station](#record-a-station-web-player) (up to an hour). The Android app can't, from v3.4.
 - If a stream ever sends song titles, shows the song with cover art from the iTunes Search API.
 
@@ -217,7 +219,7 @@ where any music app plays them.
 | `app/src/main/res/drawable-nodpi/` | Station logos; the Radio look's pictures |
 | `app/src/main/res/xml/network_security_config.xml` | Allows plain http (the streams, and controlling speakers on the home network) |
 | `desktop/` | Mac app: the web player's radio on the desktop |
-| `docs/` | Web player (`index.html`, `app.js`; `recorder.js` for recording; `ticker.js` for the line at the top, which can scroll; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
+| `docs/` | Web player (`index.html`, `app.js`; `recorder.js` for recording; `ticker.js` for the line at the top; `radio.js`/`radio.css` and `radio/` for the Radio look; `data.js` is generated) |
 | `tools/radio3d/` | The radio as a 3D model; renders the pictures in `docs/radio/` and the app (see its README) |
 | `relay/` | Cloudflare Worker: streams over https (and as MP4 for Cast speakers), schedule reports, crash reports, review page |
 | `tools/gen_web_data.py` | Regenerates `docs/data.js` from `Stations.kt` and `Schedule.kt` |

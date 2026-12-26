@@ -300,13 +300,10 @@
 
   // ---- The ticker -----------------------------------------------------------------
 
-  /** Puts the date and time on a ticker; just the time, where the date doesn't fit. */
-  function showTime(line, clock) {
-    const text = L.timeLine(new Date(), clock);
-    line.still(text, text.split(" · ")[1]);
-  }
-  const bar = window.TRTicker.ticker($("ticker"));
-  const renderTicker = () => showTime(bar, L.CLOCKS[0]);
+  /** The time, the next show and the sleep timer, in turn. The Radio look has its own rota. */
+  const showTicker = (rota, clock) => rota.show(L.tickerPages(STATIONS[selected], new Date(), clock, sleepAt));
+  const bar = window.TRTicker.rota(window.TRTicker.ticker($("ticker")));
+  const renderTicker = () => showTicker(bar, L.CLOCKS[0]);
   window.addEventListener("resize", renderTicker);
 
   // ---- Sleep timer ----------------------------------------------------------------
@@ -337,7 +334,7 @@
       toast(`Sleep timer: stops at ${new Date(sleepAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`);
     }
     $("sleepDlg").close();
-    renderSleep();
+    render();
   });
   setInterval(() => {
     if (!sleepAt) return;
@@ -655,12 +652,12 @@
 
   showTab(TABS[localStorage.getItem("tr.tab")] ? localStorage.getItem("tr.tab") : "tabLive");
   render();
-  setInterval(renderTicker, 5000);
+  setInterval(renderTicker, 1000);
   setInterval(render, 30000); // follow the schedule as shows change
   window.TRApp = {
     audio, go, start, stop, carousel, showTab, pick, tune, toast, renderSchedule, toggleRecording, saveRecording,
     state: () => ({ selected, wantPlaying, isLive, sleepAt, relay: RELAY }),
-    showTime,
+    showTicker,
     recording: recorder.state,
     onRecording: (f) => { recHooks.push(f); f(); },
     onRender: (f) => { renderHooks.push(f); f(); },

@@ -15,7 +15,7 @@
   // The chosen look, before anything draws (no flash of the other one).
   try { document.documentElement.dataset.theme = localStorage.getItem("tr.theme") === "radio" ? "radio" : "modern"; } catch (e) {}
 </script>
-<link rel="stylesheet" href="radio.css?v=3.6">
+<link rel="stylesheet" href="radio.css?v=3.7">
 <style>
   :root {
     --base0: #0b0f1a; --base1: #121a2c; --line: rgba(255,255,255,.09); --panel: rgba(255,255,255,.045);
@@ -43,12 +43,12 @@
   .appbar h1 { font-size: 20px; margin: 0; }
   .appbar .sub { margin: 2px 0 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .applink { color: var(--dim); font-size: 13px; text-decoration: none; white-space: nowrap; }
-  /* The ticker: the time now; it can scroll longer lines past. */
+  /* The ticker: the time, the next show scrolling past, the sleep timer. */
   .tick { overflow: hidden; white-space: pre; text-align: center; }
   .tick-line { display: inline-block; }
-  .tick-line.run { animation: tick linear infinite; }
-  @keyframes tick { to { transform: translateX(-50%); } }
-  .tick:has(.run) { text-align: left; }
+  .tick-line.pass { animation: tick linear both; }
+  @keyframes tick { from { transform: translateX(var(--from)); } to { transform: translateX(-100%); } }
+  .tick:has(.pass) { text-align: left; }
   .ticker-bar { display: flex; gap: 8px; order: 9; flex: 1 0 100%; min-width: 0; }
   #ticker {
     flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #07090f;
@@ -397,11 +397,11 @@
 
 <script src="config.js"></script>
 <script src="data.js"></script>
-<script src="logic.js?v=3.6"></script>
-<script src="recorder.js?v=3.6"></script>
-<script src="ticker.js?v=3.6"></script>
-<script src="app.js?v=3.6"></script>
-<script src="radio/stage.js?v=3.6"></script>
-<script src="radio.js?v=3.6"></script>
+<script src="logic.js?v=3.7"></script>
+<script src="recorder.js?v=3.7"></script>
+<script src="ticker.js?v=3.7"></script>
+<script src="app.js?v=3.7"></script>
+<script src="radio/stage.js?v=3.7"></script>
+<script src="radio.js?v=3.7"></script>
 </body>
 </html>

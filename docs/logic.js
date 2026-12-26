@@ -312,6 +312,18 @@
     const d = f({ weekday: "short", day: "numeric", month: "short" }), t = f({ hour: "numeric", minute: "2-digit", hour12: true });
     return `${d.weekday} ${d.day} ${d.month} · ${t.hour}:${t.minute} ${t.dayPeriod} ${clock.suffix}`.toUpperCase();
   }
+  /** What the ticker shows in turn (see rota in ticker.js): the time, the station's next show, and the sleep timer while it's on. */
+  function tickerPages(station, date, clock, sleepAt) {
+    const time = timeLine(date, clock), pages = [{ id: "time", text: time, short: time.split(" · ")[1], ms: 15000 }];
+    const next = nextLabel(station, date, true);
+    if (next) {
+      // Shows are in India time: say so if the clock isn't.
+      const text = clock.id === "india" ? next : next.replace(/( at \d+:\d\d [AP]M)/, "$1 IST");
+      pages.push({ id: `next ${station.id}`, text, short: next.replace(/^Next: (.*) at (\d.*?M).*$/, "Next: $2"), pass: true });
+    }
+    if (sleepAt) pages.push({ id: "sleep", text: `SLEEP IN ${Math.max(1, Math.ceil((sleepAt - date) / 60000))} MIN`, ms: 8000 });
+    return pages;
+  }
   /** "850 KB", "11.2 MB". */
   function fileSize(bytes) {
     return bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
@@ -323,7 +335,7 @@
       .replace(/[\\/:*?"<>|]/g, "").trim();
   }
 
-  const api = { timeLine, duration, fileSize, recordingName, frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
+  const api = { timeLine, tickerPages, duration, fileSize, recordingName, frequency, dialOrder, stopFraction, tuneSteps, radioStep, angleFromVolume, volumeFromAngle, volumeTick, stageFit, meterShape,
     THEMES, CLOCKS, themeById, clockById, SOUND_KINDS, synth, DETENT, TUNE_TURN, applyChanges, toClock, slotFrom, istNow, currentShow, nextLabel, showProgress, daySchedule, formatRange, sleepDeadline, formatTime, toHsl, fromHsl, shade, gradientFor, primaryColor };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TRLogic = api;

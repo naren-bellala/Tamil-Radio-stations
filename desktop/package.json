@@ -1,7 +1,7 @@
 {
   "name": "vaanoli-desktop",
   "productName": "Vaanoli",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The Radio look on the Mac's desktop, with no window round it",
   "main": "main.js",
   "private": true,
