@@ -74,7 +74,6 @@ async function openMenu() {
   const now = (await inPage("({ ...TRApp.state(), names: TR_STATIONS.map((s) => s.title) })")) || { names: [], selected: -1, wantPlaying: false };
   tray.popUpContextMenu(Menu.buildFromTemplate([
     { label: now.wantPlaying ? "Stop" : "Play", click: () => inPage("TRApp.state().wantPlaying ? TRApp.stop() : TRApp.start()") },
-    { label: "What's Playing?", enabled: now.wantPlaying, click: () => { show(); inPage("TRApp.identify()"); } },
     { type: "separator" },
     ...now.names.map((label, i) => ({ label, type: "radio", checked: i === now.selected, click: () => inPage(`TRApp.pick(${i})`) })),
     { type: "separator" },

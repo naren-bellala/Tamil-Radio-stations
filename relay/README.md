@@ -74,30 +74,6 @@ What's kept for a report: station, the show listed, what the listener typed, Ind
 from the app or the web. No names or IP addresses. Each address can send 10 reports an hour.
 On the free plan KV allows 1,000 writes a day (each report uses 2), which is plenty. Applying or undoing a change uses 2 more. Up to 500 changes can be live.
 
-## What's playing?
-
-The web page's **What's playing?** button sends `POST /identify/<channel>`. The Worker listens to that station for
-15 seconds, sends the clip to a song service and answers with the song, or `{"song": null}` if it isn't known.
-Any app can use the same address, so the service can change here without updating the apps.
-
-| Service | Secret | Cost | Use |
-|---|---|---|---|
-| [AudD](https://audd.io/) | `AUDD_KEY` | 300 lookups free in the first 14 days, then about $5 per 1,000 | Used if its key is there |
-| [AudioTag](https://audiotag.info/) | `AUDIOTAG_KEY` | 3 hours of audio a month free | Non-commercial only; used if there's no AudD key |
-
-Set up once (it uses the `REPORTS` namespace from above):
-
-1. Get a key: sign up at AudD and copy the **API token** from its dashboard (or AudioTag: **API → API keys**, and make it active).
-2. In Cloudflare: Worker → **Settings → Variables and Secrets → Add**: type **Secret**, the name from the table,
-   value the key. Save.
-3. **Edit code**: paste the latest [`worker.js`](worker.js) and **Deploy**.
-
-To keep the cost down, an answer is shared by everyone asking about that station for a minute, each address can ask
-20 times an hour, and lookups stop for the month after 10,000 seconds of audio, about 660 lookups. To change that, add a **Text** variable `MONTH_SECONDS` (15 a lookup, so 150000 is 10,000
-lookups, about $50 at AudD).
-Each lookup uses 3 KV writes. No IP addresses go to the service; one is kept in KV for an hour to count the limit. If
-lookups fail, the service's reason is in the answer (`reason`) and in the Worker's **Logs**.
-
 ## Crash reports
 
 If the app crashes (or freezes), it saves what went wrong, and the next time it opens it asks
@@ -111,4 +87,3 @@ for 90 days; each address can send 5 an hour. Uses the same KV namespace as sche
 
     node relay/worker.test.mjs
     node relay/reports.test.mjs
-    node relay/identify.test.mjs

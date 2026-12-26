@@ -119,8 +119,7 @@
   <img class="rd-set" alt="" draggable="false">
   <i class="rd-on" id="rdLamp"></i><span class="rd-onair">ON AIR</span>
   <div class="rd-name" aria-label="Chennai Vanoli">சென்னை வானொலி</div>
-  <button class="rd-clock" id="rdClock"></button>
-  <button class="rd-key rd-song" id="rdSong" aria-label="What's playing?"><i class="rd-on"></i><b>SONG?</b></button>
+  <div class="rd-clock" id="rdClock"></div>
   <button class="rd-cog" id="rdCog" aria-label="Settings"></button>
   <div class="rd-meter" id="rdStream"></div>
   <div class="rd-meter" id="rdLevel"></div>
@@ -363,18 +362,13 @@
   q("rdScrim").addEventListener("click", closeSheet);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && lent && !document.querySelector("dialog[open]")) closeSheet(); });
 
-  // The ticker: the time (India unless Settings says local), or what's playing.
-  const clockText = q("rdClock"), line = window.TRSong.ticker(clockText);
+  // The ticker: the time (India unless Settings says local).
+  const clockText = q("rdClock"), line = window.TRTicker.ticker(clockText);
   function tickClock() {
-    const { phase, song } = APP.song;
-    APP.showOn(line, L.timeLine(new Date(), clock));
-    clockText.disabled = !song;
-    clockText.setAttribute("aria-label", song ? "Song details" : clock.label);
-    q("rdSong").classList.toggle("on", phase === "listening");
+    APP.showTime(line, clock);
+    clockText.title = clock.label;
   }
   setInterval(tickClock, 5000);
-  clockText.addEventListener("click", () => { sound("key"); APP.openSong(); });
-  q("rdSong").addEventListener("click", () => { sound("clunk"); buzz(); APP.identify(); });
 
   // STREAM meter: rests when stopped, wavers while buffering, sits up and lively when live.
   setInterval(() => {
@@ -431,7 +425,7 @@
   /** Shows the "on" picture's piece for `r`, inside a box placed at `box`. */
   const litPiece = (e, r, box) => {
     place(e, [r[0] - box[0], r[1] - box[1], r[2], r[3]]);
-    e.style.background = `url(radio/${fit.form}-on.webp?v=5) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
+    e.style.background = `url(radio/${fit.form}-on.webp?v=6) ${-r[0]}px ${-r[1]}px / ${part.w}px ${part.h}px no-repeat`;
   };
   /** Shrinks text until it fits its box, never cut off. */
   function shrink(e, max, min) {
@@ -442,21 +436,14 @@
   function build() {
     const P = part, wide = fit.form === "wide";
     root.classList.toggle("wide", wide);
-    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=5`;
-    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=5`;
+    root.querySelector(".rd-set").src = `radio/${fit.form}.webp?v=6`;
+    root.querySelector(".rd-room").src = `radio/${fit.form}-room.webp?v=6`;
     const stage = root.querySelector(".rd-stage");
     stage.style.width = `${P.w}px`; stage.style.height = `${P.h}px`;
     litPiece(q("rdLamp"), P.lamp, [0, 0]);
     place(root.querySelector(".rd-onair"), P.onAir);
     place(root.querySelector(".rd-name"), P.name);
     place(clockText, [P.clock[0] + 5, P.clock[1], P.clock[2] - 10, P.clock[3]]);
-    const songKey = q("rdSong");
-    place(songKey, P.song);
-    litPiece(songKey.querySelector(".rd-on"), P.song, P.song);
-    P.songFace.forEach((r, i) => {
-      songKey.style.setProperty(i ? "--down" : "--up", `${r[1] + r[3] / 2 - P.song[1]}px`);
-      songKey.style.setProperty(i ? "--down-x" : "--up-x", `${r[0] + r[2] / 2 - P.song[0]}px`);
-    });
     place(q("rdCog"), P.cog);
     [q("rdStream"), q("rdLevel")].forEach((e, i) => place(e, P.meters[i]));
     streamMeter.draw(P.meters[0][2], P.meters[0][3]);
@@ -532,6 +519,5 @@
   layout();
   APP.onRender(render);
   APP.onRecording(renderRecording);
-  APP.onSong(tickClock);
   window.TRRadio = { applyTheme, openSettings, render };
 })();

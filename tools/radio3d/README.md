@@ -3,7 +3,7 @@
 The Radio look is a real 3D model, rendered once and drawn by the Android app.
 The web player keeps its own pictures in `docs/radio/`. To make them again, take these scripts from commit `be44e49` and
 apply `web.patch` (`git checkout be44e49 -- tools/radio3d && git apply web.patch`, in a spare copy of the repository):
-it adds RECORD, and the wide ticker window with its song button. Then render `web_phone` and `web_wide`.
+it adds RECORD, and the wide ticker window. Then render `web_phone` and `web_wide`.
 
 - `layout.py`: where every part sits, for the phone and wide sets in the model's millimetres.
 - `render.py`: builds the set in Blender and renders it (`off`, `on`, the side knob's six positions, and the room).

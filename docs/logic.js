@@ -306,7 +306,7 @@
     const s = Math.floor(ms / 1000), two = (v) => String(v).padStart(2, "0");
     return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
   }
-  /** The ticker between songs: "FRI 25 DEC · 6:27 PM IST". `clock` is one of CLOCKS. */
+  /** The ticker's line: "FRI 25 DEC · 6:27 PM IST". `clock` is one of CLOCKS. */
   function timeLine(date, clock) {
     const f = (o) => new Intl.DateTimeFormat("en-US", { ...o, timeZone: clock.zone }).formatToParts(date).reduce((a, p) => ({ ...a, [p.type]: p.value }), {});
     const d = f({ weekday: "short", day: "numeric", month: "short" }), t = f({ hour: "numeric", minute: "2-digit", hour12: true });

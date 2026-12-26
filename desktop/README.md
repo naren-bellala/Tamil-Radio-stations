@@ -4,7 +4,7 @@ The web player's Radio look, standing on the desktop with no window round it. Ne
 
 - Drag it by any part that isn't a control. It remembers where it was.
 - Clicks beside the radio go to whatever is behind it.
-- The menu bar icon has play, stations, What's Playing?, size, keep on top, open at login and Quit.
+- The menu bar icon has play, stations, size, keep on top, open at login and Quit.
 
 It shows a copy of [`docs/`](../docs), so changes to the radio come with the next build. It gets the stations through the
 same relay as the web player.
