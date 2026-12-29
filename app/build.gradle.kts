@@ -18,8 +18,8 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "3.5"
+        versionCode = 29
+        versionName = "3.6"
     }
     buildFeatures { buildConfig = true }
     // Two apps from the same code. Their IDs and keys can never change once people have them.
