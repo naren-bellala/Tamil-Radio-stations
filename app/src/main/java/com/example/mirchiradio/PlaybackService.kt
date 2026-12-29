@@ -1,6 +1,5 @@
 package com.example.mirchiradio
 
-import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -124,13 +123,7 @@ class PlaybackService : MediaLibraryService() {
                 currentMediaItem?.mediaMetadata ?: MediaMetadata.EMPTY
         }
 
-        // Tapping the player in the notifications, on the lock screen or in Samsung's Now Bar opens the app.
-        val openApp = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).setSessionActivity(openApp).build()
+        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
         SleepTimer.onExpire = { exo.pause(); exo.stop() }
         main.post(scheduleTick)
     }
